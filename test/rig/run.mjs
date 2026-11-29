@@ -33,9 +33,9 @@
 // shape): one task from the checked-in list (test/eval/bench-tasks.mjs)
 // runs end-to-end and grades from one command — or `--suite` runs the
 // whole checked-in list in one container, one clone, one report. Either
-// way it refuses `--gateway` and `--rpc` — no gateway token path exists
-// on a benchmark leg; the provider key is the only credential that
-// enters. Each session runs print-mode in a fresh task workspace
+// way it refuses `--gateway` and `--rpc`: no gateway token path exists
+// on a benchmark leg, and a benchmark measures print mode with confirms
+// unanswered; the provider key is the only credential that enters. Each session runs print-mode in a fresh task workspace
 // (`$HOME/task`), so exit codes carry truncation failures the way the
 // dogfood leg's do; the objective grader runs in-container against the
 // workspace (workspace-as-oracle), and the judge step runs host-side —
@@ -370,7 +370,7 @@ function audit(legs) {
 // without exiting the runner. Pinned by bench-rig.test.mjs.
 export function assertBenchmarkFlags(flags) {
 	if (flags.gateway) throw new Error("--gateway is a dogfood-leg flag — a benchmark leg carries only the provider key");
-	if (flags.rpc) throw new Error("--rpc is a dogfood-leg flag — no confirm is ever asked on a benchmark leg");
+	if (flags.rpc) throw new Error("--rpc is a dogfood-leg flag — a benchmark leg measures print mode, confirms unanswered");
 	if (flags.pool !== undefined) throw new Error("--pool is a dogfood-leg flag — a benchmark session runs in a bare task workspace");
 }
 

@@ -118,9 +118,10 @@ auditable record that outlives the session, not only an answer.
   through `theta-notebook`'s recorder script.
 - No stage may skip the human gates the routed skills define (ethics, safety,
   data governance).
-- The plan-review gate between Design and Execute is one of these gates, and
-  the package enforces it itself (`theta_plan_review`): Execute never starts
-  on a refused stop — the refusal is provenance, and a new attempt at a new
-  plan revision needs a new approval.
+- No stage skips the plan-review gate between Design and Execute either: the
+  package ships the gate itself (`theta_plan_review`), and this doctrine is
+  where it is enforced — Execute never starts on a refused stop; the
+  refusal is provenance, and a new attempt at a new plan revision needs a
+  new approval.
 - Inline stages are explicit placeholders: they improve as the library grows at
   re-syncs and later milestones, and they are not reinvented here.

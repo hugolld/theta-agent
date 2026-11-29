@@ -100,11 +100,11 @@ live run is the same script on the standing allocation's compute node
  2. /demo-lit-triage — the scripted pharmacology question; the research
     loop runs live: literature search → triage → notebook cards appear
     in the transcript as the recorder appends. Since spec #204 a loop run
-    that reaches its Design stage ends at the plan-review gate: a plan
+    that reaches its Design stage stops at the plan-review gate: a plan
     object is written, the plan-review confirm dialog appears before any
-    Execute, and the operator answers it — the 2026-11-19 rehearsal
-    predates this beat, so a re-rehearsal on the deployed checkout owes
-    the script its timing.
+    Execute, the operator answers it, and the loop continues — the
+    2026-11-19 rehearsal predates this beat, so a re-rehearsal on the
+    deployed checkout owes the script its timing.
  3. /notebook — the provenance trail: entries, grades, dates
  4. OPTIONAL cluster leg — theta-compute: stage → submit (the submit
     gate confirms) → poll → fetch → the job record lands in the notebook

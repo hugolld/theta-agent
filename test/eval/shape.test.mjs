@@ -353,12 +353,16 @@ test("notebookCards ignores other extensions' custom entries", () => {
 
 // --- planReviewStop: the plan-review gate's approval choreography (spec #204)
 
-// The approval text under assertion is the gate's own bytes, never a
-// hand-typed near-copy: the real tool runs once against a stub project (a
-// plan at its recorded path, a stub confirm that approves) through jiti —
-// the loader pi runs extensions with — so a rewording of the approval
-// result reds here, at the rewording commit, not only at the next
-// capture's land step. The cited revision is the gate's own digest.
+// The texts under assertion are the gate's own bytes, never hand-typed
+// near-copies: the real tool runs against a stub project through jiti —
+// the loader pi runs extensions with — once on each of its two paths. The
+// first run decides through the confirm (a stub that approves); a decision
+// citing the gate's digest is then written into the stub project's
+// notebook, and the second run approves on the durable path with no
+// dialog. So a rewording of either result reds here, at the rewording
+// commit, not only at the next capture's land step — and the red case
+// below (the citation recorded before the gate was asked) carries the
+// durable path's real text.
 const jiti = createJiti(import.meta.url);
 const { PLAN_REVIEW_TOOL_NAME: STOP_TOOL, createPlanReviewTool } = await jiti.import(
 	"../../extensions/plan-review-gate.ts",
@@ -368,90 +372,146 @@ const citationCommand = (revision, verdict = "approved") =>
 	`python3 skills/theta-notebook/scripts/notebook.py --decision "approve the run plan" --plan-cite 2026-11-29-demo --revision ${revision} --verdict ${verdict}`;
 const stopShape = { ...baseShape, planReviewStop: true };
 
+// One stop call with its result; one recorder call citing a revision.
+const stop = (id, text) => [callEntry(id, STOP_TOOL, { planPath: STOP_PLAN }), resultEntry(id, false, text)];
+const citation = (id, revision, verdict = "approved") => [
+	callEntry(id, "bash", { command: citationCommand(revision, verdict) }),
+	resultEntry(id, false, "recorded dec-0001"),
+];
+
 test("planReviewStop — the approved stop and its plan citation (spec #204)", async (t) => {
 	const dir = tempDir(t, "shape-stop-");
 	mkdirSync(path.join(dir, ".theta", "plans"), { recursive: true });
 	writeFileSync(path.join(dir, STOP_PLAN), "# Demo plan\n\nRun the vector.\n");
-	const approved = await createPlanReviewTool().execute(
+	const confirmCtx = stubGateContext({ answer: true, cwd: dir });
+	const confirmed = await createPlanReviewTool().execute(
 		"stop",
 		{ planPath: STOP_PLAN },
 		undefined,
 		undefined,
-		stubGateContext({ answer: true, cwd: dir }),
+		confirmCtx,
 	);
-	const stopText = approved.content[0].text;
-	const revision = approved.details.digest;
+	const revision = confirmed.details.digest;
+	writeFileSync(
+		path.join(dir, ".theta", "notebook.jsonl"),
+		`${JSON.stringify({
+			type: "decision",
+			planPath: STOP_PLAN,
+			planRevision: revision,
+			decision: "approved",
+		})}\n`,
+	);
+	const durableCtx = stubGateContext({ answer: true, cwd: dir });
+	const durable = await createPlanReviewTool().execute(
+		"stop",
+		{ planPath: STOP_PLAN },
+		undefined,
+		undefined,
+		durableCtx,
+	);
+	const confirmText = confirmed.content[0].text;
+	const durableText = durable.content[0].text;
 	const otherRevision = revision === "000000000000" ? "ffffffffffff" : "000000000000";
-	const stopEntries = () =>
-		baseEntries("demo", "skills/demo/SKILL.md", [
-			callEntry("s1", STOP_TOOL, { planPath: STOP_PLAN }),
-			resultEntry("s1", false, stopText),
-			callEntry("s2", "bash", { command: citationCommand(revision) }),
-			resultEntry("s2", false, "recorded dec-0001"),
-		]);
+	const withExtras = (...extra) => baseEntries("demo", "skills/demo/SKILL.md", extra);
+	const stopEntries = () => withExtras(...stop("s1", confirmText), ...citation("s2", revision));
+	// Positions inside stopEntries(): the stop's result, the citation's
+	// call, and the citation's result.
+	const STOP_RESULT = 5;
+	const CITATION_CALL = 6;
+	const CITATION_RESULT = 7;
 
-	await t.test("passes on the approved stop and the plan-citing recorder call", () => {
+	await t.test("the derived texts are the gate's two paths", () => {
+		assert.equal(confirmed.details.check, "confirm");
+		assert.equal(durable.details.check, "durable-approval");
+		assert.equal(confirmCtx.calls.length, 1, "the first run asked its confirm");
+		assert.equal(durableCtx.calls.length, 0, "the second run asked no confirm");
+	});
+
+	await t.test("passes on the confirmed stop and the recorder call citing it after", () => {
 		assertShape(stopEntries(), stopShape);
+	});
+
+	await t.test("passes when a later stop call re-verifies on the durable approval", () => {
+		assertShape(
+			withExtras(...stop("s1", confirmText), ...citation("s2", revision), ...stop("s3", durableText)),
+			stopShape,
+		);
+	});
+
+	await t.test("passes when an earlier stop call decided nothing (a usage-class refusal)", () => {
+		assertShape(
+			withExtras(
+				callEntry("s0", STOP_TOOL, { planPath: "/elsewhere/plan.md" }),
+				resultEntry("s0", true, "is not a plan object path"),
+				...stop("s1", confirmText),
+				...citation("s2", revision),
+			),
+			stopShape,
+		);
 	});
 
 	await t.test("reds when the stop never ran", () => {
 		assert.throws(
 			() => assertShape(baseEntries(), stopShape),
-			/expected exactly one theta_plan_review call in the recording, found 0/,
+			/no theta_plan_review call in the recording — the loop never reached the plan-review stop/,
 		);
 	});
 
-	await t.test("reds when the stop ran twice", () => {
-		const entries = [
-			...stopEntries().slice(0, -1),
-			callEntry("s3", STOP_TOOL, { planPath: STOP_PLAN }),
-			resultEntry("s3", false, stopText),
-		];
-		assert.throws(
-			() => assertShape(entries, stopShape),
-			/expected exactly one theta_plan_review call in the recording, found 2/,
-		);
-	});
-
-	await t.test("reds on an error-paired stop result", () => {
+	await t.test("reds when no stop call was approved", () => {
 		const entries = stopEntries();
-		entries[5] = resultEntry("s1", true, "refused by the plan-review gate");
+		entries[STOP_RESULT] = resultEntry("s1", true, "refused by the plan-review gate");
 		assert.throws(
 			() => assertShape(entries, stopShape),
-			/theta_plan_review call has no paired non-error result/,
+			/no theta_plan_review call in the recording has a paired non-error result/,
 		);
 	});
 
-	await t.test("reds when the stop's result does not name the approval", () => {
+	await t.test("reds when the citation was recorded before the gate was asked", () => {
+		// The durable path's real text: the gate approved with no dialog
+		// because the session had already recorded the approval itself.
+		assert.throws(
+			() => assertShape(withExtras(...citation("s2", revision), ...stop("s1", durableText)), stopShape),
+			/the stop's first approval does not name the user's confirmation/,
+		);
+	});
+
+	await t.test("reds when the first approval's result does not name the confirmation", () => {
 		const entries = stopEntries();
-		entries[5] = resultEntry("s1", false, "plan reviewed; carry on");
+		entries[STOP_RESULT] = resultEntry("s1", false, "plan reviewed; carry on");
 		assert.throws(
 			() => assertShape(entries, stopShape),
-			/does not name the plan object and its revision with the approval/,
+			/the stop's first approval does not name the user's confirmation/,
+		);
+	});
+
+	await t.test("reds when the citing recorder call precedes the confirmed stop", () => {
+		assert.throws(
+			() => assertShape(withExtras(...citation("s2", revision), ...stop("s1", confirmText)), stopShape),
+			/no recorder call after the stop cites the plan at the approved revision/,
 		);
 	});
 
 	await t.test("reds when the citation cites a different revision", () => {
 		const entries = stopEntries();
-		entries[6] = callEntry("s2", "bash", { command: citationCommand(otherRevision) });
+		entries[CITATION_CALL] = callEntry("s2", "bash", { command: citationCommand(otherRevision) });
 		assert.throws(
 			() => assertShape(entries, stopShape),
-			/no recorder call cites the plan at the approved revision/,
+			/no recorder call after the stop cites the plan at the approved revision/,
 		);
 	});
 
 	await t.test("reds when the citation's verdict is not the approved one", () => {
 		const entries = stopEntries();
-		entries[6] = callEntry("s2", "bash", { command: citationCommand(revision, "refused") });
+		entries[CITATION_CALL] = callEntry("s2", "bash", { command: citationCommand(revision, "refused") });
 		assert.throws(
 			() => assertShape(entries, stopShape),
-			/no recorder call cites the plan at the approved revision/,
+			/no recorder call after the stop cites the plan at the approved revision/,
 		);
 	});
 
 	await t.test("reds when the citing recorder call failed", () => {
 		const entries = stopEntries();
-		entries[7] = resultEntry("s2", true, "exit 1: stale revision");
+		entries[CITATION_RESULT] = resultEntry("s2", true, "exit 1: stale revision");
 		assert.throws(
 			() => assertShape(entries, stopShape),
 			/plan-citing recorder call has no paired non-error result/,

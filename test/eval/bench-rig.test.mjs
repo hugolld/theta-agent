@@ -1,6 +1,7 @@
 // Pins the rig's eval mode at its offline seams (spec #136, on the #135
-// tracer's pins): the benchmark flag refusals (no gateway token path
-// exists on a benchmark leg — the refusal fires before Docker), the
+// tracer's pins): the benchmark flag refusals (a benchmark leg carries
+// only the provider key and measures print mode, confirms unanswered — the
+// refusal fires before Docker), the
 // task selection (one id, or --suite for the whole checked-in list —
 // never both), the per-session command shape (task-workspace cwd,
 // launcher without --dev, print mode, resume with --continue only from

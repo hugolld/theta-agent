@@ -265,6 +265,35 @@ function assertNoProviderKey(text) {
 	}
 }
 
+// The stop's log witness (spec #204), pure so the offline suite pins it
+// (capture-land.test.mjs): a stop-bearing capture's gate log must show the
+// stop decided through its dialog — an approved line on the confirm check
+// — and no refused or drift line for the tool. The check field is the
+// discriminator: the gate also approves on `durable-approval`, with no
+// dialog, when a decision citing the revision is already recorded, so an
+// approved line alone would land a session that recorded its own approval
+// before it ever asked the gate. A later stop call that re-verified on the
+// durable approval is in-doctrine and passes. Returns the refusal's
+// reason, or undefined when the log carries the witness.
+export function stopWitnessFailure(gateLogText) {
+	let stopLines;
+	try {
+		stopLines = gateLogText
+			.split("\n")
+			.filter((line) => line.trim() !== "")
+			.map((line) => JSON.parse(line))
+			.filter((line) => line.tool === PLAN_REVIEW_TOOL_NAME);
+	} catch {
+		return `the evidence dir's ${GATE_LOG_NAME} is not valid JSONL — redo the capture`;
+	}
+	const confirmed = stopLines.some((line) => line.check === "confirm" && line.decision === "approved");
+	if (confirmed && stopLines.every((line) => line.decision === "approved")) return undefined;
+	return (
+		`the gate log does not carry the stop's approval through its dialog — an approved confirm-check ` +
+		`${PLAN_REVIEW_TOOL_NAME} line and no refused stop — redo the capture, never patch it`
+	);
+}
+
 function land(scenario, evidenceDir) {
 	if (!existsSync(evidenceDir)) fail(`no evidence dir at ${evidenceDir}`);
 	const evidence = readSessionEvidence(evidenceDir);
@@ -277,32 +306,18 @@ function land(scenario, evidenceDir) {
 		fail("the recorded prompt is not the scenario's prompt — captures read their prompt from the checked-in list");
 	}
 	// The stop's log witness (spec #204): a stop-bearing scenario's leg must
-	// have decided the plan-review stop — exactly one gate log line for the
-	// tool, decision approved (the rig driver answers the confirm). The
-	// fixture pins the transcript side of the stop (the shape assertion);
-	// this pins the log side at land time, and a session that never reached
-	// the stop has no fixture to land — redo the capture, never patch it.
+	// have decided the plan-review stop through its dialog (the rig driver
+	// answers the confirm). The fixture pins the transcript side of the
+	// stop (the shape assertion); this pins the log side at land time, and
+	// a session that never reached the stop has no fixture to land — redo
+	// the capture, never patch it.
 	if (scenario.shape.planReviewStop !== undefined) {
 		const gateLogPath = path.join(evidenceDir, GATE_LOG_NAME);
 		if (!existsSync(gateLogPath)) {
 			fail(`no ${GATE_LOG_NAME} in the evidence dir — the leg never decided the plan-review stop; redo the capture`);
 		}
-		let stopLines;
-		try {
-			stopLines = readFileSync(gateLogPath, "utf8")
-				.split("\n")
-				.filter((line) => line.trim() !== "")
-				.map((line) => JSON.parse(line))
-				.filter((line) => line.tool === PLAN_REVIEW_TOOL_NAME);
-		} catch {
-			fail(`the evidence dir's ${GATE_LOG_NAME} is not valid JSONL — redo the capture`);
-		}
-		if (stopLines.length !== 1 || stopLines[0].decision !== "approved") {
-			fail(
-				`the gate log does not carry exactly one approved ${PLAN_REVIEW_TOOL_NAME} line — ` +
-					"the stop never approved on this leg; redo the capture, never patch it",
-			);
-		}
+		const failure = stopWitnessFailure(readFileSync(gateLogPath, "utf8"));
+		if (failure !== undefined) fail(failure);
 	}
 	const head = run("git", ["-C", repoRoot, "rev-parse", "HEAD"]).stdout.trim();
 	try {

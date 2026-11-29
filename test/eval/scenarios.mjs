@@ -42,9 +42,11 @@
 // mode: capture.mjs passes --rpc, and the rig's confirm driver answers
 // the plan-review gate's confirm headlessly — print mode's no-op UI
 // would refuse the stop, and the fixture pins the approval choreography
-// the doctrine mandates (the gate log's approved line and the
-// plan-citing decision entry are the stop's two witnesses; the land step
-// refuses an evidence dir whose gate log lacks the line). Keyless: the
+// the doctrine mandates (the gate log's approved confirm-check line and
+// the plan-citing decision entry are the stop's two witnesses; the land
+// step refuses an evidence dir whose gate log lacks the line — an
+// approval the session recorded before asking the gate logs on the
+// durable check, with no dialog, and does not count). Keyless: the
 // rig carries only the provider key on this leg, and the driver's allow
 // never reaches a submit — no gateway is connected unless the scenario
 // also declares `gateway`.
@@ -134,8 +136,9 @@ export const SCENARIOS = Object.freeze([
 			opensSkill: "skills/theta-research-loop/SKILL.md",
 			opensSkillsToo: ["skills/hypothesis-generation/SKILL.md"],
 			// The plan-review stop's transcript footprint (spec #204): the
-			// gate log's approved line is the land-time witness, the stop
-			// call's result and the plan-citing decision entry the net's.
+			// gate log's approved confirm-check line is the land-time
+			// witness; the first approved stop's result and the recorder
+			// call citing it afterwards are the net's.
 			planReviewStop: true,
 		},
 	},
