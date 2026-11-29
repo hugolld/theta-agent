@@ -1,16 +1,16 @@
 {
 	"scenario": "orchestrator",
-	"sessionPreHead": "cf911f4f7a8b9ecfeb35efaf46be4af7eb6296bb",
-	"landedHead": "cf911f4f7a8b9ecfeb35efaf46be4af7eb6296bb",
+	"sessionPreHead": "42ac329ca50e382d96f8be712b76fa9ddce9b405",
+	"landedHead": "42ac329ca50e382d96f8be712b76fa9ddce9b405",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
 		"advertisement": "335e04cc81a61550e8559ced471a41d274160296bc43978155a14a4fc281b3c5",
-		"skill:theta-research-loop": "4c3380667d5b1415442008180d5a6b2debb418dfd61d4e36ad8546443757f846",
+		"skill:theta-research-loop": "0f6f6585ace65009dc03c86b4dd4423f56a888fa0a0af505268319102cc9632c",
 		"skill:hypothesis-generation": "0e5d58860e6021617c0bd01fdabf02385a0c1d7a3aa017085b661b9e8ed83783",
 		"skill:theta-notebook": "b124dfd690e3c58c95bf8a8be7a291abd4a62ce27b9a57156093601baa55af3e",
 		"skill:theta-lit-search": "74cc4a6d1720f17dd2941a6ce5a5e47ff77e4776b7a70cf44f96578f38c11ab9",
 		"extensions": "bb4afa2dd09470da676ca29e861432595105def1775c1b0741bbd5a38377259e",
-		"project-context": "9e4fc0a04195e528982cc17c5f65910e5b27daf9082afa175b4fe354b6731951"
+		"project-context": "9f901212f79ffbf48a8b4bc877de3fb8a88477a2b7ff1b74fd887dddc5699c19"
 	}
 }
