@@ -64,15 +64,20 @@ can pick them up without rework.
    exists. Then state the run's plan as the **plan object**: write it through
    `theta-notebook`'s recorder plan op (`--plan-write`), which reports the
    plan's path and its plan revision. The plan object lives in the research
-   project's `.theta/plans/` — project state, never scratch, even in a
-   working checkout (`.theta/` is gitignored there, so clean-tree proofs
-   hold). Before any Execute work, call the plan-review gate: the
-   `theta_plan_review` tool, passing the recorded plan path. Proceed only on
-   its approval. The durable approval rule is stated so it is known: an
-   approval recorded for the plan's current revision satisfies the stop with
-   no dialog; a hand-edited plan (or a `--plan-update`) is a new plan
-   revision and needs a new approval; a refusal executes nothing, this run.
-   After the gate answers its confirm — approval or refusal — record the
+   project's own `.theta/plans/` — project state, never scratch. Create the
+   project's `.theta/` before the first plan write (the recorder refuses it
+   with exit 2 while the directory is absent); whether `.theta/` is versioned
+   is the researcher's choice — in this repo's own dogfood runs it is
+   gitignored, so clean-tree proofs hold. Then call the plan-review gate: the
+   `theta_plan_review` tool, passing the recorded plan path — a Design step in
+   its own right, owed whenever the loop reaches Design, whether or not
+   Execute work follows. Proceed only on its approval. The durable approval
+   rule is stated so it is known: an approval recorded for the plan's current
+   revision satisfies the stop with no dialog; a hand-edited plan (or a
+   `--plan-update`) is a new plan revision and needs a new approval; a
+   refusal executes nothing, this run — and recorded, it refuses the same
+   plan revision without asking again, so a new attempt needs a new plan
+   revision. After the gate answers its confirm — approval or refusal — record the
    verdict through the recorder as a plan citation (`--decision ...
    --plan-cite <plan-id> --revision <the revision the gate named> --verdict
    approved|refused`), so the decision outlives the session and future stops

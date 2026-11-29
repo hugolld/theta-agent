@@ -44,9 +44,10 @@
 // would refuse the stop, and the fixture pins the approval choreography
 // the doctrine mandates (the gate log's approved line and the
 // plan-citing decision entry are the stop's two witnesses; the land step
-// refuses an evidence dir whose gate log lacks the line). Keyless like
-// every capture: the rig carries only the provider key, and the driver's
-// allow never reaches a submit — no gateway is connected on this leg.
+// refuses an evidence dir whose gate log lacks the line). Keyless: the
+// rig carries only the provider key on this leg, and the driver's allow
+// never reaches a submit — no gateway is connected unless the scenario
+// also declares `gateway`.
 
 // The read-headroom phrasing every prompt carries verbatim (the doctrine
 // above): one home, interpolated into each prompt — the strings stay

@@ -21,8 +21,9 @@
 // SSH key never enters: the gateway is reached through the host-side
 // port-forward, which the preflight verifies from inside the container
 // before the session launches. `--rpc` runs the confirm-answering driver
-// (test/rig/rpc-driver.mjs) instead of `--print`, so a gated submit can
-// cross the submit gate in a headless run. `--pool <pack>` (spec #167)
+// (test/rig/rpc-driver.mjs) instead of `--print`, so a gate's confirm can
+// be answered in a headless run — the submit gate's on a `--gateway` leg,
+// the plan-review gate's on a keyless one (spec #204). `--pool <pack>` (spec #167)
 // stages a per-project skills.json into the clone before the session, so
 // the session loads that domain pack through the skill pool loader's
 // deterministic scan — a state file, never a credential: the pool leg
@@ -360,8 +361,9 @@ function audit(legs) {
 
 // A benchmark leg refuses every rig extension a dogfood leg can carry:
 // no gateway token path exists on a benchmark leg (spec #135), the RPC
-// driver exists only to answer the submit gate — which never runs here —
-// and a staged pool state is a dogfood-leg concern: a benchmark session
+// driver answers gates' confirms on the session's behalf — a benchmark
+// measures the session as print mode runs it, confirms unanswered — and a
+// staged pool state is a dogfood-leg concern: a benchmark session
 // runs in a bare task workspace, so a --pool value on an eval command
 // line is a flag confusion, refused before it is spent. Throws (the CLI
 // maps the message to its refusal), so the offline test can pin it

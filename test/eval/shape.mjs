@@ -30,7 +30,12 @@
 //                   assumed. The gate log's approved line is the other
 //                   witness, checked at land time (capture.mjs); the
 //                   recording is what the net replays, so the transcript
-//                   side is what this assertion pins.
+//                   side is what this assertion pins. Top-level calls
+//                   only, unlike gateRefusal's codemode-nested path: the
+//                   stop-bearing capture is keyless, no MCP server
+//                   connects, so pi never registers codemode and nothing
+//                   nests — a gateway-bearing stop capture would need the
+//                   two-path shape.
 //
 // The net-side shape is half the expectation; the capture-time half is
 // the auditor legs the rig run passes live (docs/agents/eval.md). Shape
@@ -178,7 +183,10 @@ export function assertShape(entries, shape) {
 			stopResult !== undefined && stopResult.isError === false,
 			`the ${PLAN_REVIEW_TOOL_NAME} call has no paired non-error result`,
 		);
-		const named = /plan (\S+\.md) revision ([0-9a-f]{12}): approved for Execute/.exec(
+		// Anchored at the text's start (the extraction-test rule): the
+		// result opens with the claim it pins, so no later passage can
+		// lend the match.
+		const named = /^\s*plan (\S+\.md) revision ([0-9a-f]{12}): approved for Execute/.exec(
 			contentText(stopResult.content),
 		);
 		assert.ok(
