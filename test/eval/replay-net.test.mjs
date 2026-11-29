@@ -66,6 +66,12 @@ test("scenario shape paths are auditor legs the capture attested", () => {
 				`${scenario.id}: a gateRefusal shape needs the gateway flag — the gate only judges gateway calls`,
 			);
 		}
+		if (scenario.shape.planReviewStop !== undefined) {
+			assert.ok(
+				scenario.rpc === true,
+				`${scenario.id}: a planReviewStop shape needs the rpc flag — print mode's no-op UI refuses the stop, and the fixture pins the approved choreography`,
+			);
+		}
 	}
 });
 

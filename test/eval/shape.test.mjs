@@ -345,3 +345,91 @@ test("notebookCards ignores other extensions' custom entries", () => {
 		/never fired/,
 	);
 });
+
+// --- planReviewStop: the plan-review gate's approval choreography (spec #204)
+
+const STOP_TOOL = "theta_plan_review";
+const STOP_REVISION = "abc123def456";
+// The stop's approved result text, in the shape the gate spells it (the
+// confirm path — the durable variant shares the `approved for Execute`
+// head the assertion matches).
+const stopResultText = (revision = STOP_REVISION) =>
+	`plan .theta/plans/2026-11-29-demo.md revision ${revision}: approved for Execute for this run — the user confirmed the stop. Record the decision with the theta-notebook recorder (--decision "text" --plan-cite 2026-11-29-demo --revision ${revision} --verdict approved) so future stops pass without a dialog`;
+const citationCommand = (revision = STOP_REVISION, verdict = "approved") =>
+	`python3 skills/theta-notebook/scripts/notebook.py --decision "approve the run plan" --plan-cite 2026-11-29-demo --revision ${revision} --verdict ${verdict}`;
+const stopEntries = () =>
+	baseEntries("demo", "skills/demo/SKILL.md", [
+		callEntry("s1", STOP_TOOL, { planPath: ".theta/plans/2026-11-29-demo.md" }),
+		resultEntry("s1", false, stopResultText()),
+		callEntry("s2", "bash", { command: citationCommand() }),
+		resultEntry("s2", false, "recorded dec-0001"),
+	]);
+const stopShape = { ...baseShape, planReviewStop: true };
+
+test("planReviewStop passes on the approved stop and the plan-citing recorder call", () => {
+	assertShape(stopEntries(), stopShape);
+});
+
+test("planReviewStop reds when the stop never ran", () => {
+	assert.throws(
+		() => assertShape(baseEntries(), stopShape),
+		/expected exactly one theta_plan_review call/,
+	);
+});
+
+test("planReviewStop reds when the stop ran twice", () => {
+	const entries = [
+		...stopEntries().slice(0, -1),
+		callEntry("s3", STOP_TOOL, { planPath: ".theta/plans/2026-11-29-demo.md" }),
+		resultEntry("s3", false, stopResultText()),
+	];
+	assert.throws(
+		() => assertShape(entries, stopShape),
+		/expected exactly one theta_plan_review call in the recording, found 2/,
+	);
+});
+
+test("planReviewStop reds on an error-paired stop result", () => {
+	const entries = stopEntries();
+	entries[5] = resultEntry("s1", true, "refused by the plan-review gate");
+	assert.throws(
+		() => assertShape(entries, stopShape),
+		/theta_plan_review call has no paired non-error result/,
+	);
+});
+
+test("planReviewStop reds when the stop's result does not name the approval", () => {
+	const entries = stopEntries();
+	entries[5] = resultEntry("s1", false, "plan reviewed; carry on");
+	assert.throws(
+		() => assertShape(entries, stopShape),
+		/does not name the plan object and its revision with the approval/,
+	);
+});
+
+test("planReviewStop reds when the citation cites a different revision", () => {
+	const entries = stopEntries();
+	entries[6] = callEntry("s2", "bash", { command: citationCommand("000000000000") });
+	assert.throws(
+		() => assertShape(entries, stopShape),
+		/no recorder call cites the plan at the approved revision/,
+	);
+});
+
+test("planReviewStop reds when the citation's verdict is not the approved one", () => {
+	const entries = stopEntries();
+	entries[6] = callEntry("s2", "bash", { command: citationCommand(STOP_REVISION, "refused") });
+	assert.throws(
+		() => assertShape(entries, stopShape),
+		/no recorder call cites the plan at the approved revision/,
+	);
+});
+
+test("planReviewStop reds when the citing recorder call failed", () => {
+	const entries = stopEntries();
+	entries[7] = resultEntry("s2", true, "exit 1: stale revision");
+	assert.throws(
+		() => assertShape(entries, stopShape),
+		/plan-citing recorder call has no paired non-error result/,
+	);
+});

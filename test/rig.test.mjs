@@ -242,12 +242,16 @@ test("gateway config prep refuses when no theta-compute is registered", async ()
 	await admissionRefusal({ mcpServers: {} }, /no theta-compute registration/);
 });
 
-// The confirm leg needs the gateway: the driver exists to answer the submit
-// gate, and the refusal lands before the Docker daemon is ever needed.
-test("--rpc without --gateway refuses without a daemon", () => {
-	const probe = spawnSync(process.execPath, [runnerPath, "run", "--rpc", "a prompt"], { encoding: "utf8" });
-	assert.equal(probe.status, 1, probe.stderr);
-	assert.match(probe.stderr, /--rpc needs --gateway/);
+// The flag grammar accepts keyless --rpc since spec #204: the confirm
+// driver answers the plan-review gate's confirm on a keyless leg the same
+// as the submit gate's on a gateway one — the old pair refusal (spec #96's
+// gateway-only driver) is gone, and the pin is the grammar itself. The
+// benchmark side still refuses --rpc before Docker (bench-rig.test.mjs),
+// so the flag stays dogfood-only.
+test("the flag grammar accepts --rpc without --gateway", () => {
+	const { flags } = parseFlags(["run", "--rpc", "a prompt"]);
+	assert.equal(flags.rpc, true);
+	assert.equal(flags.gateway, false);
 });
 
 // One stub body for both spawn shapes the driver uses (theta and pi): it

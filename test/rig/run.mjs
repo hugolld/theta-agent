@@ -692,7 +692,10 @@ function main() {
 	}
 	const { flags, rest } = parseFlags(argv);
 	// Before the daemon wait, so a flag-only refusal never needs Docker.
-	if (flags.rpc && !flags.gateway) fail("--rpc needs --gateway — the confirm driver exists for gated gateway legs");
+	// `--rpc` stands alone since spec #204: the confirm driver answers the
+	// plan-review gate's confirm on a keyless leg the same as the submit
+	// gate's on a gateway leg — no gateway is connected unless --gateway
+	// says so, so the driver's allow never reaches a submit there.
 	if (flags.pool !== undefined) {
 		try {
 			assertPoolPack(flags.pool);
@@ -771,8 +774,10 @@ function main() {
 		// The exit status lands as a file, exactly as the host recipe writes
 		// it — stdout belongs to the model's reply, and nothing glues onto
 		// it. Print mode answers no confirms (the no-op UI denies them); the
-		// `--rpc` leg runs the driver instead, which answers the submit
-		// gate's confirm headlessly — evidence tooling, never a user path.
+		// `--rpc` leg runs the driver instead, which answers the gates'
+		// confirms headlessly — the submit gate's on a gateway leg, the
+		// plan-review gate's on a keyless one — evidence tooling, never a
+		// user path.
 		const sessionPrefix = `cd "$HOME/theta" && timeout --signal=TERM --kill-after=15 ${flags.timeout} `;
 		const sessionCommand = flags.rpc
 			? sessionPrefix +

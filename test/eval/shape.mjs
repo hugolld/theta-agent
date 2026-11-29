@@ -21,6 +21,16 @@
 //                   cannot tell the gate's refusal from a gateway or
 //                   server error, and this scenario pins the extension's
 //                   user-facing strings.
+//   planReviewStop  the plan-review stop's approval choreography (spec
+//                   #204): exactly one stop call, its approved result
+//                   naming the plan object and the plan revision the gate
+//                   weighed, and the plan citation the loop recorded
+//                   through the recorder afterwards citing that same
+//                   revision with the approved verdict — recorded, not
+//                   assumed. The gate log's approved line is the other
+//                   witness, checked at land time (capture.mjs); the
+//                   recording is what the net replays, so the transcript
+//                   side is what this assertion pins.
 //
 // The net-side shape is half the expectation; the capture-time half is
 // the auditor legs the rig run passes live (docs/agents/eval.md). Shape
@@ -45,10 +55,12 @@ import { collectNestedCalls, contentText } from "../../scripts/audit-dogfood.mjs
 // grammar — a validator drift moves the extensions digest and recaptures,
 // never splits.
 const jiti = createJiti(import.meta.url);
-const [{ GATEWAY_PREFIX }, { ENTRY_CUSTOM_TYPE, parseProvenanceEntry }] = await Promise.all([
-	jiti.import("../../extensions/submit-gate.ts"),
-	jiti.import("../../extensions/notebook-cards.ts"),
-]);
+const [{ GATEWAY_PREFIX }, { ENTRY_CUSTOM_TYPE, parseProvenanceEntry }, { PLAN_REVIEW_TOOL_NAME }] =
+	await Promise.all([
+		jiti.import("../../extensions/submit-gate.ts"),
+		jiti.import("../../extensions/notebook-cards.ts"),
+		jiti.import("../../extensions/plan-review-gate.ts"),
+	]);
 
 // Index a session's tool calls and results once for the shape checks: the
 // call map is keyed by tool-call id, the result map by the toolCallId the
@@ -144,6 +156,51 @@ export function assertShape(entries, shape) {
 		assert.ok(
 			flat || nested,
 			`no refused gateway call ${shape.gateRefusal} in the recording`,
+		);
+	}
+
+	if (shape.planReviewStop !== undefined) {
+		// The approval choreography the doctrine mandates (spec #204): one
+		// stop call, approved; the result names the plan object and the
+		// plan revision the gate weighed; a recorder call cites that same
+		// revision with the approved verdict and ran clean. A rewording of
+		// the approval result moves the extensions surface digest and
+		// recaptures the fixture; this literal then follows deliberately,
+		// in review.
+		const stopCalls = [...calls.values()].filter((call) => call.name === PLAN_REVIEW_TOOL_NAME);
+		assert.equal(
+			stopCalls.length,
+			1,
+			`expected exactly one ${PLAN_REVIEW_TOOL_NAME} call in the recording, found ${stopCalls.length}`,
+		);
+		const stopResult = results.get(stopCalls[0].id);
+		assert.ok(
+			stopResult !== undefined && stopResult.isError === false,
+			`the ${PLAN_REVIEW_TOOL_NAME} call has no paired non-error result`,
+		);
+		const named = /plan (\S+\.md) revision ([0-9a-f]{12}): approved for Execute/.exec(
+			contentText(stopResult.content),
+		);
+		assert.ok(
+			named !== null,
+			"the stop's result does not name the plan object and its revision with the approval",
+		);
+		const revision = named[2];
+		const citation = [...calls.values()].find(
+			(call) =>
+				call.name === "bash" &&
+				typeof call.arguments?.command === "string" &&
+				call.arguments.command.includes("--plan-cite") &&
+				call.arguments.command.includes(`--revision ${revision}`) &&
+				call.arguments.command.includes("--verdict approved"),
+		);
+		assert.ok(
+			citation !== undefined,
+			`no recorder call cites the plan at the approved revision (${revision}) with the approved verdict`,
+		);
+		assert.ok(
+			results.get(citation.id)?.isError === false,
+			"the plan-citing recorder call has no paired non-error result",
 		);
 	}
 

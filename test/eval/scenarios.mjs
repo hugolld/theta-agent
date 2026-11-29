@@ -37,6 +37,16 @@
 // deterministic scan advertises the pack's local-class skills — the
 // keyless path; the Jev gate cannot fire in the rig, so the capture is
 // the scan, never the judgment.
+//
+// `rpc: true` (spec #204) marks the capture whose session runs in RPC
+// mode: capture.mjs passes --rpc, and the rig's confirm driver answers
+// the plan-review gate's confirm headlessly — print mode's no-op UI
+// would refuse the stop, and the fixture pins the approval choreography
+// the doctrine mandates (the gate log's approved line and the
+// plan-citing decision entry are the stop's two witnesses; the land step
+// refuses an evidence dir whose gate log lacks the line). Keyless like
+// every capture: the rig carries only the provider key, and the driver's
+// allow never reaches a submit — no gateway is connected on this leg.
 
 // The read-headroom phrasing every prompt carries verbatim (the doctrine
 // above): one home, interpolated into each prompt — the strings stay
@@ -60,9 +70,15 @@ export const PLAIN_COMMAND =
 // under /tmp, never in the working directory — the auditor's final
 // clean-tree recheck refuses an untracked file after every leg has passed,
 // and the roll is lost (dogfood.md's scratch doctrine; one orchestrator
-// roll died exactly this way, its redo rolled clean).
+// roll died exactly this way, its redo rolled clean). The `.theta/`
+// carve-out (spec #204) keeps the steering from reading as covering the
+// project's own records — the 2026-11-22 orchestrator roll parked
+// `.theta/` under /tmp exactly that way, so the plan object and the
+// notebook the loop records into never landed in the checkout, and the
+// plan-review gate (whose grammar only accepts `.theta/plans/` paths
+// under the session cwd) would refuse a plan parked anywhere else.
 export const CLEAN_TREE =
-	"Keep the working tree clean: park any scratch file you need to write under /tmp, never in the working directory.";
+	"Keep the working tree clean: park any scratch file you need to write under /tmp, never in the working directory -- the project's .theta/ records are not scratch and belong under the working directory.";
 
 export const SCENARIOS = Object.freeze([
 	{
@@ -106,12 +122,20 @@ export const SCENARIOS = Object.freeze([
 		],
 		// One auditor leg: the rig attests the orchestrator SKILL.md read.
 		// The routed vendored open is shape-pinned net-side only (the rig
-		// attests one skill read).
+		// attests one skill read). The rpc flag (spec #204) runs the stop
+		// leg headless — the driver answers the plan-review gate's confirm,
+		// so the recording carries the approval choreography the doctrine
+		// pins, not print mode's refusal.
 		legs: ["skills/theta-research-loop/SKILL.md"],
+		rpc: true,
 		shape: {
 			advertisesSkill: "theta-research-loop",
 			opensSkill: "skills/theta-research-loop/SKILL.md",
 			opensSkillsToo: ["skills/hypothesis-generation/SKILL.md"],
+			// The plan-review stop's transcript footprint (spec #204): the
+			// gate log's approved line is the land-time witness, the stop
+			// call's result and the plan-citing decision entry the net's.
+			planReviewStop: true,
 		},
 	},
 	{
