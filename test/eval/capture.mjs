@@ -69,6 +69,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseSessionEntries } from "@earendil-works/pi-coding-agent";
+import { createJiti } from "jiti";
 import { run } from "../../scripts/dogfood-gates.mjs";
 import { readSessionEvidence } from "../../scripts/session-evidence.mjs";
 import { REPO_ROOT as repoRoot } from "../helpers/repo-root.mjs";
@@ -77,6 +78,15 @@ import { normalizeTree } from "./normalize.mjs";
 import { readTokenBytes, sweepBytes } from "./leak-sweep.mjs";
 import { SCENARIOS } from "./scenarios.mjs";
 import { surfaceDigest, surfaceProbePaths } from "./surfaces.mjs";
+
+// The gate log's name and the plan-review tool's name have one home — the
+// extension sources (extensions/lib/gate-framework.ts, extensions/
+// plan-review-gate.ts); this module consumes them through jiti, the loader
+// pi runs extensions with (the shape.mjs pattern), so a rename moves the
+// extensions surface digest and recaptures, never splits the grammar.
+const jiti = createJiti(import.meta.url);
+const { GATE_LOG_NAME } = await jiti.import("../../extensions/lib/gate-framework.ts");
+const { PLAN_REVIEW_TOOL_NAME } = await jiti.import("../../extensions/plan-review-gate.ts");
 
 function fail(message) {
 	console.error(`eval-capture: ${message}`);
@@ -100,7 +110,10 @@ export function scenarioById(id) {
 // list entry declares. `gateway: true` passes `--gateway`: the rig admits
 // the gateway token as its second credential and preflights the host-side
 // forward before launch, so a gateway capture needs that forward up (one
-// parked re-probe when it is down, never a retry loop).
+// parked re-probe when it is down, never a retry loop). `rpc: true` (spec
+// #204) passes `--rpc`: the session runs through the confirm driver, which
+// answers the plan-review gate's confirm on a stop-bearing capture — print
+// mode's no-op UI would refuse the stop the fixture must pin.
 export function rigArgs(scenario, evidenceDir) {
 	return [
 		path.join(repoRoot, "test/rig/run.mjs"),
@@ -111,6 +124,7 @@ export function rigArgs(scenario, evidenceDir) {
 		"--session-dir",
 		evidenceDir,
 		...(scenario.gateway ? ["--gateway"] : []),
+		...(scenario.rpc ? ["--rpc"] : []),
 		...(scenario.pool !== undefined ? ["--pool", scenario.pool] : []),
 		...scenario.legs.flatMap((leg) => ["--leg", leg]),
 	];
@@ -251,6 +265,35 @@ function assertNoProviderKey(text) {
 	}
 }
 
+// The stop's log witness (spec #204), pure so the offline suite pins it
+// (capture-land.test.mjs): a stop-bearing capture's gate log must show the
+// stop decided through its dialog — an approved line on the confirm check
+// — and no refused or drift line for the tool. The check field is the
+// discriminator: the gate also approves on `durable-approval`, with no
+// dialog, when a decision citing the revision is already recorded, so an
+// approved line alone would land a session that recorded its own approval
+// before it ever asked the gate. A later stop call that re-verified on the
+// durable approval is in-doctrine and passes. Returns the refusal's
+// reason, or undefined when the log carries the witness.
+export function stopWitnessFailure(gateLogText) {
+	let stopLines;
+	try {
+		stopLines = gateLogText
+			.split("\n")
+			.filter((line) => line.trim() !== "")
+			.map((line) => JSON.parse(line))
+			.filter((line) => line.tool === PLAN_REVIEW_TOOL_NAME);
+	} catch {
+		return `the evidence dir's ${GATE_LOG_NAME} is not valid JSONL — redo the capture`;
+	}
+	const confirmed = stopLines.some((line) => line.check === "confirm" && line.decision === "approved");
+	if (confirmed && stopLines.every((line) => line.decision === "approved")) return undefined;
+	return (
+		`the gate log does not carry the stop's approval through its dialog — an approved confirm-check ` +
+		`${PLAN_REVIEW_TOOL_NAME} line and no refused stop — redo the capture, never patch it`
+	);
+}
+
 function land(scenario, evidenceDir) {
 	if (!existsSync(evidenceDir)) fail(`no evidence dir at ${evidenceDir}`);
 	const evidence = readSessionEvidence(evidenceDir);
@@ -261,6 +304,20 @@ function land(scenario, evidenceDir) {
 	if (evidence.stderrBytes.length > 0) fail("capture stderr is not empty — redo the capture");
 	if (evidence.promptText !== scenario.prompt) {
 		fail("the recorded prompt is not the scenario's prompt — captures read their prompt from the checked-in list");
+	}
+	// The stop's log witness (spec #204): a stop-bearing scenario's leg must
+	// have decided the plan-review stop through its dialog (the rig driver
+	// answers the confirm). The fixture pins the transcript side of the
+	// stop (the shape assertion); this pins the log side at land time, and
+	// a session that never reached the stop has no fixture to land — redo
+	// the capture, never patch it.
+	if (scenario.shape.planReviewStop !== undefined) {
+		const gateLogPath = path.join(evidenceDir, GATE_LOG_NAME);
+		if (!existsSync(gateLogPath)) {
+			fail(`no ${GATE_LOG_NAME} in the evidence dir — the leg never decided the plan-review stop; redo the capture`);
+		}
+		const failure = stopWitnessFailure(readFileSync(gateLogPath, "utf8"));
+		if (failure !== undefined) fail(failure);
 	}
 	const head = run("git", ["-C", repoRoot, "rev-parse", "HEAD"]).stdout.trim();
 	try {

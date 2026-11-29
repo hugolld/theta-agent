@@ -16,7 +16,9 @@ note (D1–D6); this doc is the repo's build and runbook surface.
 - **The cluster leg is optional.** The demo script runs complete without
   it. Enabling the leg requires the deployed compute gateway on the login
   node — owner-run verification, the gateway README's phase-0 recipe; the
-  leg adds the submit-gate confirm, poll, fetch, and job-record path.
+  leg adds the submit-gate confirm, poll, fetch, and job-record path —
+  and, when it rides the research loop, the plan-review confirm first
+  (spec #204: the loop's stop between Design and Execute).
 - **The demo runs in tmux on the login node, in the standing allocation's
   compute node** (the devnode tool: a persistent sbatch allocation whose
   tmux session lives on the login node and whose pane runs `ssh -t` into
@@ -97,7 +99,12 @@ live run is the same script on the standing allocation's compute node
     lists there as a /skill:name entry
  2. /demo-lit-triage — the scripted pharmacology question; the research
     loop runs live: literature search → triage → notebook cards appear
-    in the transcript as the recorder appends
+    in the transcript as the recorder appends. Since spec #204 a loop run
+    that reaches its Design stage stops at the plan-review gate: a plan
+    object is written, the plan-review confirm dialog appears before any
+    Execute, the operator answers it, and the loop continues — the
+    2026-11-19 rehearsal predates this beat, so a re-rehearsal on the
+    deployed checkout owes the script its timing.
  3. /notebook — the provenance trail: entries, grades, dates
  4. OPTIONAL cluster leg — theta-compute: stage → submit (the submit
     gate confirms) → poll → fetch → the job record lands in the notebook

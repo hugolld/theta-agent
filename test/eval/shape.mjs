@@ -21,6 +21,28 @@
 //                   cannot tell the gate's refusal from a gateway or
 //                   server error, and this scenario pins the extension's
 //                   user-facing strings.
+//   planReviewStop  the plan-review stop's approval choreography (spec
+//                   #204): the recording's first approved stop is the
+//                   user-confirmed one — its result names the plan
+//                   object, the plan revision the gate weighed, and the
+//                   confirmation — and the plan citation the loop
+//                   recorded through the recorder afterwards cites that
+//                   same revision with the approved verdict — recorded,
+//                   not assumed. The confirmation is the discriminator:
+//                   the gate also approves on a recorded decision with no
+//                   dialog, so a session that recorded the citation
+//                   before it asked the gate cannot pass. A later stop
+//                   call (a re-verify on that recorded decision) is
+//                   in-doctrine and passes. The gate log's approved
+//                   confirm-check line is the other witness, checked at
+//                   land time (capture.mjs); the recording is what the
+//                   net replays, so the transcript side is what this
+//                   assertion pins. Top-level calls only, unlike
+//                   gateRefusal's codemode-nested path: the stop-bearing
+//                   capture is keyless, no MCP server connects, so pi
+//                   never registers codemode and nothing nests — a
+//                   gateway-bearing stop capture would need the two-path
+//                   shape.
 //
 // The net-side shape is half the expectation; the capture-time half is
 // the auditor legs the rig run passes live (docs/agents/eval.md). Shape
@@ -45,10 +67,12 @@ import { collectNestedCalls, contentText } from "../../scripts/audit-dogfood.mjs
 // grammar — a validator drift moves the extensions digest and recaptures,
 // never splits.
 const jiti = createJiti(import.meta.url);
-const [{ GATEWAY_PREFIX }, { ENTRY_CUSTOM_TYPE, parseProvenanceEntry }] = await Promise.all([
-	jiti.import("../../extensions/submit-gate.ts"),
-	jiti.import("../../extensions/notebook-cards.ts"),
-]);
+const [{ GATEWAY_PREFIX }, { ENTRY_CUSTOM_TYPE, parseProvenanceEntry }, { PLAN_REVIEW_TOOL_NAME }] =
+	await Promise.all([
+		jiti.import("../../extensions/submit-gate.ts"),
+		jiti.import("../../extensions/notebook-cards.ts"),
+		jiti.import("../../extensions/plan-review-gate.ts"),
+	]);
 
 // Index a session's tool calls and results once for the shape checks: the
 // call map is keyed by tool-call id, the result map by the toolCallId the
@@ -144,6 +168,64 @@ export function assertShape(entries, shape) {
 		assert.ok(
 			flat || nested,
 			`no refused gateway call ${shape.gateRefusal} in the recording`,
+		);
+	}
+
+	if (shape.planReviewStop !== undefined) {
+		// The approval choreography the doctrine mandates (spec #204): the
+		// recording's first approved stop is the user-confirmed one — the
+		// result names the plan object, the plan revision the gate weighed,
+		// and the confirmation — and a recorder call after that stop cites
+		// the same revision with the approved verdict and ran clean. A
+		// non-error stop result is an approval and nothing else: the gate
+		// throws on every refusal, the usage-class ones (a malformed path,
+		// a missing plan) included, so those calls are not approvals. A
+		// later stop call is in-doctrine. The confirmation is the
+		// discriminator: the durable path approves with no dialog, so a
+		// session that recorded the citation before it asked the gate —
+		// its own approval — cannot pass. A rewording of the approval
+		// result moves the extensions surface digest and recaptures the
+		// fixture; this literal then follows deliberately, in review.
+		const ordered = [...calls.values()];
+		const stopCalls = ordered.filter((call) => call.name === PLAN_REVIEW_TOOL_NAME);
+		assert.ok(
+			stopCalls.length > 0,
+			`no ${PLAN_REVIEW_TOOL_NAME} call in the recording — the loop never reached the plan-review stop`,
+		);
+		const approved = stopCalls.find((call) => results.get(call.id)?.isError === false);
+		assert.ok(
+			approved !== undefined,
+			`no ${PLAN_REVIEW_TOOL_NAME} call in the recording has a paired non-error result — the stop never approved`,
+		);
+		// Anchored at the text's start (the extraction-test rule): the
+		// result opens with the claim it pins, so no later passage can
+		// lend the match.
+		const named =
+			/^\s*plan (\S+\.md) revision ([0-9a-f]{12}): approved for Execute for this run — the user confirmed the stop/.exec(
+				contentText(results.get(approved.id).content),
+			);
+		assert.ok(
+			named !== null,
+			`the stop's first approval does not name the user's confirmation of the plan object and its revision`,
+		);
+		const revision = named[2];
+		const stopIndex = ordered.indexOf(approved);
+		const citation = ordered.find(
+			(call, index) =>
+				index > stopIndex &&
+				call.name === "bash" &&
+				typeof call.arguments?.command === "string" &&
+				call.arguments.command.includes("--plan-cite") &&
+				call.arguments.command.includes(`--revision ${revision}`) &&
+				call.arguments.command.includes("--verdict approved"),
+		);
+		assert.ok(
+			citation !== undefined,
+			`no recorder call after the stop cites the plan at the approved revision (${revision}) with the approved verdict`,
+		);
+		assert.ok(
+			results.get(citation.id)?.isError === false,
+			"the plan-citing recorder call has no paired non-error result",
 		);
 	}
 

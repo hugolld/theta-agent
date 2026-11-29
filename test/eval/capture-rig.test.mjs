@@ -59,3 +59,18 @@ test("exactly the pool scenarios pass --pool with their declared pack", () => {
 		}
 	}
 });
+
+// The rpc pass-through (spec #204): --rpc rides exactly when the scenario
+// declares it — the stop-bearing capture's session runs through the
+// confirm driver, and a print-mode stop capture would pin a refusal where
+// the doctrine's approval choreography belongs.
+test("exactly the rpc scenarios pass --rpc", () => {
+	for (const scenario of SCENARIOS) {
+		const args = rigArgs(scenario, "/tmp/ev");
+		assert.equal(
+			args.filter((arg) => arg === "--rpc").length,
+			scenario.rpc === true ? 1 : 0,
+			`${scenario.id}: --rpc must ride exactly when the scenario declares it`,
+		);
+	}
+});

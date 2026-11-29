@@ -21,8 +21,9 @@
 // SSH key never enters: the gateway is reached through the host-side
 // port-forward, which the preflight verifies from inside the container
 // before the session launches. `--rpc` runs the confirm-answering driver
-// (test/rig/rpc-driver.mjs) instead of `--print`, so a gated submit can
-// cross the submit gate in a headless run. `--pool <pack>` (spec #167)
+// (test/rig/rpc-driver.mjs) instead of `--print`, so a gate's confirm can
+// be answered in a headless run — the submit gate's on a `--gateway` leg,
+// the plan-review gate's on a keyless one (spec #204). `--pool <pack>` (spec #167)
 // stages a per-project skills.json into the clone before the session, so
 // the session loads that domain pack through the skill pool loader's
 // deterministic scan — a state file, never a credential: the pool leg
@@ -32,16 +33,17 @@
 // shape): one task from the checked-in list (test/eval/bench-tasks.mjs)
 // runs end-to-end and grades from one command — or `--suite` runs the
 // whole checked-in list in one container, one clone, one report. Either
-// way it refuses `--gateway` and `--rpc` — no gateway token path exists
-// on a benchmark leg; the provider key is the only credential that
-// enters. Each session runs print-mode in a fresh task workspace
-// (`$HOME/task`), so exit codes carry truncation failures the way the
-// dogfood leg's do; the objective grader runs in-container against the
-// workspace (workspace-as-oracle), and the judge step runs host-side —
-// the classifiers' credentials live on the host and never enter the
-// rig. A suite leg writes its evidence under a per-task subdir and the
-// run-level report (bench-suite.json) lands at the evidence root once
-// every task is graded. Compaction stays native.
+// way it refuses `--gateway` and `--rpc`: no gateway token path exists
+// on a benchmark leg, and a benchmark measures print mode with confirms
+// unanswered; the provider key is the only credential that enters. Each
+// session runs print-mode in a fresh task workspace (`$HOME/task`), so
+// exit codes carry truncation failures the way the dogfood leg's do; the
+// objective grader runs in-container against the workspace
+// (workspace-as-oracle), and the judge step runs host-side — the
+// classifiers' credentials live on the host and never enter the rig. A
+// suite leg writes its evidence under a per-task subdir and the run-level
+// report (bench-suite.json) lands at the evidence root once every task is
+// graded. Compaction stays native.
 
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -360,15 +362,16 @@ function audit(legs) {
 
 // A benchmark leg refuses every rig extension a dogfood leg can carry:
 // no gateway token path exists on a benchmark leg (spec #135), the RPC
-// driver exists only to answer the submit gate — which never runs here —
-// and a staged pool state is a dogfood-leg concern: a benchmark session
+// driver answers gates' confirms on the session's behalf — a benchmark
+// measures the session as print mode runs it, confirms unanswered — and a
+// staged pool state is a dogfood-leg concern: a benchmark session
 // runs in a bare task workspace, so a --pool value on an eval command
 // line is a flag confusion, refused before it is spent. Throws (the CLI
 // maps the message to its refusal), so the offline test can pin it
 // without exiting the runner. Pinned by bench-rig.test.mjs.
 export function assertBenchmarkFlags(flags) {
 	if (flags.gateway) throw new Error("--gateway is a dogfood-leg flag — a benchmark leg carries only the provider key");
-	if (flags.rpc) throw new Error("--rpc is a dogfood-leg flag — no confirm is ever asked on a benchmark leg");
+	if (flags.rpc) throw new Error("--rpc is a dogfood-leg flag — a benchmark leg measures print mode, confirms unanswered");
 	if (flags.pool !== undefined) throw new Error("--pool is a dogfood-leg flag — a benchmark session runs in a bare task workspace");
 }
 
@@ -692,7 +695,10 @@ function main() {
 	}
 	const { flags, rest } = parseFlags(argv);
 	// Before the daemon wait, so a flag-only refusal never needs Docker.
-	if (flags.rpc && !flags.gateway) fail("--rpc needs --gateway — the confirm driver exists for gated gateway legs");
+	// `--rpc` stands alone since spec #204: the confirm driver answers the
+	// plan-review gate's confirm on a keyless leg the same as the submit
+	// gate's on a gateway leg — no gateway is connected unless --gateway
+	// says so, so the driver's allow never reaches a submit there.
 	if (flags.pool !== undefined) {
 		try {
 			assertPoolPack(flags.pool);
@@ -771,8 +777,10 @@ function main() {
 		// The exit status lands as a file, exactly as the host recipe writes
 		// it — stdout belongs to the model's reply, and nothing glues onto
 		// it. Print mode answers no confirms (the no-op UI denies them); the
-		// `--rpc` leg runs the driver instead, which answers the submit
-		// gate's confirm headlessly — evidence tooling, never a user path.
+		// `--rpc` leg runs the driver instead, which answers the gates'
+		// confirms headlessly — the submit gate's on a gateway leg, the
+		// plan-review gate's on a keyless one — evidence tooling, never a
+		// user path.
 		const sessionPrefix = `cd "$HOME/theta" && timeout --signal=TERM --kill-after=15 ${flags.timeout} `;
 		const sessionCommand = flags.rpc
 			? sessionPrefix +
