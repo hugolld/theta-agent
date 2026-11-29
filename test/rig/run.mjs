@@ -35,14 +35,15 @@
 // whole checked-in list in one container, one clone, one report. Either
 // way it refuses `--gateway` and `--rpc`: no gateway token path exists
 // on a benchmark leg, and a benchmark measures print mode with confirms
-// unanswered; the provider key is the only credential that enters. Each session runs print-mode in a fresh task workspace
-// (`$HOME/task`), so exit codes carry truncation failures the way the
-// dogfood leg's do; the objective grader runs in-container against the
-// workspace (workspace-as-oracle), and the judge step runs host-side —
-// the classifiers' credentials live on the host and never enter the
-// rig. A suite leg writes its evidence under a per-task subdir and the
-// run-level report (bench-suite.json) lands at the evidence root once
-// every task is graded. Compaction stays native.
+// unanswered; the provider key is the only credential that enters. Each
+// session runs print-mode in a fresh task workspace (`$HOME/task`), so
+// exit codes carry truncation failures the way the dogfood leg's do; the
+// objective grader runs in-container against the workspace
+// (workspace-as-oracle), and the judge step runs host-side — the
+// classifiers' credentials live on the host and never enter the rig. A
+// suite leg writes its evidence under a per-task subdir and the run-level
+// report (bench-suite.json) lands at the evidence root once every task is
+// graded. Compaction stays native.
 
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
