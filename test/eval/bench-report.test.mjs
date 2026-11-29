@@ -30,21 +30,21 @@ test("the usage ledger sums a real session's entries to the pinned totals", () =
 	// changes ledger semantics or a fixture recapture reds here on purpose.
 	assert.deepEqual(summed.byModel, {
 		"zai-coding-cn/glm-5.3-flash": {
-			input: 68424,
-			output: 7709,
-			cacheRead: 97472,
+			input: 76068,
+			output: 8899,
+			cacheRead: 92416,
 			cacheWrite: 0,
-			cost: 0.01704226,
-			totalTokens: 173605,
+			cost: 0.018632179999999998,
+			totalTokens: 177383,
 		},
 	});
 	assert.deepEqual(summed.totals, {
-		input: 68424,
-		output: 7709,
-		cacheRead: 97472,
+		input: 76068,
+		output: 8899,
+		cacheRead: 92416,
 		cacheWrite: 0,
-		cost: 0.01704226,
-		totalTokens: 173605,
+		cost: 0.018632179999999998,
+		totalTokens: 177383,
 	});
 });
 
@@ -75,7 +75,7 @@ test("sumSessionUsage walks the transcript name grammar and counts sessions", ()
 		writeFileSync(path.join(dir, "gate.jsonl"), "{}\n"); // not a transcript
 		const summed = sumSessionUsage(dir);
 		assert.equal(summed.sessions, 1);
-		assert.equal(summed.totals.totalTokens, 173605); // the committed fixture's own ledger
+		assert.equal(summed.totals.totalTokens, 177383); // the committed fixture's own ledger
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
