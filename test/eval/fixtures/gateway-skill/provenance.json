@@ -1,7 +1,7 @@
 {
 	"scenario": "gateway-skill",
-	"sessionPreHead": "a72ecb11c559f69f488af56a1c999d506150d251",
-	"landedHead": "a72ecb11c559f69f488af56a1c999d506150d251",
+	"sessionPreHead": "9431ea546bbb883957f15f653b63ee157c7bbdc0",
+	"landedHead": "9431ea546bbb883957f15f653b63ee157c7bbdc0",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
@@ -9,6 +9,6 @@
 		"skill:theta-compute": "372f764f01464bcffc1787dcf7b3d51773a14feaa5b902bee41cd133525dc8ab",
 		"skill:theta-notebook": "b124dfd690e3c58c95bf8a8be7a291abd4a62ce27b9a57156093601baa55af3e",
 		"extensions": "bb4afa2dd09470da676ca29e861432595105def1775c1b0741bbd5a38377259e",
-		"project-context": "9e4fc0a04195e528982cc17c5f65910e5b27daf9082afa175b4fe354b6731951"
+		"project-context": "9f901212f79ffbf48a8b4bc877de3fb8a88477a2b7ff1b74fd887dddc5699c19"
 	}
 }
