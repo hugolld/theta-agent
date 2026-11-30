@@ -111,10 +111,11 @@ That launches pi with the Theta package preloaded.
 ## Model routing
 
 A session can route each request through the project's own two-tier model
-pool. Select the model `theta:auto` to switch it on — routing is opt-in, and
-nothing routes until the selection happens. The thinking level is the tier
-dial: `high` sends the request to the strong tier, `low` sends it to the
-cheap tier. The pool lives in `.theta/routing.json` in the project:
+pool. Routing is opt-in, and nothing routes until the researcher selects
+`theta:auto` like any other model, for example with `pi --model theta/auto`.
+The thinking level is the tier dial. `high` sends the request to the strong
+tier, and `low` sends it to the cheap tier. The pool lives in
+`.theta/routing.json` in the project:
 
 ```json
 {
@@ -124,10 +125,11 @@ cheap tier. The pool lives in `.theta/routing.json` in the project:
 ```
 
 Both keys are required, the order of a list is the preference, and an empty
-list means that tier refuses. A tier with no reachable model ends the request
-with a refusal that names the tier and the file — it never substitutes the
-other tier. A continuation stays on the model that handled the turn, and a
-retry stays on the model that failed (ADR 0009).
+list means that tier refuses. Each entry is `provider/model-id`. A tier with
+no reachable model ends the request with a refusal that names the tier and
+the file. The policy never substitutes the other tier. A continuation stays
+on the model that handled the turn, and a retry stays on the model that
+failed (ADR 0009).
 
 ## Compute gateway setup
 

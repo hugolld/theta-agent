@@ -91,7 +91,7 @@ Connector helper scripts (`theta-lit-search`, plus the `theta-notebook` recorder
 
 ### Model routing
 
-`extensions/model-routing.ts` registers the selectable virtual model `theta:auto` on pi's virtual-model hook (ADR 0009, issue #211): routing is opt-in — nothing routes until the session selects it — and the thinking level is the tier dial, `high` to the strong tier and `low` to the cheap tier of the project's model pool, `.theta/routing.json`. Both keys are required, and a missing file, invalid JSON, a wrong shape, or a tier with no reachable model refuses and names the file — the policy never substitutes the other tier. A continuation stays on the model that handled the turn and a retry stays on the model that failed. The suite drives the pure policy without pi in `test/model-routing.test.mts`.
+`extensions/model-routing.ts` registers the selectable virtual model `theta:auto` on pi's virtual-model hook (ADR 0009, issue #211). Routing is opt-in, and nothing routes until the session selects it. The thinking level is the tier dial. `high` goes to the strong tier and `low` to the cheap tier of the project's model pool, `.theta/routing.json`. Both keys are required. A missing file, invalid JSON, a wrong shape, or a tier with no reachable model refuses and names the file, and the policy never substitutes the other tier. A continuation stays on the model that handled the turn, and a retry stays on the model that failed. The suite drives the pure policy without pi in `test/model-routing.test.mts`.
 
 ### SKILL.md frontmatter
 

@@ -5,25 +5,18 @@ import { test } from "node:test";
 import { createJiti } from "jiti";
 import { tempDir } from "./helpers/temp-dir.mjs";
 
-// The model-routing policy (ADR 0009, issue #211): the pure tier policy of
-// `theta:auto`, plus the thin edge that reads `.theta/routing.json` and
-// registers the virtual model on pi. The suite drives the policy directly
-// (no pi) and the factory through a fake pi object, against a fake
-// catalog — no network, no keyed call, routing adds no classify call.
 const jiti = createJiti(import.meta.url);
 const {
 	POOL_FILE,
 	parsePool,
 	readPool,
 	selectRoute,
-	tierForDial,
 	default: registerModelRouting,
 } = (await jiti.import("../extensions/model-routing.ts")) as {
 	POOL_FILE: string;
 	parsePool: (raw: string | undefined) => PoolParseResult;
 	readPool: (dir: string) => PoolParseResult;
 	selectRoute: (input: RouteInput) => Decision;
-	tierForDial: (dial: string) => string;
 	default: (pi: PiShape) => void;
 };
 
@@ -86,7 +79,6 @@ function writePool(dir: string, pool: { strong: string[]; cheap: string[] }): vo
 	writeFileSync(path.join(dir, POOL_FILE), JSON.stringify(pool));
 }
 
-/** Capture the registration the factory makes, so the suite can drive its route at the edge. */
 function capturedRegistration(): RegistrationShape {
 	const registered: RegistrationShape[] = [];
 	const fakePi: PiShape = { registerVirtualModel: (definition) => registered.push(definition) };
@@ -102,10 +94,6 @@ function fakeCtx(cwd: string, available: readonly FakeModel[], scopedModels: rea
 		scopedModels: scopedModels.map((scoped) => ({ model: scoped })),
 	};
 }
-
-// ---------------------------------------------------------------------------
-// Box 1 — pool parsing at the file boundary.
-// ---------------------------------------------------------------------------
 
 test("pool parsing: a valid file gives a typed pool", () => {
 	const parsed = parsePool('{"strong": ["a/one", "b/two"], "cheap": ["c/three"]}');
@@ -134,6 +122,9 @@ test("pool parsing: invalid JSON and a wrong shape refuse with the file and the 
 		'{"strong": ["no-slash"], "cheap": ["c/three"]}',
 		'{"strong": ["a/one", 7], "cheap": ["c/three"]}',
 		'["a/one"]',
+		'{"strong": [" prov/one"], "cheap": ["c/three"]}',
+		'{"strong": ["prov/"], "cheap": ["c/three"]}',
+		'{"strong": ["/one"], "cheap": ["c/three"]}',
 	];
 	for (const shape of wrongShapes) {
 		const parsed = parsePool(shape);
@@ -141,15 +132,11 @@ test("pool parsing: invalid JSON and a wrong shape refuse with the file and the 
 		assert.ok(parsed.message?.includes(POOL_FILE), `the refusal names the file: ${parsed.message}`);
 		assert.match(
 			parsed.message ?? "",
-			/wrong shape|must be a list|expected a "provider\/model-id" string/,
+			/wrong shape|must be a list|must be a "provider\/model-id" string/,
 			`the refusal names the reason: ${parsed.message}`,
 		);
 	}
 });
-
-// ---------------------------------------------------------------------------
-// Box 2 — the route table on a fake registry.
-// ---------------------------------------------------------------------------
 
 const STRONG = model("prov", "strong-0");
 const STRONG_BACKUP = model("prov", "strong-1");
@@ -172,8 +159,6 @@ test("the dial routes user requests: high to the strong tier, low to the cheap t
 		{ kind: low.kind, model: low.model, thinkingLevel: low.thinkingLevel, tier: low.tier },
 		{ kind: "routed", model: CHEAP, thinkingLevel: "low", tier: "cheap" },
 	);
-	assert.equal(tierForDial("high"), "strong");
-	assert.equal(tierForDial("low"), "cheap");
 });
 
 test("a continuation stays on the model that handled the turn; a retry stays on the model that failed", () => {
@@ -210,14 +195,7 @@ test("direct requests go to the first reachable model of the cheap tier", () => 
 	);
 });
 
-// ---------------------------------------------------------------------------
-// Box 3 — unreachable candidates are skipped one by one.
-// ---------------------------------------------------------------------------
-
 test("unreachable candidates are skipped one by one: unknown id, no credentials, out of scope", () => {
-	// An unknown id first, then a model absent from the credentialed set,
-	// then one the session scope excludes — each skipped singly, landing on
-	// the first reachable candidate.
 	const scopedOut = model("prov", "scoped-out");
 	const pool = { strong: ["prov/ghost", "prov/no-creds", "prov/scoped-out", "prov/strong-0"], cheap: ["prov/cheap-0"] };
 	const decision = selectRoute({
@@ -225,19 +203,13 @@ test("unreachable candidates are skipped one by one: unknown id, no credentials,
 		reason: "user",
 		pool,
 		available: [STRONG, scopedOut, CHEAP],
-		scope: [STRONG, CHEAP], // scoped-out is cataloged and credentialed but outside the scope
+		scope: [STRONG, CHEAP],
 	});
 	assert.equal(decision.kind, "routed");
 	assert.equal(decision.model, STRONG, "every unreachable candidate ahead of it was skipped, one by one");
 });
 
-// ---------------------------------------------------------------------------
-// Box 4 — the session scope is binding.
-// ---------------------------------------------------------------------------
-
 test("with a session scope set, no route ever leaves it", () => {
-	// The strong tier's first preference is reachable but out of scope: the
-	// route stays inside the scope and takes the second preference.
 	const decision = selectRoute({
 		dial: "high",
 		reason: "user",
@@ -248,8 +220,6 @@ test("with a session scope set, no route ever leaves it", () => {
 	assert.equal(decision.kind, "routed");
 	assert.equal(decision.model, STRONG_BACKUP);
 
-	// A scope that excludes a whole tier refuses that tier; it never
-	// substitutes the other tier.
 	const refused = selectRoute({
 		dial: "low",
 		reason: "user",
@@ -261,10 +231,6 @@ test("with a session scope set, no route ever leaves it", () => {
 	assert.equal(refused.tier, "cheap");
 	assert.ok(refused.message?.includes(POOL_FILE), `the refusal names the file: ${refused.message}`);
 });
-
-// ---------------------------------------------------------------------------
-// Box 5 — an empty tier refuses with the tier and the file.
-// ---------------------------------------------------------------------------
 
 test("an empty tier refuses with the tier and the file in the message", () => {
 	const refused = selectRoute({
@@ -278,10 +244,6 @@ test("an empty tier refuses with the tier and the file in the message", () => {
 	assert.ok(refused.message?.includes("strong"), `the refusal names the tier: ${refused.message}`);
 	assert.ok(refused.message?.includes(POOL_FILE), `the refusal names the file: ${refused.message}`);
 });
-
-// ---------------------------------------------------------------------------
-// Box 6 — never a virtual model; one unreachable candidate never throws.
-// ---------------------------------------------------------------------------
 
 test("the route is never a virtual model, and one unreachable candidate never throws", () => {
 	const virtual = model("theta", "auto", "pi-virtual");
@@ -303,7 +265,6 @@ test("the route is never a virtual model, and one unreachable candidate never th
 	assert.equal(direct.kind, "refused", "a tier naming only the virtual model refuses");
 	assert.equal(direct.tier, "cheap");
 
-	// Every input shape stays a decision — the policy never throws.
 	const degenerate: RouteInput = {
 		dial: "off",
 		reason: "continuation",
@@ -314,19 +275,13 @@ test("the route is never a virtual model, and one unreachable candidate never th
 	assert.equal(selectRoute(degenerate).kind, "refused");
 });
 
-// ---------------------------------------------------------------------------
-// The owner's under-specified call — a sticky model that is no longer
-// routable refuses, naming its tier and the file; it never falls through
-// to the tier rule.
-// ---------------------------------------------------------------------------
-
 test("a sticky model that is no longer routable refuses instead of falling to the tier rule", () => {
 	const lostCredentials = selectRoute({
 		dial: "high",
 		reason: "continuation",
 		previous: { model: STRONG_BACKUP, thinkingLevel: "high" },
 		pool: POOL,
-		available: [STRONG, CHEAP, CHEAP_BACKUP], // STRONG_BACKUP lost its credentials
+		available: [STRONG, CHEAP, CHEAP_BACKUP],
 	});
 	assert.equal(lostCredentials.kind, "refused");
 	assert.equal(lostCredentials.tier, "strong");
@@ -339,20 +294,13 @@ test("a sticky model that is no longer routable refuses instead of falling to th
 		failed: { model: CHEAP_BACKUP, thinkingLevel: "low" },
 		pool: POOL,
 		available: AVAILABLE,
-		scope: [STRONG, CHEAP], // CHEAP_BACKUP left the scope
+		scope: [STRONG, CHEAP],
 	});
 	assert.equal(leftScope.kind, "refused");
 	assert.equal(leftScope.tier, "cheap");
 });
 
-// ---------------------------------------------------------------------------
-// Box 7 — determinism.
-// ---------------------------------------------------------------------------
-
 test("determinism: shuffled candidate orders and shuffled registry orders give the same routes", () => {
-	// The strong tier lists three unreachable candidates around one
-	// reachable one: every shuffle of the candidate order must land on the
-	// same model, and every shuffle of the registry's order must too.
 	const ghosts = ["prov/ghost-a", "prov/ghost-b", "prov/ghost-c"];
 	const pool = { strong: [...ghosts, "prov/strong-0"], cheap: ["prov/cheap-0"] };
 	const byReference = new Map(AVAILABLE.map((entry) => [`${entry.provider}/${entry.id}` as const, entry]));
@@ -380,11 +328,6 @@ test("determinism: shuffled candidate orders and shuffled registry orders give t
 	assert.deepEqual([...routes], ["prov/strong-0"], "every shuffled order routes to the same model");
 });
 
-// ---------------------------------------------------------------------------
-// Box 8 — the perf probe: p95 of 1,000 route() wall times, pool file read
-// included, against a 200-model fake registry. Fail above 25 ms.
-// ---------------------------------------------------------------------------
-
 test("perf: p95 of 1,000 route() wall times with a 200-model registry, pool file read included, stays under 25 ms", async (t) => {
 	const dir = tempDir(t, "routing-perf-");
 	writePool(dir, { strong: ["prov/strong-0"], cheap: ["prov/cheap-0"] });
@@ -407,10 +350,6 @@ test("perf: p95 of 1,000 route() wall times with a 200-model registry, pool file
 		`the route p95 must stay under 25 ms with the pool file read included (measured p95: ${p95.toFixed(3)} ms over ${samples.length} calls)`,
 	);
 });
-
-// ---------------------------------------------------------------------------
-// The edge: the factory's registration and its route adapter.
-// ---------------------------------------------------------------------------
 
 test("the factory registers theta:auto with the dial's two tiers and pi's reference limits", () => {
 	const registration = capturedRegistration();
@@ -437,14 +376,11 @@ test("the factory registers theta:auto with the dial's two tiers and pi's refere
 test("the factory's route reads the pool at the edge, routes, and throws a refusal naming the tier and the file", async (t) => {
 	const registration = capturedRegistration();
 
-	// A routed request: the pool file is read from the session cwd.
 	const dir = tempDir(t, "routing-edge-");
 	writePool(dir, { strong: ["prov/strong-0"], cheap: ["prov/cheap-0"] });
 	const routed = await registration.route({ thinkingLevel: "low", reason: "user" }, fakeCtx(dir, AVAILABLE, []));
 	assert.deepEqual(routed, { model: CHEAP, thinkingLevel: "low" });
 
-	// A refusal: the tier's only candidate is unreachable — the request
-	// ends with the error naming the tier and the file.
 	const ghostDir = tempDir(t, "routing-ghost-");
 	writePool(ghostDir, { strong: ["prov/ghost"], cheap: ["prov/cheap-0"] });
 	await assert.rejects(
@@ -456,7 +392,6 @@ test("the factory's route reads the pool at the edge, routes, and throws a refus
 		},
 	);
 
-	// A missing pool file refuses through the same edge.
 	const emptyDir = tempDir(t, "routing-empty-");
 	await assert.rejects(
 		registration.route({ thinkingLevel: "high", reason: "user" }, fakeCtx(emptyDir, AVAILABLE, [])),
