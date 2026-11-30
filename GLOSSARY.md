@@ -167,3 +167,11 @@ _Avoid_: plan approval field, verdict tag
 **Plan-review gate**:
 The gate framework's second instance — the research loop's stop between Design and Execute, fail-closed and revision-bound: the latest recorded decision citing the plan's current revision decides the stop before any dialog (an approval is the durable approval and passes with no dialog; a refusal is provenance and refuses without re-prompting), an undecided revision asks the user's confirm, print and json modes degrade to a refusal, and one session-dir `gate.jsonl` line logs the verdict beside the submit gate's, the extension-registered tool `theta_plan_review` its trigger surface. Spec #203 ships it.
 _Avoid_: plan approval gate, execute gate
+
+**Model routing**:
+Theta's per-request choice of a physical model behind one selectable virtual model, `theta:auto`, built as a Theta extension on pi's virtual-model hook. pi ships the mechanism, which is the registration, `route()` before each request, and the selection and dispatch records. Theta writes the policy. The thinking level is the tier dial, `high` for the strong tier and `low` for the cheap tier. A continuation or a retry stays on the model that handled the turn, and a tier with no reachable model refuses with a message that names the tier and the pool file instead of substituting the other tier. Nothing routes until the researcher selects `theta:auto`. ADR 0009 decides it.
+_Avoid_: router, model switcher, auto-model
+
+**Model pool**:
+The project's routing configuration, `.theta/routing.json`: two ordered lists of physical models, `strong` and `cheap`. The order is the preference, and a model is routable only when it has credentials and sits inside the session's model scope. The pool has no built-in defaults. A missing file, invalid JSON or a wrong shape is a refusal that names the file, and an empty list means that tier refuses. ADR 0009 decides it.
+_Avoid_: candidate pool, model roster

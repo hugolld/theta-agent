@@ -570,6 +570,8 @@ const scanSurfaces = [
 	"docs/adr/0007-the-eval-suite-is-a-custom-two-layer-harness.md",
 	// ADR 0008 carries the pool headwords (skill pool, domain pack).
 	"docs/adr/0008-the-skill-pool-is-a-vendored-project-scoped-library.md",
+	// ADR 0009 carries the routing headwords (model routing, model pool).
+	"docs/adr/0009-model-routing-is-a-theta-extension-on-pi-virtual-models.md",
 	// pool/index.md is the pool's self-authored face — the class column's
 	// working vocabulary and the headwords above.
 	"pool/index.md",
@@ -914,6 +916,7 @@ const ADR_COINAGES = new Map([
 	["0006", ["Submit gate", "submit capability"]],
 	["0007", ["eval suite"]],
 	["0008", ["skill pool", "domain pack"]],
+	["0009", ["model routing", "model pool"]],
 ]);
 
 async function adrFiles() {
