@@ -10,7 +10,7 @@
 
 ## Considered options
 
-- **Route by conversation phase, as pi's reference extension does.** That extension switches from planning to implementation when it sees the first edit of a turn. Theta's loop has six stages, so a phase rule needs a tier for each stage and route state that remembers the phase. That extension also picks its planning model with a classifier call. Rejected for this chain. The dial is one input to the policy, so a phase rule can replace it later without changing how a tier resolves to a model.
+- **Route by conversation phase, as pi's reference extension does.** That extension switches from planning to implementation when it sees the first edit of a turn. Theta's loop has six stages, so a phase rule needs a map from each stage to a tier, and route state that remembers the phase. That extension also picks its planning model with a classifier call. Rejected for this chain. The dial is one input to the policy, so a phase rule can replace it later without changing how a tier resolves to a model.
 - **Route by a classifier call on the first user message.** The Jev gate of ADR 0008 is the precedent for a keyed call in an extension. But a keyed call waits before the first response, and its answer is not deterministic. Rejected for this chain.
 - **A built-in default pool.** A default hides which model answers. It also breaks when a provider retires a model or when a host has no key for it. A project file states the pool where the work happens. Rejected.
 - **Fall to the other tier when a tier has no reachable model.** A silent substitution answers on a model that the researcher did not ask for. A refusal names the fix. Rejected.
