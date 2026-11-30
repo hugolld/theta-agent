@@ -170,6 +170,7 @@ test("pi's extension discovery loads every shipped extension and reports no issu
 			.map((extension) => nodePath.relative(root, extension.path))
 			.sort(),
 		[
+			"extensions/model-routing.ts",
 			"extensions/notebook-cards.ts",
 			"extensions/notebook-command.ts",
 			"extensions/plan-review-gate.ts",
