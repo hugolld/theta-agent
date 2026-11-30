@@ -169,7 +169,7 @@ The gate framework's second instance — the research loop's stop between Design
 _Avoid_: plan approval gate, execute gate
 
 **Model routing**:
-Theta's per-request choice of a physical model behind one selectable virtual model, `theta:auto`, built as a Theta extension on pi's virtual-model hook. pi ships the mechanism, which is the registration, `route()` before each request, and the selection and dispatch records. Theta writes the policy. The thinking level is the tier dial, `high` for the strong tier and `low` for the cheap tier. A continuation or a retry stays on the model that handled the turn, and a tier with no reachable model refuses with a message that names the tier and the pool file instead of substituting the other tier. Nothing routes until the researcher selects `theta:auto`. ADR 0009 decides it.
+Theta's per-request choice of a physical model behind one selectable virtual model, `theta:auto`, built as a Theta extension on pi's virtual-model hook. pi ships the mechanism, which is the registration, `route()` before each request, and the selection and dispatch records. Theta writes the policy. The thinking level is the tier dial, `high` for the strong tier and `low` for the cheap tier. A continuation stays on the model that handled the turn, and a retry stays on the model that failed. A tier with no reachable model refuses with a message that names the tier and the pool file instead of substituting the other tier. Nothing routes until the researcher selects `theta:auto`. ADR 0009 decides it.
 _Avoid_: router, model switcher, auto-model
 
 **Model pool**:
