@@ -181,7 +181,7 @@ Theta's default compute route from spec #221 on: the `hebmu-cluster-slurm` skill
 _Avoid_: direct SSH
 
 **Fixed script**:
-One of the five stdlib Python scripts of the `hebmu-cluster-slurm` skill, one per operation (stage, submit, status, fetch, cancel). The model shapes the arguments, the script builds one Slurm command as an argv array and runs it over SSH, and no shell text passes through. ADR 0010 decides it. Spec #220 ships it.
+One of the five stdlib Python scripts of the `hebmu-cluster-slurm` skill, one per operation (stage, submit, status, fetch, cancel). The model shapes the arguments, the script owns the SSH and Slurm argv, and no shell sits between the script and SSH. ADR 0010 decides it. Spec #220 ships it.
 _Avoid_: compute script
 
 **Script gate**:
