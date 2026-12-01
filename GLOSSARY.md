@@ -175,3 +175,15 @@ _Avoid_: router, model switcher, auto-model
 **Model pool**:
 The project's routing configuration, `.theta/routing.json`: two ordered lists of physical models, `strong` and `cheap`. The order is the preference, and a model is routable only when it has credentials and sits inside the session's model scope. The pool has no built-in defaults. A missing file, invalid JSON or a wrong shape is a refusal that names the file, and an empty list means that tier refuses. ADR 0009 decides it.
 _Avoid_: candidate pool, model roster
+
+**HEBMU-first compute path**:
+Theta's default compute route from spec #221 on: the `hebmu-cluster-slurm` skill carries the compute doctrine, and its fixed scripts drive Slurm over the researcher's SSH identity, with no MCP server and no bearer token. ADR 0010 decides it. Spec #220 ships it.
+_Avoid_: direct SSH
+
+**Fixed script**:
+One of the five stdlib Python scripts of the `hebmu-cluster-slurm` skill, one per operation (stage, submit, status, fetch, cancel). The model shapes the arguments, the script builds one Slurm command as an argv array and runs it over SSH, and no shell text passes through. ADR 0010 decides it. Spec #220 ships it.
+_Avoid_: compute script
+
+**Script gate**:
+The permission extension that confirms the `submit` and `cancel` fixed scripts before they run. One gate-framework instance on the `tool_call` event for bash matches the script file paths in the command. The stage, status, and fetch scripts run ungated. A session can hand-write its own SSH command, a recorded limit. ADR 0010 decides it. Spec #220 ships it.
+_Avoid_: SSH gate, bash gate
