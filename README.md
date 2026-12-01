@@ -108,6 +108,29 @@ theta
 
 That launches pi with the Theta package preloaded.
 
+## Model routing
+
+A session can route each request through the project's own two-tier model
+pool. Routing is opt-in, and nothing routes until the researcher selects
+`theta:auto` like any other model, for example with `pi --model theta/auto`.
+The thinking level is the tier dial. `high` sends the request to the strong
+tier, and `low` sends it to the cheap tier. The pool lives in
+`.theta/routing.json` in the project:
+
+```json
+{
+  "strong": ["provider-a/model-x"],
+  "cheap": ["provider-b/model-y"]
+}
+```
+
+Both keys are required, the order of a list is the preference, and an empty
+list means that tier refuses. Each entry is `provider/model-id`. A tier with
+no reachable model ends the request with a refusal that names the tier and
+the file. The policy never substitutes the other tier. A continuation stays
+on the model that handled the turn, and a retry stays on the model that
+failed (ADR 0009).
+
 ## Compute gateway setup
 
 Cluster compute rides the `theta-compute` compute gateway — an MCP server on

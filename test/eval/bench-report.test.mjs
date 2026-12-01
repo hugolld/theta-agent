@@ -23,28 +23,28 @@ const fixtureText = readFileSync(path.join(import.meta.dirname, "fixtures/connec
 
 test("the usage ledger sums a real session's entries to the pinned totals", () => {
 	const summed = sumEntries(parseSessionEntries(fixtureText));
-	// Measured against the committed fixture (2026-11-29 recapture, spec
-	// #204 at the plan-review-stop surface state) and equal to pi's own
+	// Measured against the committed fixture (2026-12-01 recapture, spec
+	// #211 at the model-routing surface state) and equal to pi's own
 	// getUsageCostBreakdown over the same entries when the mirror was
 	// written (spec #135): same key, same cost, same tokens. A pi bump that
 	// changes ledger semantics or a fixture recapture reds here on purpose.
 	assert.deepEqual(summed.byModel, {
 		"zai-coding-cn/glm-5.3-flash": {
-			input: 76068,
-			output: 8899,
-			cacheRead: 92416,
+			input: 49074,
+			output: 5194,
+			cacheRead: 43840,
 			cacheWrite: 0,
-			cost: 0.018632179999999998,
-			totalTokens: 177383,
+			cost: 0.0112733,
+			totalTokens: 98108,
 		},
 	});
 	assert.deepEqual(summed.totals, {
-		input: 76068,
-		output: 8899,
-		cacheRead: 92416,
+		input: 49074,
+		output: 5194,
+		cacheRead: 43840,
 		cacheWrite: 0,
-		cost: 0.018632179999999998,
-		totalTokens: 177383,
+		cost: 0.0112733,
+		totalTokens: 98108,
 	});
 });
 
@@ -75,7 +75,7 @@ test("sumSessionUsage walks the transcript name grammar and counts sessions", ()
 		writeFileSync(path.join(dir, "gate.jsonl"), "{}\n"); // not a transcript
 		const summed = sumSessionUsage(dir);
 		assert.equal(summed.sessions, 1);
-		assert.equal(summed.totals.totalTokens, 177383); // the committed fixture's own ledger
+		assert.equal(summed.totals.totalTokens, 98108); // the committed fixture's own ledger
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

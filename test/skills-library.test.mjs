@@ -626,6 +626,8 @@ const scanSurfaces = [
 	// the reviewed card's beat title and the command's description (spec
 	// #186).
 	"extensions/roadmap-command.ts",
+	// extensions/model-routing.ts carries the routing headwords (model routing, model pool) in its header comment.
+	"extensions/model-routing.ts",
 	"test/manifest.test.mjs",
 	"test/skills-library.test.mjs",
 ];
