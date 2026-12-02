@@ -73,11 +73,11 @@ The deploy-time directory the compute gateway loads its typed tools' job templat
 _Avoid_: template cache, template store
 
 **Gateway skill**:
-The Theta-owned skill carrying the compute doctrine — when to stage, submit, poll, fetch, and record — while the model calls the compute gateway's tools directly; no wrapper scripts.
+The Theta-owned skill carrying the compute doctrine for the gateway route — when to stage, submit, poll, fetch, and record — while the model calls the compute gateway's tools directly; no wrapper scripts. The HEBMU-first compute path carries the same doctrine in the fixed scripts' own skill.
 _Avoid_: compute connector, wrapper skill
 
 **Job record**:
-The evidence item a compute job appends to the project notebook as a method entry: job ID, gateway, template, argument digest, artifact manifest, final state.
+The evidence item a compute job appends to the project notebook as a method entry: job ID, gateway, template, argument digest, artifact manifest, final state. The `gateway` field names the backend that ran the job — the compute gateway, or the fixed scripts' skill since ADR 0010 — so one recorder and one auditor serve both routes.
 _Avoid_: run receipt, job receipt
 
 **Submit gate**:

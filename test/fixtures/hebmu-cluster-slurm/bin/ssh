@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Stub ssh for the hebmu-cluster-slurm boundary tests (spec #220, P2).
+
+First on PATH under the test's env; logs one JSON line per invocation --
+options, host, remote command -- to the file named by HEBMU_STUB_LOG, then
+emulates the remote side locally:
+
+  mkdir -p <dir>                      make the directory
+  tar -x -f - -C <dir>                extract the tar stream on stdin
+  tar -c -f - -C <dir> .              tar the directory to stdout
+                                      (a <answers>/fetch.tar file overrides)
+  cd <dir> && sbatch job.sbatch       the sbatch answer from <answers>/sbatch.out
+                                      (a missing job.sbatch in <dir> is sbatch's
+                                      own error; the answer file may carry a
+                                      line without a job id to test the parse)
+  squeue ...                          the rows from <answers>/squeue.out
+  sacct ...                           the rows from <answers>/sacct.out
+  scancel <id>                        exit 0 (id 999999 fails, like the
+                                      gateway's stub)
+  cat <file>                          the file's bytes
+
+The answer files come from the directory named by HEBMU_STUB_ANSWERS, with
+the fixture root (this file's parent's parent) as the fallback -- so the
+committed sbatch.out is the default sbatch answer and a case directory
+overrides only what it carries. A missing or empty file is an empty answer.
+
+Scripted hosts (the test's cluster.json names one):
+  stub-cluster-auth                   stderr Permission denied/publickey, rc 255
+  stub-cluster-down                   stderr connection refused, rc 255
+  stub-cluster                        emulate (any other host name too)
+
+Anything else: a marker line on stderr, rc 9 -- a surprise command is
+visible. Every fixture name is obviously fake (stub-cluster, node-01); no
+real alias, account, or node name ever appears here.
+"""
+
+import json
+import os
+import pathlib
+import shlex
+import subprocess
+import sys
+
+FAIL_ID = "999999"
+FAILING_SQUEUE_ID = "555001"
+
+
+def log(entry):
+    path = os.environ.get("HEBMU_STUB_LOG")
+    if not path:
+        sys.stderr.write("stub-ssh: HEBMU_STUB_LOG is not set\n")
+        sys.exit(9)
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry) + "\n")
+
+
+VALUE_OPTIONS = {"-o", "-i", "-p", "-l", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-e", "-I", "-m", "-O", "-Q", "-S", "-w", "-W"}
+
+
+def parse_argv(args):
+    """ssh's own argv grammar: leading options (with their values), then the
+    host, then the remote command (joined with spaces if several)."""
+    options = []
+    while args and args[0].startswith("-"):
+        token = args.pop(0)
+        options.append(token)
+        if token in VALUE_OPTIONS:
+            options.append(args.pop(0))
+    host = args.pop(0)
+    remote = " ".join(args)
+    return options, host, remote
+
+
+def answers_dir():
+    root = pathlib.Path(__file__).resolve().parent.parent
+    override = os.environ.get("HEBMU_STUB_ANSWERS")
+    return pathlib.Path(override) if override else root
+
+
+def answer(name):
+    """The named answer file's text, empty when absent or empty."""
+    for base in (answers_dir(), pathlib.Path(__file__).resolve().parent.parent):
+        candidate = base / name
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8")
+    return ""
+
+
+def fetch_override():
+    """A pre-built stream for tar -c, for the safe-extraction cases."""
+    candidate = answers_dir() / "fetch.tar"
+    return candidate.read_bytes() if candidate.is_file() else None
+
+
+def run_segment(tokens, suppress_stderr=False):
+    """One command segment, dispatched by its first token."""
+    program = tokens[0]
+    if program == "mkdir" and len(tokens) == 3 and tokens[1] == "-p":
+        pathlib.Path(tokens[2]).mkdir(parents=True, exist_ok=True)
+        return 0, b""
+    if program == "tar" and "-x" in tokens:
+        dest = tokens[tokens.index("-C") + 1]
+        done = subprocess.run(
+            ["tar", "-x", "-f", "-", "-C", dest],
+            stdin=sys.stdin.buffer,
+            capture_output=True,
+            check=False,
+            env={**os.environ, "COPYFILE_DISABLE": "1"},
+        )
+        if not suppress_stderr:
+            sys.stderr.buffer.write(done.stderr)
+        return done.returncode, b""
+    if program == "tar" and "-c" in tokens:
+        source = tokens[tokens.index("-C") + 1]
+        override = fetch_override()
+        if override is not None:
+            sys.stdout.buffer.write(override)
+            return 0, b""
+        done = subprocess.run(
+            ["tar", "-c", "-f", "-", "-C", source, "."],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+            env={**os.environ, "COPYFILE_DISABLE": "1"},
+        )
+        sys.stdout.buffer.write(done.stdout)
+        if not suppress_stderr:
+            sys.stderr.buffer.write(done.stderr)
+        return done.returncode, b""
+    if program == "echo":
+        sys.stdout.write(" ".join(tokens[1:]) + "\n")
+        return 0, b""
+    if program == "true":
+        return 0, b""
+    if program == "squeue":
+        if FAIL_ID in tokens:
+            sys.stderr.write("slurm_load_jobs error: Invalid job id specified\n")
+            return 1, b""
+        if FAILING_SQUEUE_ID in tokens:
+            # A real queue failure -- not the not-found answer -- so the
+            # status script's classification has something to refuse.
+            sys.stderr.write("slurm_load_jobs error: Socket timed out on fd 4\n")
+            return 1, b""
+        sys.stdout.write(answer("squeue.out"))
+        return 0, b""
+    if program == "sacct":
+        sys.stdout.write(answer("sacct.out"))
+        return 0, b""
+    if program == "scancel":
+        if FAIL_ID in tokens:
+            sys.stderr.write("scancel: error: Invalid job id specified\n")
+            return 1, b""
+        return 0, b""
+    if program == "cat" and len(tokens) == 2:
+        sys.stdout.buffer.write(pathlib.Path(tokens[1]).read_bytes())
+        return 0, b""
+    sys.stderr.write(f"stub-ssh: unhandled remote command {tokens!r}\n")
+    return 9, b""
+
+
+def run_compound_sbatch(tokens):
+    """`cd <dir> && sbatch <file>` as one unit -- the segmenter would split
+    the operator and lose the directory. sbatch runs in the run directory;
+    the answer comes from <answers>/sbatch.out, and a missing script is
+    sbatch's own error."""
+    if len(tokens) == 5 and tokens[0] == "cd" and tokens[2] == "&&" and tokens[3] == "sbatch":
+        script = pathlib.Path(tokens[1]) / tokens[4]
+        if not script.is_file():
+            return 1, f"sbatch: error: Batch script file '{tokens[4]}' does not exist\n".encode()
+        sys.stdout.write(answer("sbatch.out"))
+        return 0, b""
+    return None
+
+
+def main():
+    options, host, remote = parse_argv(sys.argv[1:])
+    log({"options": options, "host": host, "remote": remote})
+    if host == "stub-cluster-auth":
+        sys.stderr.write(f"{host}: Permission denied (publickey,password).\n")
+        sys.exit(255)
+    if host == "stub-cluster-down":
+        sys.stderr.write(f"ssh: connect to host {host} port 22: Connection refused\n")
+        sys.exit(255)
+    if not remote:
+        sys.exit(0)
+    tokens = shlex.split(remote)
+    compound_answer = run_compound_sbatch(tokens)
+    if compound_answer is not None:
+        code, message = compound_answer
+        if message:
+            sys.stderr.write(message)
+        sys.exit(code)
+    segments = []
+    current = []
+    operators = []
+    suppress = {"next": False}
+    for token in tokens:
+        if token == "2>/dev/null":
+            suppress["next"] = True
+            continue
+        if token in (";", "&&", "||"):
+            segments.append((current, suppress["next"]))
+            operators.append(token)
+            current = []
+            suppress["next"] = False
+            continue
+        current.append(token)
+    segments.append((current, suppress["next"]))
+    for index, (segment, suppress_stderr) in enumerate(segments):
+        code, _ = run_segment(segment, suppress_stderr=suppress_stderr)
+        operator = operators[index] if index < len(operators) else None
+        if operator == "&&" and code != 0:
+            sys.exit(code)
+        if operator == "||" and code == 0:
+            sys.exit(0)
+        if operator is None:
+            sys.exit(code if code != 0 else 0)
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { findPython, PYTHON_SKIP_REASON } from "./helpers/python.mjs";
 
 // Offline contract tests for skills/theta-lit-search/scripts/semanticscholar.py,
 // driven through the process boundary only (exit codes, stdout, stderr). The
@@ -26,25 +27,12 @@ const FIELDS =
 const KEY_ENV = "S2_API_KEY";
 const KEY_REQUEST_URL = "https://www.semanticscholar.org/product/api#api-key-form";
 
-// The script requires Python 3.11+. `python3` is 3.9 on some macOS setups, so
-// probe the versioned names too — same fallback list the script's version gate
-// names. With none available (unusual), skip rather than fail: CI's ubuntu
-// runner has 3.12 as `python3`.
-function findPython() {
-	for (const candidate of ["python3", "python3.13", "python3.12", "python3.11"]) {
-		const probe = spawnSync(candidate, [
-			"-c",
-			"import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)",
-		]);
-		if (probe.status === 0) return candidate;
-	}
-	return null;
-}
-
+// The script requires Python 3.11+; the shared probe (test/helpers/python.mjs)
+// finds the first candidate that clears the floor — `python3` is 3.9 on some
+// macOS setups, so the versioned names are tried too. With none available
+// (unusual), skip rather than fail: CI's ubuntu runner has 3.12 as `python3`.
 const python = findPython();
-const skipReason = python
-	? false
-	: "no Python 3.11+ interpreter found (tried python3, python3.13, python3.12, python3.11)";
+const skipReason = python ? false : PYTHON_SKIP_REASON;
 
 function runS2(args, { fixtureDir, apiKey = "test-key-s2" } = {}) {
 	const env = { ...process.env };

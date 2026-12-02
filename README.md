@@ -47,7 +47,9 @@ built as a [pi package](https://pi.dev) rather than a monolithic fork:
   [Agent Skills](https://agentskills.io) specification
 - **Connectors**: literature and database tools (PubMed, arXiv, UniProt, …) as
   Theta-owned connector skills
-- **Compute**: remote Slurm-cluster jobs via an MCP compute gateway, with a
+- **Compute**: remote Slurm-cluster jobs — fixed scripts over your own SSH
+  access by default ([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md)),
+  or an MCP compute gateway where a deployment needs its audit trail — with a
   light local sandbox for small tasks
 - **Models**: any of pi's available providers — bring your own key
 
@@ -131,13 +133,53 @@ the file. The policy never substitutes the other tier. A continuation stays
 on the model that handled the turn, and a retry stays on the model that
 failed (ADR 0009).
 
+## Cluster compute over SSH
+
+If you already SSH to your cluster and submit with Slurm, the
+`hebmu-cluster-slurm` skill runs jobs through your own access — no gateway
+server, no port-forward, no token
+([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md)).
+It is the default compute route from spec #221 on; until then both compute
+skills ship. Setup is one file you own, outside any repository, on top of access
+you already have:
+
+1. **Key-based SSH access to the cluster, under your own account** — an alias
+   in your `~/.ssh/config` that `ssh <alias>` reaches without a password
+   prompt. The skill never holds a key or a token of its own.
+
+2. **A JSON config file naming the connection** — the alias and the absolute
+   cluster path that runs stage under. Placeholder values here; the real ones
+   never belong in a repository:
+
+   ```json
+   {
+     "ssh_host": "<alias>",
+     "runs_root": "<absolute path>"
+   }
+   ```
+
+   By default the scripts read `~/.config/theta/cluster.json`;
+   `THETA_CLUSTER_CONFIG` points them at a file elsewhere.
+
+With the file in place, a session's compute tasks run through the skill's five
+fixed scripts — staging inputs, submitting, polling status, fetching artifacts,
+cancelling — and close out as a job record in the project notebook, graded
+`re-executed` once the artifacts came back. The `submit` and `cancel` scripts
+prompt you for confirmation before they run (the script gate); the other three
+run without prompts. A script that refuses before connecting names the failed
+check on stderr — a missing or malformed config file, a directive the
+allow-list refuses; fix the input and carry on. The compute doctrine
+lives in the skill's `SKILL.md`; the script invariants in
+`docs/agents/connector-scripts.md`.
+
 ## Compute gateway setup
 
-Cluster compute rides the `theta-compute` compute gateway — an MCP server on
-your institution's Slurm login node (see
-[gateway/README.md](gateway/README.md)). Setup is two steps, both one-time;
-the cluster-side deploy of the gateway itself is the owner's, per the
-phase-0 recipe in the gateway README.
+Cluster compute can also ride the `theta-compute` compute gateway — an MCP
+server on your institution's Slurm login node (see
+[gateway/README.md](gateway/README.md)) — the route for a deployment that needs
+its audit trail ([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md)).
+Setup is two steps, both one-time; the cluster-side deploy of the gateway
+itself is the owner's, per the phase-0 recipe in the gateway README.
 
 1. **Register the server with pi, user-level** — direct exposure, the model
    calls the gateway's tools themselves; the bearer token lives only in
@@ -238,7 +280,8 @@ shipped in the package
 Beside the tiers, the repo's own skills are self-authored: the
 [connector skills](docs/adr/0002-connectors-are-skills-not-registered-tools.md)
 wrapping scholarly APIs (`theta-lit-search`), the project notebook
-(`theta-notebook`), and the gateway skill (`theta-compute`).
+(`theta-notebook`), the gateway skill (`theta-compute`), and the fixed-script
+cluster skill (`hebmu-cluster-slurm`).
 
 [`pool/index.md`](pool/index.md) is the map: every skill with its class
 column — `local` (no credential, no spend), `key` (a credential, no metered

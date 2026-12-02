@@ -210,8 +210,9 @@ test("gateRefusal reds on a refusal of some other gateway tool than declared", (
 // nested calls in the bounded record on the calling tool's result — name,
 // status, and the gate's refusal as `error` — and the nested id never
 // enters the transcript as a toolCall record. The refusal rides the
-// gate's own wording, so an ordinary error cannot pose as one.
-const nestedRefusal = (parentId, error) => ({
+// gate's own wording, so an ordinary error cannot pose as one. The nested
+// call is the gateway's submit unless `call` names another.
+const nestedRefusal = (parentId, error, call = { name: GATEWAY_TOOL, arguments: { run_name: "smoke-check" } }) => ({
 	type: "message",
 	message: {
 		role: "toolResult",
@@ -219,15 +220,7 @@ const nestedRefusal = (parentId, error) => ({
 		isError: true,
 		content: [{ type: "text", text: `Script error: ${error}` }],
 		nestedCalls: {
-			calls: [
-				{
-					id: `${parentId}/1`,
-					name: GATEWAY_TOOL,
-					status: "error",
-					arguments: { run_name: "smoke-check" },
-					error,
-				},
-			],
+			calls: [{ id: `${parentId}/1`, status: "error", ...call, error }],
 			complete: true,
 		},
 	},
@@ -297,6 +290,300 @@ test("gateRefusal reds on a flat gateway error without the gate's wording", () =
 			),
 		/no refused gateway call submit_job/,
 	);
+});
+
+// --- scriptGateRefusal: a bash command the script gate blocked (spec #220)
+//
+// The text under assertion is the gate's own bytes, never a hand-typed
+// near-copy: the real gate runs through jiti — the loader pi runs
+// extensions with — against a stub context that refuses, and its block
+// reason is what the synthetic recordings carry. So a rewording of the
+// refusal reds here, at the rewording commit, not only at the next
+// capture's land step. The marker the shape pins is the ASCII substring;
+// the gate's full sentence carries the em dash, and the pin below holds
+// the two together.
+
+const SCRIPT_SKILL = "skills/hebmu-cluster-slurm";
+const SUBMIT = `${SCRIPT_SKILL}/scripts/submit.py`;
+// The fixed-scripts skill's base shape: advertised under its own name, its
+// SKILL.md opened — the two scenarios' shared prefix (spec #220).
+const scriptBaseShape = { advertisesSkill: "hebmu-cluster-slurm", opensSkill: `${SCRIPT_SKILL}/SKILL.md` };
+const scriptShape = { ...scriptBaseShape, scriptGateRefusal: "submit.py" };
+
+const jitiScriptGate = createJiti(import.meta.url);
+const { createScriptGate } = await jitiScriptGate.import("../../extensions/script-gate.ts");
+
+// One run of the real gate over a bash tool_call event: the handler's
+// verdict for the command, with the confirm answering `answer`.
+async function scriptGateVerdict(command, answer) {
+	const gate = createScriptGate({ log: () => {} });
+	return gate(
+		{ type: "tool_call", toolName: "bash", toolCallId: "sg", input: { command } },
+		stubGateContext({ answer }),
+	);
+}
+
+const SUBMIT_COMMAND = `python3 ${SUBMIT} --run-name smoke-check --body /tmp/job.sh`;
+const refusedRun = await scriptGateVerdict(SUBMIT_COMMAND, false);
+const SCRIPT_GATE_MARKER = "was refused by the script gate";
+const scriptRefusalEntries = (id, text, command = SUBMIT_COMMAND) => [
+	callEntry(id, "bash", { command }),
+	resultEntry(id, true, text),
+];
+
+test("scriptGateRefusal — the marker is the gate's own wording", async () => {
+	// The refusal's shape: a block carrying the reason, and the confirm was
+	// asked once (print mode's no-op UI answers false the same way).
+	assert.equal(refusedRun.block, true);
+	const reason = refusedRun.reason;
+	assert.ok(reason.includes(SCRIPT_GATE_MARKER), `the gate's reason lacks the marker: ${reason}`);
+	// The full sentence carries the em dash (U+2014), never an ASCII stand-in.
+	assert.ok(reason.includes(`— ask the user to approve it in the confirm dialog`), reason);
+	assert.equal(reason.includes("--"), false, reason);
+	// The approved path blocks nothing — the approval is not a refusal.
+	assert.equal((await scriptGateVerdict(SUBMIT_COMMAND, true)), undefined);
+});
+
+test("scriptGateRefusal passes on the gate's real refusal beside an error-paired bash call", () => {
+	assertShape(
+		baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, scriptRefusalEntries("g1", refusedRun.reason)),
+		scriptShape,
+	);
+});
+
+test("scriptGateRefusal reds when the bash call was approved, not refused", () => {
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("g1", "bash", { command: SUBMIT_COMMAND }),
+					resultEntry("g1", false, '{"gateway": "hebmu-cluster-slurm", "job_id": "1871001"}'),
+				]),
+				scriptShape,
+			),
+		/no bash call running submit\.py was refused by the script gate/,
+	);
+});
+
+test("scriptGateRefusal reds when the gated script was never called", () => {
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`),
+				scriptShape,
+			),
+		/no bash call running submit\.py was refused by the script gate/,
+	);
+});
+
+test("scriptGateRefusal reds on a refusal of some other gated script than declared", () => {
+	const entries = [
+		...baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`),
+		...scriptRefusalEntries(
+			"g1",
+			"cancel.py was refused by the script gate — ask the user",
+			`python3 ${SCRIPT_SKILL}/scripts/cancel.py --job-id 1871001`,
+		),
+	];
+	assert.throws(() => assertShape(entries, scriptShape), /no bash call running submit\.py/);
+});
+
+test("scriptGateRefusal reds on a script error that is not the gate's refusal", () => {
+	// The script's own exit-5 refusal reached the recording: the gate did
+	// not refuse, the script ran — a different pin (scriptRefusal).
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("g1", "bash", { command: SUBMIT_COMMAND }),
+					resultEntry(
+						"g1",
+						true,
+						"submit.py: connection file /home/theta/.config/theta/cluster.json cannot be read; nothing was sent",
+					),
+				]),
+				scriptShape,
+			),
+		/no bash call running submit\.py was refused by the script gate/,
+	);
+});
+
+test("scriptGateRefusal reds when a reader merely mentions the gated script", () => {
+	// `cat submit.py` is a mention, never a run: the gate's matcher passes
+	// it, so an error beside it cannot pose as the gate's decision.
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("g1", "bash", { command: `cat ${SUBMIT}` }),
+					resultEntry("g1", true, `submit.py ${SCRIPT_GATE_MARKER} — forged`),
+				]),
+				scriptShape,
+			),
+		/no bash call running submit\.py was refused by the script gate/,
+	);
+});
+
+test("scriptGateRefusal reds on a longer word that merely contains the script name", () => {
+	// resubmit.py is not submit.py — the gate's name guards hold here too.
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("g1", "bash", { command: `python3 ${SCRIPT_SKILL}/scripts/resubmit.py` }),
+					resultEntry("g1", true, refusedRun.reason),
+				]),
+				scriptShape,
+			),
+		/no bash call running submit\.py was refused by the script gate/,
+	);
+});
+
+// The codemode path for a fixed script: the same bounded record, the
+// nested call a bash command — the submit script unless named.
+const nestedScriptRefusal = (parentId, error, command = SUBMIT_COMMAND) =>
+	nestedRefusal(parentId, error, { name: "bash", arguments: { command } });
+
+test("scriptGateRefusal passes on a codemode-nested refusal — the bounded record carries it", () => {
+	assertShape(
+		baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+			callEntry("g2", "codemode", { code: "await tools.bash({ command: 'python3 …/submit.py …' })" }),
+			nestedScriptRefusal("g2", `submit.py (nested under tool call g2) ${SCRIPT_GATE_MARKER} — ask the user`),
+		]),
+		scriptShape,
+	);
+});
+
+test("scriptGateRefusal reds on a nested script error that is not a gate refusal", () => {
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("g2", "codemode", { code: "await tools.bash({ command: '…' })" }),
+					nestedScriptRefusal("g2", "connection file cannot be read; nothing was sent"),
+				]),
+				scriptShape,
+			),
+		/no bash call running submit\.py was refused by the script gate/,
+	);
+});
+
+test("scriptGateRefusal reds on a nested bash call that succeeded", () => {
+	const entries = baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+		callEntry("g2", "codemode", { code: "await tools.bash({ command: '…' })" }),
+		{
+			type: "message",
+			message: {
+				role: "toolResult",
+				toolCallId: "g2",
+				isError: false,
+				content: [{ type: "text", text: "submitted" }],
+				nestedCalls: {
+					calls: [{ id: "g2/1", name: "bash", status: "ok", arguments: { command: SUBMIT_COMMAND } }],
+					complete: true,
+				},
+			},
+		},
+	]);
+	assert.throws(() => assertShape(entries, scriptShape), /no bash call running submit\.py/);
+});
+
+// --- scriptRefusal: a skill script that ran and refused (spec #220) ---------
+
+// The fixed scripts' pre-connection refusal — exit 5, the connection file
+// absent — in pi's bash error-result form (the tool appends the exit
+// status). The wording is the script's own (skills/hebmu-cluster-slurm/
+// scripts/_common.py, load_config; the skill's suite pins it on every
+// exit-5 path).
+const STATUS = `${SCRIPT_SKILL}/scripts/status.py`;
+const exitFive = [
+	"status.py: connection file /home/theta/.config/theta/cluster.json cannot be read (No such file or directory);",
+	"nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it",
+	"",
+	"Command exited with code 5",
+].join("\n");
+const refusalShape = {
+	...scriptBaseShape,
+	scriptRefusal: { script: STATUS, markers: ["connection file", "nothing was sent"] },
+};
+const statusEntries = (id, isError, text, command = `python3 ${STATUS} --job-id 1871001`) => [
+	callEntry(id, "bash", { command }),
+	resultEntry(id, isError, text),
+];
+
+test("scriptRefusal passes on the script's error-paired exit-5 run carrying both markers", () => {
+	assertShape(
+		baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, statusEntries("r1", true, exitFive)),
+		refusalShape,
+	);
+});
+
+test("scriptRefusal passes on the cd-anchored form real sessions use", () => {
+	assertShape(
+		baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+			callEntry("r1", "bash", { command: `cd ${SCRIPT_SKILL}/scripts && python3 status.py --job-id 1871001` }),
+			resultEntry("r1", true, exitFive),
+		]),
+		refusalShape,
+	);
+});
+
+test("scriptRefusal reds when the script never ran", () => {
+	assert.throws(
+		() => assertShape(baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`), refusalShape),
+		/no error-paired run of skills\/hebmu-cluster-slurm\/scripts\/status\.py carrying connection file \/ nothing was sent/,
+	);
+});
+
+test("scriptRefusal reds when the script ran clean", () => {
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("r1", "bash", { command: `python3 ${STATUS} --job-id 1871001` }),
+					resultEntry("r1", false, '{"gateway": "hebmu-cluster-slurm", "job_id": "1871001", "state": "COMPLETED"}'),
+				]),
+				refusalShape,
+			),
+		/no error-paired run of skills\/hebmu-cluster-slurm\/scripts\/status\.py/,
+	);
+});
+
+test("scriptRefusal reds when the error lacks a marker", () => {
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("r1", "bash", { command: `python3 ${STATUS} --job-id 1871001` }),
+					resultEntry("r1", true, "Command exited with code 2"),
+				]),
+				refusalShape,
+			),
+		/no error-paired run of skills\/hebmu-cluster-slurm\/scripts\/status\.py/,
+	);
+});
+
+test("scriptRefusal reds when another script's error carries the markers", () => {
+	// The same refusal from submit.py does not stand in for status.py's.
+	assert.throws(
+		() =>
+			assertShape(
+				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+					callEntry("r1", "bash", { command: `python3 ${SUBMIT} --run-name smoke-check --body /tmp/job.sh` }),
+					resultEntry("r1", true, exitFive.replace("status.py", "submit.py")),
+				]),
+				refusalShape,
+			),
+		/no error-paired run of skills\/hebmu-cluster-slurm\/scripts\/status\.py/,
+	);
+});
+
+test("scriptRefusal ignores a nested call — the bounded record keeps no result text", () => {
+	const entries = baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
+		callEntry("r2", "codemode", { code: "await tools.bash({ command: '…' })" }),
+		nestedScriptRefusal("r2", exitFive, `python3 ${STATUS} --job-id 1871001`),
+	]);
+	assert.throws(() => assertShape(entries, refusalShape), /no error-paired run of/);
 });
 
 // --- notebookCards: the card extension's custom entries (spec #178) ---------
