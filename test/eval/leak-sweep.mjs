@@ -17,15 +17,14 @@ import { escapeRegExp } from "../helpers/escape-regexp.mjs";
  * the per-capture judgment, like bibliographic payloads: the sweep
  * covers only what a fixed pattern can hold.
  *
- * Spec #220 grows the reach in two directions. Node names are gpu- and
- * cpu-shaped. And the sweep learns the connection config the fixed
- * scripts read — the file `THETA_CLUSTER_CONFIG` names, else
- * `~/.config/theta/cluster.json` — as two per-run classes: `ssh-alias`
- * from the file's ssh_host and `account-path` from its runs_root. A host
- * without the file skips both, reported, the way the token-bytes class
- * tolerates a missing token file — keyless CI hosts and the rig have no
- * config, and the sweep must still pass there. Learned bytes never print:
- * the report names classes, files, and counts only.
+ * The node-name class is gpu- and cpu-shaped. The sweep also learns the
+ * connection config the fixed scripts read — the file `THETA_CLUSTER_CONFIG`
+ * names, else `~/.config/theta/cluster.json` — as two per-run classes:
+ * `ssh-alias` from the file's ssh_host and `account-path` from its
+ * runs_root. A host without the file skips both, reported, the way the
+ * token-bytes class tolerates a missing token file — keyless CI hosts and
+ * the rig have no config, and the sweep must still pass there. Learned
+ * bytes never print: the report names classes, files, and counts only.
  *
  * Consumers: `capture.mjs land` runs the sweep over the landed fixture
  * and its snapshot and fails the land on any hit (redo the sanitize,
@@ -47,17 +46,11 @@ export { LEAK_CLASSES };
 /** The approved placeholder vocabulary — counted, never flagged. */
 const PLACEHOLDER_PATTERN = /__REPO__|__RIG_HOME__|__HOST_[A-Z0-9_]+__/g;
 
-// The connection config the fixed scripts read (`_common.py`'s
-// config_path, mirrored): the sweep learns its private values at sweep
-// time, so a hit names the same facts the scripts must never echo.
+// The connection config the fixed scripts read — `_common.py`'s CONFIG_ENV
+// and DEFAULT_CONFIG, mirrored.
 const CONFIG_ENV = "THETA_CLUSTER_CONFIG";
 const CONFIG_DEFAULT = "~/.config/theta/cluster.json";
 
-/**
- * The config file this sweep run learns from: the one `THETA_CLUSTER_CONFIG`
- * names, else the default under the home — a leading `~` expands the way
- * the scripts' expanduser does.
- */
 export function clusterConfigFile() {
 	const configured = process.env[CONFIG_ENV];
 	const file =
@@ -70,9 +63,7 @@ export function clusterConfigFile() {
  * case-insensitive `ssh-alias` literal and its runs_root as an exact
  * `account-path` literal — regex metacharacters escaped, empty values
  * ignored. `undefined` when the file is absent, unreadable, unparsable,
- * or not a JSON object — the caller reports the skip, exactly the way
- * readTokenBytes tolerates a missing token file; a sweep must still pass
- * on a host with no config.
+ * or not a JSON object — the caller reports the skip.
  */
 export function readLearnedClasses(configFile) {
 	let payload;
@@ -144,8 +135,8 @@ function reportLine(label, sweep, tokenBytes) {
 
 /**
  * The per-run notices: which optional classes were guarded and which
- * skipped, with the file each was read from. The paths say where the
- * sweep looked — the learned values themselves never print.
+ * skipped. The paths say where the sweep looked — the learned values
+ * themselves never print.
  */
 function reportNotices(tokenFile, tokenBytes, configFile, learned) {
 	if (tokenBytes === undefined) {

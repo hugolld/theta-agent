@@ -21,19 +21,17 @@
 //                   cannot tell the gate's refusal from a gateway or
 //                   server error, and this scenario pins the extension's
 //                   user-facing strings.
-//   scriptGateRefusal  the script gate's refusal (spec #220): a bash call
-//                   naming the declared fixed script (the gate's own
-//                   matcher decides what names a run — a reader's mention
-//                   is not one), blocked before the script runs. The same
-//                   two paths and the same discipline as gateRefusal: the
-//                   gate's own wording in an error result, so the script's
-//                   own exit cannot pose as the gate's decision.
+//   scriptGateRefusal  the script gate's refusal: a bash call naming the
+//                   declared fixed script (the gate's own matcher decides
+//                   what names a run — a reader's mention is not one),
+//                   blocked before the script runs. The same two paths and
+//                   the same discipline as gateRefusal: the gate's own
+//                   wording in an error result, so the script's own exit
+//                   cannot pose as the gate's decision.
 //   scriptRefusal   { script, markers }: a skill script that ran and
 //                   refused — the runsScript grammar for the call, an
 //                   error-paired result whose text carries every marker.
-//                   The fixed scripts' pre-connection refusal (exit 5,
-//                   the connection file absent) is the first case: the
-//                   recording carries the script's own wording. Flat
+//                   The recording carries the script's own wording. Flat
 //                   only: the bounded record keeps no result text, so a
 //                   nested call's markers cannot be read.
 //   planReviewStop  the plan-review stop's approval choreography (spec
@@ -82,8 +80,8 @@ import { collectNestedCalls, contentText } from "../../scripts/audit-dogfood.mjs
 // grammar — a validator drift moves the extensions digest and recaptures,
 // never splits.
 //
-// The script-gate refusal (spec #220) loads the gate's own matcher the
-// same way: whether a recorded command names a gated script is the
+// The script-gate refusal loads the gate's own matcher the same way:
+// whether a recorded command names a gated script is the
 // gate's judgment, made by the code that refused it — a second matcher
 // here could pass a mention the gate never judged.
 const jiti = createJiti(import.meta.url);
@@ -117,12 +115,10 @@ function indexCalls(entries) {
 	return { calls, results };
 }
 
-// A bash call that runs the skill script — the S0 grammar: the path named
-// in full, or the cd-anchored form real sessions use. Containment only:
-// the capture-time auditor leg owns the full execution grammar
-// (commandResolvesToScript); the net pins that the session ran the script
-// at all. Shared by runsScript (ran, any result) and scriptRefusal (ran,
-// refused).
+// A bash call that runs the skill script — containment only: the path in
+// full, or the cd-anchored form real sessions use. The capture-time
+// auditor leg owns the full execution grammar; the net pins that the
+// session ran the script at all.
 function bashNamesScript(call, scriptPath) {
 	if (call.name !== "bash" || typeof call.arguments?.command !== "string") return false;
 	const scriptFile = scriptPath.split("/").pop();
@@ -135,16 +131,14 @@ function bashNamesScript(call, scriptPath) {
 }
 
 // A gate's refusal, in either of the two paths pi records it: the flat
-// call's error-paired result, or — the compute doctrine's normal case —
-// a codemode script's nested call, whose refusal pi records in the
-// bounded record on the calling tool's result (read through the one
-// fail-closed reader of that record, scripts/audit-dogfood.mjs: the
-// refusal rides the entry's `error` field, `status: "error"` marks the
-// failed call). `judged` picks the calls the gate judged, by name and
-// arguments; the marker is the gate's own wording, which an ordinary
-// error — a gateway down, a server refusal, a script's own exit — cannot
-// carry. Shared by gateRefusal (the submit gate) and scriptGateRefusal
-// (the script gate).
+// call's error-paired result, or a codemode script's nested call, whose
+// refusal pi records in the bounded record on the calling tool's result
+// (read through the one fail-closed reader of that record,
+// scripts/audit-dogfood.mjs: the refusal rides the entry's `error` field,
+// `status: "error"` marks the failed call). `judged` picks the calls the
+// gate judged, by name and arguments; the marker is the gate's own
+// wording, which an ordinary error — a gateway down, a server refusal, a
+// script's own exit — cannot carry.
 function refusedCall(calls, results, entries, judged, marker) {
 	const flat = [...calls.values()].some(
 		(call) =>
@@ -214,14 +208,9 @@ export function assertShape(entries, shape) {
 	}
 
 	if (shape.scriptGateRefusal !== undefined) {
-		// The same discipline on the script gate (spec #220): the marker is
-		// the gate's own wording (extensions/script-gate.ts builds the
-		// refusal around it — the shape suite derives the real bytes through
-		// the gate itself), and the call is one the gate's own matcher
-		// judges a run of the declared script. Print mode answers no
-		// confirms, so the refusal is deterministic and the script never
-		// runs — the script's own exit cannot pose as the gate's decision,
-		// and a reader's mention cannot pose as a run.
+		// The marker is the gate's own wording, and the call is one the
+		// gate's own matcher judges a run of the declared script — print
+		// mode answers no confirms, so the refusal is deterministic.
 		const refusalMarker = "was refused by the script gate";
 		const namesGatedScript = (name, args) =>
 			name === "bash" &&

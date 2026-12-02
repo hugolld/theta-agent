@@ -1,20 +1,10 @@
 #!/usr/bin/env python3
 """Stage a run's files into its run directory on the cluster, over ssh.
 
-The lifecycle's first step: a run name, a job body, and any inputs become a
-flat tar stream pushed into `<runs_root>/<run_name>` on the cluster. Staging
-is not a job record -- nothing has run yet; `submit.py` starts the record.
-
-The job body must carry no #SBATCH lines: the renderer in submit.py writes
-the directives from the flags, so a body that smuggles its own would put
-unguarded keys into the script sbatch runs. The refusal names the file and
-the line and happens before any connection. Inputs pass the same check.
-
-Files move as one plain tar stream on ssh's stdin, never in the command
-text; the arcnames are plain basenames, so the run directory's layout is
-flat (two inputs sharing a basename refuse). The arcnames and the stream
-bytes are the only things that reach the cluster besides the run directory
-path.
+The job body and the inputs travel as one plain tar stream on ssh's stdin,
+never in the command text, under their basenames only -- so the run
+directory is flat, and two files sharing a basename refuse. One ssh
+connection: mkdir and untar run as one remote command.
 
 Exit codes -- the documented contract (see SKILL.md):
   0  success; the staged line is one JSON object on stdout
@@ -49,11 +39,11 @@ from _common import (  # noqa: E402
     Parser,
     build_tar,
     classify_exit,
+    compound,
     emit,
     fail,
     load_config,
     parse_run_name,
-    quote_tokens,
     refuse_sbatch_lines,
     require_python,
     run_dir,
@@ -74,8 +64,6 @@ def build_parser() -> Parser:
 
 
 def collect_files(args: argparse.Namespace) -> list[tuple[str, bytes]]:
-    """The staged entries as (basename, bytes) pairs, refusing duplicate
-    basenames and #SBATCH lines -- all before any connection."""
     paths = [args.body, *args.input]
     seen: set[str] = set()
     staged: list[tuple[str, bytes]] = []
@@ -103,10 +91,10 @@ def main(argv: list[str] | None = None) -> int:
     digest = hashlib.sha256(staged[0][1]).hexdigest()
     config = load_config()
     remote = run_dir(config, run_name)
-    code, _, stderr = ssh_run(config, quote_tokens(["mkdir", "-p", remote]))
-    classify_exit(code, stderr, "the stage step")
     code, _, stderr = ssh_run(
-        config, quote_tokens(["tar", "-x", "-f", "-", "-C", remote]), build_tar(staged)
+        config,
+        compound(["mkdir", "-p", remote], ["tar", "-x", "-f", "-", "-C", remote]),
+        build_tar(staged),
     )
     classify_exit(code, stderr, "the stage step")
     emit({"staged": True, "run": run_name, "files": len(staged), "digest": digest})

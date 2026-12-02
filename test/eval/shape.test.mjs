@@ -295,26 +295,22 @@ test("gateRefusal reds on a flat gateway error without the gate's wording", () =
 // --- scriptGateRefusal: a bash command the script gate blocked (spec #220)
 //
 // The text under assertion is the gate's own bytes, never a hand-typed
-// near-copy: the real gate runs through jiti — the loader pi runs
-// extensions with — against a stub context that refuses, and its block
-// reason is what the synthetic recordings carry. So a rewording of the
-// refusal reds here, at the rewording commit, not only at the next
-// capture's land step. The marker the shape pins is the ASCII substring;
-// the gate's full sentence carries the em dash, and the pin below holds
-// the two together.
+// near-copy: the real gate runs through jiti against a stub context that
+// refuses, and its block reason is what the synthetic recordings carry —
+// a rewording reds here, not only at the next capture's land step. The
+// marker the shape pins is the ASCII substring; the gate's full sentence
+// carries the em dash, and the pin below holds the two together.
 
 const SCRIPT_SKILL = "skills/hebmu-cluster-slurm";
 const SUBMIT = `${SCRIPT_SKILL}/scripts/submit.py`;
 // The fixed-scripts skill's base shape: advertised under its own name, its
-// SKILL.md opened — the two scenarios' shared prefix (spec #220).
+// SKILL.md opened — the two scenarios' shared prefix.
 const scriptBaseShape = { advertisesSkill: "hebmu-cluster-slurm", opensSkill: `${SCRIPT_SKILL}/SKILL.md` };
 const scriptShape = { ...scriptBaseShape, scriptGateRefusal: "submit.py" };
 
 const jitiScriptGate = createJiti(import.meta.url);
 const { createScriptGate } = await jitiScriptGate.import("../../extensions/script-gate.ts");
 
-// One run of the real gate over a bash tool_call event: the handler's
-// verdict for the command, with the confirm answering `answer`.
 async function scriptGateVerdict(command, answer) {
 	const gate = createScriptGate({ log: () => {} });
 	return gate(
@@ -340,7 +336,6 @@ test("scriptGateRefusal — the marker is the gate's own wording", async () => {
 	// The full sentence carries the em dash (U+2014), never an ASCII stand-in.
 	assert.ok(reason.includes(`— ask the user to approve it in the confirm dialog`), reason);
 	assert.equal(reason.includes("--"), false, reason);
-	// The approved path blocks nothing — the approval is not a refusal.
 	assert.equal((await scriptGateVerdict(SUBMIT_COMMAND, true)), undefined);
 });
 

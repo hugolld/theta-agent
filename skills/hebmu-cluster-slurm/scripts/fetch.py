@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
 """Fetch a run directory's artifacts from the cluster, over ssh.
 
-The lifecycle's harvest step: ONE ssh call streams
-`tar -c -f - -C <runs_root>/<run_name> .` back, and the stream is extracted
-locally under safe rules -- regular files and directories only, relative
-paths, no "..", no symlinks, no links, no devices, at most 2000 files and
-512 MiB of file bytes (plus archive overhead) -- and any violation aborts
-the extraction naming the member, before its bytes are written. A refused
-stream leaves what was already written in place: remove --out and start
-over. The stream is held in memory, bounded by that ceiling; a run
-directory past it does not fetch -- clean the run directory or move the big
-artifacts out of band.
+ONE ssh call streams `tar -c -f - -C <runs_root>/<run_name> .` back, read
+into memory under a bound (the file ceiling plus archive overhead), and
+extracted locally under safe rules -- regular files and directories only,
+relative paths, no "..", no symlinks, no links, no devices, at most 2000
+files and 512 MiB of file bytes. Any violation aborts the extraction naming
+the member, before that member is written; what was already written stays,
+so a refused fetch starts over under a new --out.
 
-The answer's manifest carries paths and sizes, never contents -- the same
-shape `theta-notebook`'s recorder validates on a job record's `artifacts`.
+The manifest carries paths and sizes, never contents -- the shape
+`theta-notebook`'s recorder validates on a job record's `artifacts`.
 
 Exit codes -- the documented contract (see SKILL.md):
   0  success; the record is one JSON object on stdout
@@ -37,6 +34,7 @@ printed; without it, the fresh record only.
 
 from __future__ import annotations
 
+import io
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -98,11 +96,9 @@ def build_parser() -> Parser:
 
 
 def read_stream(pipe) -> bytes:
-    """The whole stdout, bounded: past the ceiling plus its overhead slack
-    the stream is refused, and the read end closes so ssh's next write
-    fails instead of piling bytes into memory."""
-    import io  # lazy: --help must not pay for it
-
+    """The whole stdout, bounded by the ceiling plus its overhead slack; past
+    it the read end closes, so ssh's next write fails instead of piling
+    bytes into memory."""
     limit = FETCH_MAX_BYTES + STREAM_SLACK
     buffer = io.BytesIO()
     while True:
@@ -117,14 +113,10 @@ def read_stream(pipe) -> bytes:
 
 
 def extract_stream(stream: bytes, out: Path, run_name: str) -> dict:
-    """Safe local extraction: the answer's manifest, or a named refusal.
-
-    Regular files and directories only; relative paths without '..'; no
-    symlinks, no links, no devices; the byte and file ceilings from the
-    module contract. `--out` is created on the first member, so a refused
-    stream never leaves an empty directory behind.
+    """Safe local extraction: the manifest, or TarRefused naming the member
+    (the rules are the module contract's). `--out` is created on the first
+    member, so a refused stream never leaves an empty directory behind.
     """
-    import io  # lazy: --help must not pay for it
     import tarfile  # lazy: --help must not pay for it
 
     files: list[dict] = []

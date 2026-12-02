@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 """Ask the cluster to cancel one job, over ssh.
 
-The lifecycle's escape hatch, and a destructive call: ONE ssh call runs
-`scancel <job id>`, and the researcher confirms it through the script gate
-before it runs -- never send it on your own initiative, and a refused
-confirm stays refused. Success means the cancellation was requested, not
-observed: the record carries no `state` (only a status call observes Slurm
-state); a follow-up status shows what became of the job.
+ONE ssh call runs `scancel <job id>`. Success means the cancellation was
+requested, not observed: the record carries no `state`; a status call
+shows what became of the job.
 
 Exit codes -- the documented contract (see SKILL.md):
   0  success; the record is one JSON object on stdout

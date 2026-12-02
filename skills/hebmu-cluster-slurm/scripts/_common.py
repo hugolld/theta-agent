@@ -1,44 +1,11 @@
 #!/usr/bin/env python3
 """Shared layer for the hebmu-cluster-slurm fixed scripts. Stdlib only, 3.11+.
 
-Five scripts share one SSH seam and one record shape (ADR 0010, spec #220):
-
-`load_config`
-    The owner-owned connection file -- `THETA_CLUSTER_CONFIG`, else
-    `~/.config/theta/cluster.json` -- carrying `ssh_host` (an SSH config
-    alias) and `runs_root` (an absolute path on the cluster). Read and
-    checked before any connection: a bad file is exit 5, and nothing is sent.
-
-`ssh_argv` / `ssh_run`
-    The one way out: argv arrays, never a shell. The remote side receives
-    ONE string this module builds from tokens through shlex.quote -- a simple
-    command is a token list joined by spaces; the two compound commands join
-    their token lists with the shell operators verbatim (the operator is the
-    shell's, so it is never quoted). Data moves as tar streams on stdin and
-    stdout, never in the command text.
-
-`classify_exit`
-    ssh's exit status to the contract: 255 is ssh's own failure (auth-
-    flavored -> 5, anything else -> 2); any other non-zero status is the
-    remote command's (3), with its stderr redacted and relayed.
-
-`redact`
-    Node names, the SSH host alias, and the runs root never reach stderr:
-    all three are replaced before anything is relayed. Stdout carries
-    run-relative paths only.
-
-`read_record` / `finish_record`
-    The `--record FILE` chain: the record on disk (when the file exists) is
-    read before any connection, the script's fresh keys win over it, and the
-    merged record is written back and printed -- so submit -> status ->
-    fetch can share one file across three invocations.
-
-The directive allow-list, the ceilings, and the regexes below are ported
-from the compute gateway's command guard and Slurm wrappers
-(gateway/theta_compute/guard.py, slurm.py), not imported: the skill ships as
-its own tree and the gateway's copy stays with the deployments that run it.
-Every shape check is a fullmatch, never a match -- under `match` a `$` anchor
-also sits before a trailing newline (docs/agents/connector-scripts.md).
+The directive allow-list, the ceilings, and the regexes are ported from the
+compute gateway's command guard and Slurm wrappers
+(gateway/theta_compute/guard.py, slurm.py) rather than imported: the skill
+ships as its own tree, without the gateway. Every shape check is a
+fullmatch -- under `match`, a `$` anchor also sits before a trailing newline.
 
 Exit codes -- the documented contract (see each script's docstring and SKILL.md):
   0  success; the answer is one JSON line on stdout
@@ -52,6 +19,7 @@ Exit codes -- the documented contract (see each script's docstring and SKILL.md)
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
@@ -62,12 +30,12 @@ from math import ceil
 from pathlib import Path, PurePosixPath
 from typing import NoReturn
 
-#: The backend name every job record carries as `gateway` (ADR 0010's P3):
-#: theta-notebook's recorder and the dogfood auditor require a non-empty
-#: string there, and the gateway path's own name is `theta-compute`.
+#: The backend name every job record carries as `gateway`: theta-notebook's
+#: recorder and the dogfood auditor require a non-empty string there.
 GATEWAY = "hebmu-cluster-slurm"
 
-#: The connection file: the environment override first, else the owner's.
+#: The connection file's two spellings. The eval leak sweep resolves the
+#: same file to learn its private values; the suite pins the two equal.
 CONFIG_ENV = "THETA_CLUSTER_CONFIG"
 DEFAULT_CONFIG = "~/.config/theta/cluster.json"
 
@@ -97,24 +65,19 @@ SSH_OPTIONS = (
 SSH_FAILURE = 255
 _AUTH_FLAVOR = re.compile(r"permission denied|publickey", re.IGNORECASE)
 
-# --- The command guard, ported from gateway/theta_compute/guard.py ---
-
-#: Slurm job ids: plain digits.
 _JOB_ID = re.compile(r"\d+")
 
-#: Run names: one run's identity and its directory name under the runs root.
-#: No dots, no slashes -- nothing that could shape a path.
+#: A run name is a directory name under the runs root: no dots or slashes,
+#: so it cannot shape a path.
 _RUN_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 #: Directive values are written into the rendered script file: one token of
 #: safe characters, nothing that could end an #SBATCH line early.
 _DIRECTIVE_VALUE = re.compile(r"[A-Za-z0-9_.:+,%-]+")
 
-#: The sbatch keys a submit may set: scheduler sizing only. job-name, output,
-#: and error are forced by the renderer; every other key is refused.
+#: The sbatch keys a submit may set: scheduler sizing only.
 SBATCH_KEYS = frozenset({"cpus-per-task", "gres", "mem", "ntasks", "partition", "time"})
 
-#: gres: whole GPUs only, gpu:N.
 _GRES = re.compile(r"gpu:(\d+)")
 
 #: --mem: a size with an optional Slurm suffix (K, M, G, T, P -- powers of 1024).
@@ -125,23 +88,17 @@ _MEM_TO_MB = {"": 1.0, "K": 1 / 1024, "M": 1.0, "G": 1024.0, "T": 1024.0**2, "P"
 #: hours:minutes:seconds, each optionally under a days- prefix.
 _WALLTIME = re.compile(r"(?:(\d+)-)?(\d+)(?::(\d+))?(?::(\d+))?")
 
-#: Plain integer directive values (ntasks, cpus-per-task).
 _COUNT = re.compile(r"\d+")
 
-#: The ceilings the gateway read from its deploy env are constants here: the
-#: allow-list lives in the researcher's checkout (ADR 0010), and the cluster's
-#: own production defaults are the ones the gateway ran with. Plain literals,
-#: so the suite's drift pin can read them without running this module --
-#: gateway/theta_compute/config.py carries the same defaults, and the pin
-#: holds the two homes equal.
+#: The gateway's deploy-time ceilings, as constants: gateway/theta_compute/
+#: config.py carries the same defaults, and the suite's drift pin holds the
+#: two homes equal.
 DEFAULT_PARTITIONS = ("cpu",)
 MAX_WALLTIME_SECONDS = 86400
 MAX_MEM_MB = 65536
 MAX_NTASKS = 16
 MAX_CPUS_PER_TASK = 16
 MAX_GPUS = 1
-
-# --- Slurm answers, ported from gateway/theta_compute/slurm.py ---
 
 #: squeue: job id, state, name, partition, time used, reason.
 SQUEUE_FORMAT = "%i|%T|%j|%P|%M|%R"
@@ -150,37 +107,30 @@ SQUEUE_FORMAT = "%i|%T|%j|%P|%M|%R"
 #: --parsable2's output is pipe-delimited either way, which is what the parse
 #: reads.
 SACCT_FORMAT = "JobIDRaw,State,Elapsed"
-#: How far back the accounting fallback looks: a job the queue no longer holds
-#: answers from its finished row within this window; older reports UNKNOWN.
-#: The relative form, probed on the cluster 2026-12-02.
+#: The accounting fallback's lookback, in the relative form probed on the
+#: cluster 2026-12-02: a job the queue no longer holds answers from its
+#: finished row within this window, older ones report UNKNOWN.
 SACCT_STARTTIME = "now-14days"
 
-#: The marker between squeue's and sacct's answers in the one status stream.
 SACCT_MARK = "SACCT-MARK"
 
-#: squeue's not-in-the-queue answer for a well-formed id (every Slurm version
-#: the cluster has run says exactly this).
+#: squeue's not-in-the-queue answer for a well-formed id -- the wording every
+#: Slurm version the cluster has run used.
 _INVALID_JOB = re.compile(r"invalid job id", re.IGNORECASE)
 
 #: sbatch's one-line submission answer.
 _SUBMITTED = re.compile(r"Submitted batch job (\d+)")
 
-#: fetch's safe-extraction ceilings: the stream's regular-file bytes and its
-#: file count. Past either, the extraction aborts and names the member.
 FETCH_MAX_BYTES = 536870912
 FETCH_MAX_FILES = 2000
 
-#: States under which squeue's %R is the allocated node list rather than a
-#: reason -- dropped there, so a record never carries the field at all.
+#: States under which squeue's %R is the allocated node list, not a reason.
 _NODE_LIST_STATES = frozenset({"RUNNING", "COMPLETING"})
 
-#: A node name or node list in scheduler text (a number-suffixed node, or a
-#: range such as cpu[2-4]) -- the token grammar of the eval leak sweep's
-#: node-name class. No node name reaches a record, a relayed message, or a
-#: transcript (the skill's leak rule).
+#: A node name or node list in scheduler text: a number-suffixed node, or a
+#: bracketed range.
 NODE_LIST_RE = re.compile(r"\b(?:cpu|gpu)(?:\d+|\d*\[[0-9,\-]+\])(?![a-z0-9])")
 
-#: What a node name or node list becomes.
 NODE_REDACTION = "[node]"
 
 
@@ -190,40 +140,24 @@ def scrub_node_lists(text: str) -> str:
 
 
 def submitted_job_id(stdout: bytes) -> str | None:
-	"""The digits sbatch answered with, or None -- a submission answer without
-	a job id is the scheduler declining the submission."""
-	match = _SUBMITTED.search(stdout.decode("utf-8", "replace"))
-	return match.group(1) if match else None
+    """The digits of sbatch's `Submitted batch job N` answer, or None."""
+    match = _SUBMITTED.search(stdout.decode("utf-8", "replace"))
+    return match.group(1) if match else None
 
 
 def is_unknown_job(stderr_text: str) -> bool:
-	"""True when a failed squeue named the id invalid -- the not-in-the-queue
-	answer for a well-formed id, never an error."""
-	return bool(_INVALID_JOB.search(stderr_text))
-
-
-class ScriptError(Exception):
-    """A failure the script reported.
-
-    `exit_code` is the script's documented contract code, so callers translate
-    an exception directly into a process exit -- no re-classification at the top
-    level. (Same idiom as the connector scripts' ApiError.)
-    """
-
-    def __init__(self, message: str, exit_code: int) -> None:
-        super().__init__(message)
-        self.exit_code = exit_code
+    """True when a failed squeue named the id invalid: the not-in-the-queue answer."""
+    return bool(_INVALID_JOB.search(stderr_text))
 
 
 def script_name() -> str:
-    """The running script's file name, the prefix of every message."""
     return Path(sys.argv[0]).name if sys.argv and sys.argv[0] else "fixed script"
 
 
 class Parser(argparse.ArgumentParser):
-    """argparse exits 2 on usage errors, which the contract reserves for
-    transport failures -- usage errors exit 1 uniformly, and the message
-    carries the running script's name."""
+    """argparse exits 2 on a usage error, a code the contract reserves for
+    transport failures: usage errors exit 1 here, and the message carries
+    the running script's name."""
 
     def error(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
@@ -232,7 +166,6 @@ class Parser(argparse.ArgumentParser):
 
 
 def require_python() -> None:
-    """Refuse to run below 3.11, naming the versioned fallbacks."""
     if sys.version_info < (3, 11):
         version = ".".join(str(part) for part in sys.version_info[:3])
         fail(
@@ -243,37 +176,26 @@ def require_python() -> None:
 
 
 def emit(payload: object) -> None:
-    """Write `payload` as one UTF-8 JSON line to stdout -- the whole stdout."""
     sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
 
 def fail(message: str, code: int) -> NoReturn:
-    """Write `message` to stderr, prefixed by the script's name, and exit.
-
-    `code` is a contract code; the raise is SystemExit, so `finally` blocks
-    along the way still run and nothing after the call executes.
-    """
     sys.stderr.write(f"{script_name()}: {message}\n")
     raise SystemExit(code)
 
 
 def today_utc() -> str:
-    """The day the answer was observed, as YYYY-MM-DD in UTC."""
     return datetime.now(timezone.utc).date().isoformat()
 
 
 def last_line(text: str, limit: int = 300) -> str:
     """The last non-empty line of a relayed text, bounded -- Slurm and ssh
-    put the cause last, and a wall of stderr helps nobody."""
+    put the cause last."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     return lines[-1][:limit] if lines else "no stderr"
 
 
-# --- Shapes, ported from the command guard ---
-
-
 def parse_run_name(raw: str) -> str:
-    """Accept one run name or refuse it: 1-64 of letters, digits, '-' and '_'."""
     if not _RUN_NAME.fullmatch(raw):
         fail(
             f"--run-name must be 1-64 characters of letters, digits, '-' and '_' "
@@ -284,14 +206,12 @@ def parse_run_name(raw: str) -> str:
 
 
 def parse_job_id(raw: str) -> str:
-    """Accept a plain-digits Slurm job id or refuse it."""
     if not _JOB_ID.fullmatch(raw):
         fail(f"--job-id must be a string of digits (a Slurm job id), got {raw!r}", EXIT_USAGE)
     return raw
 
 
 def parse_walltime(raw: str) -> int:
-    """Parse a Slurm time value to seconds, or refuse it."""
     match = _WALLTIME.fullmatch(raw)
     if match is None:
         fail(
@@ -314,7 +234,6 @@ def parse_walltime(raw: str) -> int:
 
 
 def parse_mem_mb(raw: str) -> int:
-    """Parse a Slurm --mem value to megabytes, or refuse it."""
     match = _MEM.fullmatch(raw)
     if match is None:
         fail(f"--mem {raw!r}: expected a size like 4096M or 64G", EXIT_USAGE)
@@ -336,9 +255,8 @@ def format_walltime(total: int) -> str:
 
 
 def check_directives(raw: dict[str, str]) -> dict[str, str]:
-    """Check a submit's directives against the allow-list and the ceilings;
-    return them ready to render. The keys are the flags (`--partition` names
-    the directive `partition`), so every refusal names the flag."""
+    """Refuse any directive outside the allow-list or its ceilings; the keys
+    are the flags, so every refusal names the flag."""
     refused = sorted(set(raw) - SBATCH_KEYS)
     if refused:
         fail(
@@ -379,11 +297,7 @@ def check_directives(raw: dict[str, str]) -> dict[str, str]:
     return checked
 
 
-# --- Local prechecks, all before any connection ---
-
-
 def read_regular_file(path: str, flag: str) -> bytes:
-    """The bytes of an existing regular file, or a usage error naming the flag."""
     file = Path(path)
     if not file.is_file():
         fail(f"{flag} {file} is not an existing regular file; nothing was sent", EXIT_USAGE)
@@ -394,10 +308,9 @@ def read_regular_file(path: str, flag: str) -> bytes:
 
 
 def refuse_sbatch_lines(path: str, flag: str) -> bytes:
-    """The file's bytes, after refusing any line whose stripped form starts
-    with #SBATCH: the renderer owns the directives, so a body that smuggles
-    its own would put unguarded keys into the script sbatch runs. Checked
-    before any connection; the refusal names the file and the line."""
+    """The file's bytes, or a usage error on any line whose stripped form
+    starts with #SBATCH: the renderer owns the directives, so a smuggled one
+    would bypass the allow-list."""
     data = read_regular_file(path, flag)
     for number, line in enumerate(data.split(b"\n"), start=1):
         if line.strip().startswith(b"#SBATCH"):
@@ -411,13 +324,10 @@ def refuse_sbatch_lines(path: str, flag: str) -> bytes:
 
 
 def build_tar(entries: list[tuple[str, bytes]]) -> bytes:
-    """A plain (uncompressed) tar stream of (arcname, bytes) pairs, flat.
-
-    tarfile is imported here, not at the top: `--help` must not pay for it.
-    Every member carries mtime 0 and mode 0644, so the same inputs always
-    stage the same stream.
+    """A plain tar stream of (arcname, bytes) pairs. Every member carries
+    mtime 0 and mode 0644, so the same inputs always stage the same stream.
+    tarfile is imported here: `--help` must not pay for it.
     """
-    import io
     import tarfile
 
     buffer = io.BytesIO()
@@ -431,17 +341,12 @@ def build_tar(entries: list[tuple[str, bytes]]) -> bytes:
     return buffer.getvalue()
 
 
-# --- The connection file ---
-
-
 def config_path() -> Path:
-    """The connection file: THETA_CLUSTER_CONFIG, else ~/.config/theta/cluster.json."""
     return Path(os.environ.get(CONFIG_ENV) or DEFAULT_CONFIG).expanduser()
 
 
 def load_config() -> dict[str, str]:
-    """Read and check the owner-owned connection file; exit 5 on any defect,
-    naming the file and saying nothing was sent."""
+    """Read and check the connection file; exit 5 on any defect."""
     path = config_path()
     try:
         text = path.read_text(encoding="utf-8")
@@ -485,35 +390,31 @@ def load_config() -> dict[str, str]:
     return {"ssh_host": ssh_host.strip(), "runs_root": str(PurePosixPath(runs_root))}
 
 
-# --- The SSH seam ---
-
-
 def run_dir(config: dict[str, str], run_name: str) -> str:
-    """One run's directory under the runs root, as the cluster names it."""
     parse_run_name(run_name)
     return f"{config['runs_root']}/{run_name}"
 
 
 def quote_tokens(tokens: list[str]) -> str:
-    """One remote command string from a token list: each token shlex-quoted,
-    joined by single spaces."""
     return " ".join(shlex.quote(token) for token in tokens)
 
 
-def compound(left: list[str], operator: str, right: list[str]) -> str:
-    """Two token lists joined by a shell operator, verbatim: `cd X && sbatch Y`
-    or `A ; B`. The operator is the shell's -- quoting it would turn it into
-    an argument -- so only the tokens are quoted."""
-    return f"{quote_tokens(left)} {operator} {quote_tokens(right)}"
+def compound(*steps: list[str], operator: str = "&&") -> str:
+    """Token lists joined by one shell operator -- the operator stays
+    unquoted: it is the shell's, not data. A script's remote work rides one
+    connection as one compound command: the bastion resets hosts that open
+    several SSH sessions within a few seconds, so one step is one session."""
+    return f" {operator} ".join(quote_tokens(step) for step in steps)
 
 
 def ssh_argv(config: dict[str, str], remote_command: str) -> list[str]:
-    """ssh's argv: the fixed options, the host alias, ONE remote command."""
     return ["ssh", *SSH_OPTIONS, config["ssh_host"], remote_command]
 
 
 def redact(text: str, config: dict[str, str]) -> str:
-    """Node names, the SSH host alias, and the runs root replaced."""
+    """The SSH host alias and the runs root replaced, then node names
+    scrubbed -- in that order, so a node-shaped token inside either cannot
+    break its match."""
     for secret in (config.get("ssh_host"), config.get("runs_root")):
         if secret:
             text = text.replace(secret, REDACTION)
@@ -521,17 +422,13 @@ def redact(text: str, config: dict[str, str]) -> str:
 
 
 def relay_stderr(raw: bytes, config: dict[str, str]) -> str:
-    """ssh's stderr decoded and redacted, ready to relay."""
     return redact(raw.decode("utf-8", "replace"), config)
 
 
 def ssh_run(config: dict[str, str], remote_command: str, stdin: bytes | None = None):
-    """Run one remote command over ssh; return (returncode, stdout, stderr).
-
-    stderr comes back decoded and redacted; classify_exit turns the status
-    into the contract. subprocess is imported here, not at the top: `--help`
-    must not pay for it.
-    """
+    """Run one remote command over ssh: (returncode, stdout bytes, stderr
+    text redacted). subprocess is imported here: `--help` must not pay for
+    it."""
     import subprocess
 
     try:
@@ -551,13 +448,10 @@ def ssh_run(config: dict[str, str], remote_command: str, stdin: bytes | None = N
 
 
 def classify_exit(returncode: int, stderr_text: str, what: str) -> None:
-    """Raise the contract error for a non-zero ssh status; return otherwise.
-
-    `stderr_text` is already redacted. 255 is ssh's own failure: an
-    auth-flavored message is a credentials verdict (5), anything else a
-    transport failure (2). Any other non-zero status is the remote command's
-    (3), with its last stderr line relayed.
-    """
+    """Fail with the contract code for a non-zero ssh status. `stderr_text`
+    is already redacted. 255 is ssh's own failure: auth-flavored is a
+    credentials verdict (5), anything else a transport failure (2); any other
+    status is the remote command's (3), its last stderr line relayed."""
     if returncode == 0:
         return
     if returncode == SSH_FAILURE:
@@ -578,14 +472,10 @@ def classify_exit(returncode: int, stderr_text: str, what: str) -> None:
     )
 
 
-# --- The --record chain ---
-
-
 def record_precheck(path: str | None) -> dict | None:
-    """`--record FILE` read before any connection: the record to merge into
-    (None when the file does not exist yet -- the chain's first link). The
-    file's directory must exist, so the write-back cannot fail after the
-    cluster already acted."""
+    """`--record FILE` read before any connection: None without the flag or
+    while the file does not exist yet. The directory must already exist, so
+    the write-back cannot fail after the cluster already acted."""
     if path is None:
         return None
     file = Path(path)
@@ -607,9 +497,9 @@ def record_precheck(path: str | None) -> dict | None:
 
 
 def finish_record(path: str | None, existing: dict | None, fresh: dict) -> dict:
-    """The merged record (the fresh keys win), written back to `--record`
-    when one was given, and returned for stdout. A failed write is exit 1
-    and says so -- stdout then is the only copy."""
+    """The fresh keys merged over the existing record, written back to
+    `--record` when one was given, and returned for stdout. A failed write
+    is exit 1 -- stdout then is the only copy."""
     merged = {**(existing or {}), **fresh}
     if path is not None:
         try:

@@ -222,9 +222,8 @@ test("pool skills follow the shipped name and description rules", async () => {
 	);
 });
 
-// A self-authored skill as the expected list marks it: membership, the
-// authorship marker, and no vendored provenance are asserted here, before
-// the caller's own pins read the markdown.
+// The self-authored checks every caller wants; the caller's pins read the
+// markdown after.
 async function loadSelfAuthoredSkill(name) {
 	assert.ok(expectedSelfAuthored.includes(name), `${name} not marked self-authored in the expected list`);
 	const { frontmatter, markdown } = await loadSkill(name);
@@ -275,8 +274,7 @@ const EXIT_CODE_CONTRACT = [
 
 // A Python module's docstring: the bytes between the first `"""` pair —
 // the exit-code oracles' read (the connectors', the notebook recorder's,
-// and the fixed scripts' prose site in every script). One function since
-// the third caller; the two earlier reads were inline copies.
+// and the fixed scripts' prose site in every script).
 function pythonDocstring(source) {
 	const open = source.indexOf('"""');
 	return source.slice(open, source.indexOf('"""', open + 3));
@@ -377,15 +375,13 @@ test("the notebook recorder exit-code contract agrees across its two prose sites
 	);
 });
 
-// The fixed scripts' exit-code contract (spec #220, ADR 0010): the six codes
-// the connectors keep, their meanings re-read for a cluster — 3 is the
-// remote command's failure and 4 stays reserved (no server holds a ceiling
-// on this path). Same drift guard, one wider prose site than the
-// connectors': every one of the five scripts owns the WHOLE contract, since
-// each can refuse a precheck (1), fail to reach the cluster (2), see the
-// remote command fail (3), and find the connection file unusable (5) — so
-// each docstring must equal the oracle, not a subset. `_common.py` carries
-// the contract once for the shared seam and is read the same way. The
+// The fixed scripts' exit-code contract: the six codes the connectors
+// keep, their meanings re-read for a cluster — 3 is the remote command's
+// failure and 4 stays reserved. Every one of the five scripts owns the
+// WHOLE contract, since each can refuse a precheck (1), fail to reach the
+// cluster (2), see the remote command fail (3), and find the connection
+// file unusable (5) — so each docstring must equal the oracle, not a
+// subset. `_common.py` carries the contract once for the shared seam. The
 // meaning cells differ per script; the (code, keyword) pairs do not.
 const FIXED_SCRIPT_EXIT_CODE_CONTRACT = [
 	[0, "success"],
@@ -417,8 +413,6 @@ test("the fixed scripts' exit-code contract agrees across its prose sites", asyn
 		);
 	}
 
-	// The conventions note's fixed-script bullet names every code with its
-	// keyword, the connectors' paren form included.
 	const note = await readFile(
 		new URL("../docs/agents/connector-scripts.md", import.meta.url),
 		"utf8",
@@ -434,16 +428,15 @@ test("the fixed scripts' exit-code contract agrees across its prose sites", asyn
 	}
 });
 
-// The hebmu-cluster-slurm skill's doctrine (spec #220): the pieces the
-// model-visible surface must carry for the script gate and the recorder to
-// hold — the confirmed pair and the ungated trio, the five-step lifecycle
-// in order, the connection file's two spellings, the poll discipline, and
-// the recorded limit. Anchored to the section headings and the claims'
+// The hebmu-cluster-slurm skill's doctrine: the pieces the model-visible
+// surface must carry for the script gate and the recorder to hold — the
+// confirmed pair and the ungated trio, the five-step lifecycle in order,
+// the connection file's two spellings, the poll discipline, and the
+// recorded limit. Anchored to the section headings and the claims'
 // openings: a reworded claim fails until its anchor is re-pinned
 // deliberately, the exit-code table's strictness class. The confirmed pair
-// is cross-checked against the gate's own set (jiti-loaded, the loader pi
-// runs extensions with): a script joining the confirm set reds the prose
-// here by name, in the same strike.
+// is cross-checked against the gate's own set: a script joining the
+// confirm set reds the prose here by name, in the same strike.
 const jitiScriptGate = createJiti(import.meta.url);
 const { SCRIPT_CONFIRM_SET } = await jitiScriptGate.import("../extensions/script-gate.ts");
 
@@ -458,8 +451,6 @@ test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-scrip
 	const name = "hebmu-cluster-slurm";
 	const { markdown } = await loadSelfAuthoredSkill(name);
 
-	// The gate section: the confirmed pair opens the claim, the ungated
-	// trio closes it — and the pair is exactly the gate's confirm set.
 	const gate = skillSection(markdown, "The script gate");
 	assert.ok(gate, `${name}: the script gate section is gone — the anchor heading changed`);
 	const confirmed = /^\s*`((?:[a-z_]+\.py)` and `(?:[a-z_]+\.py)`) are destructive/m.exec(gate);
@@ -475,8 +466,6 @@ test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-scrip
 		`${name}: the gate section's ungated trio is gone`,
 	);
 
-	// The lifecycle lists the five scripts in order — the stage, submit,
-	// status, fetch, cancel sequence the loop walks.
 	const lifecycle = /```bash\n(python3 scripts\/stage\.py[\s\S]*?)```/.exec(markdown)?.[1];
 	assert.ok(lifecycle, `${name}: the lifecycle code block is gone — it no longer opens on stage.py`);
 	assert.deepEqual(
@@ -485,7 +474,6 @@ test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-scrip
 		`${name}: the lifecycle block no longer lists the five scripts in order`,
 	);
 
-	// The connection file's two spellings, in the section that introduces it.
 	const before = skillSection(markdown, "Before the first call");
 	assert.ok(before, `${name}: the "Before the first call" section is gone`);
 	assert.ok(
@@ -497,7 +485,6 @@ test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-scrip
 		`${name}: the THETA_CLUSTER_CONFIG override is gone from "Before the first call"`,
 	);
 
-	// The poll discipline forbids looping.
 	const poll = skillSection(markdown, "Poll discipline");
 	assert.ok(poll, `${name}: the "Poll discipline" section is gone`);
 	assert.match(poll, /One status call per check/, `${name}: the one-call-per-check rule is gone`);
@@ -716,7 +703,7 @@ const scanSurfaces = [
 	// The gateway skill carries the compute doctrine and its headwords.
 	"skills/theta-compute/SKILL.md",
 	// The HEBMU-first compute path's skill carries the fixed-script and
-	// script-gate headwords' working vocabulary (spec #220, ADR 0010).
+	// script-gate headwords' working vocabulary.
 	"skills/hebmu-cluster-slurm/SKILL.md",
 	// ADRs that introduce glossary vocabulary are scan surfaces — ADR 0001
 	// the M1 vendoring headwords, ADR 0003 the M3 provenance headwords,
@@ -775,7 +762,7 @@ const scanSurfaces = [
 	"extensions/plan-review-gate.ts",
 	// extensions/script-gate.ts carries the Script gate headword's working
 	// vocabulary — the confirm dialog's title, the spend lines, and the
-	// refusal reason (spec #220).
+	// refusal reason.
 	"extensions/script-gate.ts",
 	// extensions/lib/gate-framework.ts and extensions/lib/plan-object.ts
 	// carry the same stop's working vocabulary — the framework's extraction

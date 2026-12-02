@@ -7,37 +7,29 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { findPython, PYTHON_SKIP_REASON, pythonExecutable } from "./helpers/python.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
+import { clusterConfigFile } from "./eval/leak-sweep.mjs";
 
-// Offline boundary tests for the hebmu-cluster-slurm fixed scripts (spec #220,
-// ADR 0010), driven through the process boundary only -- exit codes, stdout,
-// stderr, and the stub log. The stub `ssh` (test/fixtures/hebmu-cluster-slurm/
-// bin/ssh) is first on PATH and emulates the cluster side locally, logging one
-// JSON line per invocation (options, host, remote command) to HEBMU_STUB_LOG,
-// so every test asserts not only the answer but the exact argv groups the
-// script built -- quoting included. The recorder leg at the end runs the real
-// theta-notebook notebook.py, because the job record's whole contract is to
-// parse as its evidence item. Contract basis: ADR 0010.
+// Offline boundary tests for the hebmu-cluster-slurm fixed scripts, driven
+// through the process boundary only -- exit codes, stdout, stderr, and the
+// stub log. The stub `ssh` (test/fixtures/hebmu-cluster-slurm/bin/ssh) is
+// first on PATH and emulates the cluster side locally, logging one JSON line
+// per invocation (options, host, remote command), so every test asserts not
+// only the answer but the exact argv groups the script built -- quoting
+// included. The recorder leg at the end runs the real theta-notebook
+// notebook.py, because the job record's whole contract is to parse as its
+// evidence item.
 const scriptsRoot = fileURLToPath(new URL("../skills/hebmu-cluster-slurm/scripts/", import.meta.url));
 const fixtureRoot = fileURLToPath(new URL("fixtures/hebmu-cluster-slurm/", import.meta.url));
 const notebookPath = fileURLToPath(new URL("../skills/theta-notebook/scripts/notebook.py", import.meta.url));
 const guardPath = fileURLToPath(new URL("../gateway/theta_compute/guard.py", import.meta.url));
 const gatewayConfigPath = fileURLToPath(new URL("../gateway/theta_compute/config.py", import.meta.url));
 
-// The script requires Python 3.11+; the shared probe (test/helpers/python.mjs)
-// finds the first candidate that clears the floor -- `python3` is 3.9 on some
-// macOS setups, so the versioned names are tried too. With none available
-// (unusual), skip rather than fail: CI's ubuntu runner has 3.12 as `python3`.
 const python = findPython();
 const skipReason = python ? false : PYTHON_SKIP_REASON;
-
-// The absolute interpreter: one test strips PATH to prove the missing-ssh
-// refusal, and node resolves the spawned executable against the child env's
-// PATH, so every spawn must name the interpreter outright.
 const pythonPath = pythonExecutable(python);
 
 const scriptPath = (name) => path.join(scriptsRoot, name);
 
-// The fixed ssh options -- the argv group every logged invocation opens with.
 const SSH_OPTIONS = [
 	"-o",
 	"BatchMode=yes",
@@ -49,22 +41,18 @@ const SSH_OPTIONS = [
 	"ServerAliveCountMax=3",
 ];
 
-// shlex.quote, mirrored: tokens with one unsafe character go out in single
-// quotes, with an embedded quote spelled '"'"'. The expected remote-command
-// strings below are built through this, so an assertion failure shows the
-// exact difference in quoting.
+// shlex.quote, mirrored: the expected remote-command strings are built
+// through this, so an assertion failure shows the exact quoting difference.
 const UNSAFE = /[^\w@%+=:,./-]/;
 function shq(token) {
 	return UNSAFE.test(token) ? `'${token.replaceAll("'", "'\"'\"'")}'` : token;
 }
 
-// One expected stub-log line: options, host, remote command.
 const logged = (host, remote) => ({ options: SSH_OPTIONS, host, remote });
 
-// One rig: a scratch dir with a rewritten connection config (the committed
-// cluster.json names a placeholder runs_root; the test points it at a real
-// temp dir whose name carries a space, so quoting shows up in the log), a
-// stub log path, and the answers dir the stub reads fixture answers from.
+// One rig: a rewritten connection config (the runs root carries a space, so
+// quoting shows up in the log), a stub log path, and the answers dir the
+// stub reads fixture answers from.
 function rig(t, { host = "stub-cluster", answers = "" } = {}) {
 	const dir = tempDir(t, "hcb-rig-");
 	const runsRoot = path.join(dir, "runs root");
@@ -81,8 +69,8 @@ function rig(t, { host = "stub-cluster", answers = "" } = {}) {
 	return { dir, runsRoot, configFile, logFile, extraEnv };
 }
 
-// The clean env every spawn runs under: the developer's own THETA_CLUSTER_CONFIG
-// or stub variables must not leak into a test that did not ask for them.
+// The developer's own THETA_CLUSTER_CONFIG or stub variables must not leak
+// into a test that did not ask for them.
 function run(name, args, { extraEnv = {}, cwd } = {}) {
 	const env = { ...process.env, ...extraEnv };
 	delete env.THETA_CLUSTER_CONFIG;
@@ -110,11 +98,9 @@ const todayUtc = () => new Date().toISOString().slice(0, 10);
 const BODY = "#!/bin/bash\necho hello from the stub body\n";
 const INPUT = "input,payload\n1,2\n";
 
-// A job body with a #SBATCH line on a known line number -- the renderer owns
-// the directives, so the refusal names the file and the line.
+// A job body whose #SBATCH line sits on line 4, the number the refusal must name.
 const BODY_WITH_SBATCH = "#!/bin/bash\necho first\necho second\n#SBATCH --mem=1G\n";
 
-// The two files a staged run carries: the job body and one input.
 function writeJobFiles(dir) {
 	const body = path.join(dir, "job.sh");
 	writeFileSync(body, BODY);
@@ -123,8 +109,6 @@ function writeJobFiles(dir) {
 	return { body, input };
 }
 
-// A #SBATCH line in the body is refused pre-connection by every script that
-// reads the body: exit 1, the file and the line named, no connection opened.
 function assertRefusesSbatchBody(t, script) {
 	const { dir, logFile, extraEnv } = rig(t);
 	const body = path.join(dir, "job.sh");
@@ -175,7 +159,6 @@ pathlib.Path(sys.argv[1]).write_bytes(b"".join(chunks))
 	return stream;
 }
 
-// One fetch whose cluster side serves a crafted tar: the run and its --out.
 function fetchCrafted(t, members) {
 	const { dir, extraEnv } = rig(t);
 	const answers = path.join(dir, "answers");
@@ -196,7 +179,7 @@ test("help: every script answers --help with usage on stdout", { skip: skipReaso
 	}
 });
 
-test("stage: stages body and inputs as one flat tar (exact argv groups, quoting included)", { skip: skipReason }, (t) => {
+test("stage: stages body and inputs as one flat tar over one connection (exact argv, quoting included)", { skip: skipReason }, (t) => {
 	const { dir, runsRoot, logFile, extraEnv } = rig(t);
 	const { body, input } = writeJobFiles(dir);
 	const run_ = run("stage.py", ["--run-name", "run-1", "--body", body, "--input", input], { extraEnv });
@@ -211,8 +194,7 @@ test("stage: stages body and inputs as one flat tar (exact argv groups, quoting 
 
 	const runDir = path.join(runsRoot, "run-1");
 	assert.deepEqual(readLog(logFile), [
-		logged("stub-cluster", `mkdir -p ${shq(runDir)}`),
-		logged("stub-cluster", `tar -x -f - -C ${shq(runDir)}`),
+		logged("stub-cluster", `mkdir -p ${shq(runDir)} && tar -x -f - -C ${shq(runDir)}`),
 	]);
 	assert.equal(readFileSync(path.join(runDir, "job.sh"), "utf8"), BODY);
 	assert.equal(readFileSync(path.join(runDir, "data.csv"), "utf8"), INPUT);
@@ -281,9 +263,10 @@ test("submit: renders job.sbatch, submits, and prints the fresh record (no state
 	assert.equal(readFileSync(path.join(runDir, "job.sbatch"), "utf8"), rendered);
 
 	assert.deepEqual(readLog(logFile), [
-		logged("stub-cluster", `mkdir -p ${shq(runDir)}`),
-		logged("stub-cluster", `tar -x -f - -C ${shq(runDir)}`),
-		logged("stub-cluster", `cd ${shq(runDir)} && sbatch job.sbatch`),
+		logged(
+			"stub-cluster",
+			`mkdir -p ${shq(runDir)} && tar -x -f - -C ${shq(runDir)} && cd ${shq(runDir)} && sbatch job.sbatch`,
+		),
 	]);
 });
 
@@ -341,7 +324,7 @@ test("submit: sbatch without a job id is exit 3", { skip: skipReason }, (t) => {
 	assert.ok(run_.stderr.includes("without a job id"), run_.stderr);
 	assert.ok(run_.stderr.includes("invalid partition"), "the scheduler's own answer is relayed: " + run_.stderr);
 	const entries = readLog(logFile);
-	assert.equal(entries.length, 3, "the submission was attempted: " + JSON.stringify(entries));
+	assert.equal(entries.length, 1, "the submission was attempted in one connection: " + JSON.stringify(entries));
 });
 
 test("status: the four state permutations ride one compound query", { skip: skipReason }, (t) => {
@@ -364,8 +347,6 @@ test("status: the four state permutations ride one compound query", { skip: skip
 		assert.equal(payload.elapsed, elapsed, `${answers}: ${run_.stdout}`);
 		assert.equal(payload.reason, reason, `${answers}: ${run_.stdout}`);
 		if (state === "RUNNING") {
-			// Under RUNNING the reason column carries the allocated node list,
-			// and a node name never reaches a record.
 			assert.equal(run_.stdout.includes("node-01"), false, "a node name reached the record");
 		}
 		const expectedRemote =
@@ -457,10 +438,10 @@ test("fetch: round-trips a staged run and prints the manifest", { skip: skipReas
 	});
 	assert.equal(readFileSync(path.join(out, "job.sh"), "utf8"), BODY);
 	assert.equal(readFileSync(path.join(out, "data.csv"), "utf8"), INPUT);
+	const run1 = path.join(runsRoot, "run-1");
 	assert.deepEqual(readLog(logFile), [
-		logged("stub-cluster", `mkdir -p ${shq(path.join(runsRoot, "run-1"))}`),
-		logged("stub-cluster", `tar -x -f - -C ${shq(path.join(runsRoot, "run-1"))}`),
-		logged("stub-cluster", `tar -c -f - -C ${shq(path.join(runsRoot, "run-1"))} .`),
+		logged("stub-cluster", `mkdir -p ${shq(run1)} && tar -x -f - -C ${shq(run1)}`),
+		logged("stub-cluster", `tar -c -f - -C ${shq(run1)} .`),
 	]);
 });
 
@@ -668,8 +649,6 @@ test("the record chain: submit -> status -> fetch share one --record file, and t
 	assert.equal(final.state, "COMPLETED");
 	assert.ok(final.artifacts.files.length > 0, "the manifest rode the chain");
 
-	// The whole point of the record: the real recorder accepts it, graded
-	// re-executed, because the artifacts were fetched.
 	const project = path.join(dir, "project");
 	mkdirSync(path.join(project, ".theta"), { recursive: true });
 	const localRecord = path.join(project, "run.json");
@@ -687,11 +666,11 @@ test("the record chain: submit -> status -> fetch share one --record file, and t
 });
 
 test("the fixed scripts' ported guard tables stay equal to the gateway's (skills/hebmu-cluster-slurm/scripts/_common.py vs gateway/theta_compute/guard.py + gateway/theta_compute/config.py)", { skip: skipReason }, () => {
-	// ADR 0010 gives the allow-list and ceilings two homes -- the gateway's
-	// deploy-time defaults and this skill's checkout copies. Nothing else
-	// pins them equal; this test reads BOTH sides from source (the skill side
-	// by importing _common, the gateway side by parsing its source with ast,
-	// never importing the gateway package), so a drift on either side reds.
+	// The allow-list and ceilings have two homes -- the gateway's deploy-time
+	// defaults and this skill's checkout copies. Both sides are read from
+	// source (the skill side by importing _common, the gateway side by parsing
+	// its source with ast, never importing the gateway package), so a drift on
+	// either side reds.
 	const skillCode = `
 import json, sys
 sys.dont_write_bytecode = True  # keep the checkout pure: no __pycache__ in the skill tree
@@ -766,4 +745,57 @@ print(json.dumps(out))
 	assert.equal(mine.MAX_NTASKS, theirs.DEFAULT_MAX_NTASKS, `the ntasks ceiling drifted -- ${where}`);
 	assert.equal(mine.MAX_CPUS_PER_TASK, theirs.DEFAULT_MAX_CPUS_PER_TASK, `the cpus-per-task ceiling drifted -- ${where}`);
 	assert.equal(mine.MAX_GPUS, theirs.DEFAULT_MAX_GPUS, `the gpu ceiling drifted -- ${where}`);
+});
+
+test("redact: a node-shaped token inside the alias or the runs root is replaced whole, never half-scrubbed", {
+	skip: skipReason,
+}, () => {
+	// The order is load-bearing. The whole secret goes first: a node scrub run
+	// before it would turn the token into [node] inside the path, the path's
+	// own replace would then miss it, and the home directory would stay in.
+	const probe = spawnSync(
+		pythonPath,
+		[
+			"-c",
+			"import json, sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import _common; "
+				+ "print(_common.redact(sys.argv[2], json.loads(sys.argv[3])))",
+			scriptsRoot,
+			"under /home/stub/cpu5-runs/job-1 via cpu5-gw and nodes cpu[91-93]",
+			JSON.stringify({ ssh_host: "cpu5-gw", runs_root: "/home/stub/cpu5-runs" }),
+		],
+		{ encoding: "utf8" },
+	);
+	assert.equal(probe.status, 0, probe.stderr);
+	assert.equal(
+		probe.stdout.trim(),
+		"under [redacted]/job-1 via [redacted] and nodes [node]",
+		"a node-shaped secret leaked around the redaction",
+	);
+});
+
+test("the leak sweep learns from the same connection file the fixed scripts read", { skip: skipReason }, () => {
+	// The sweep mirrors the env name and the default path. A rename on one
+	// side would leave it learning from a file nobody reads.
+	const named = "/tmp/theta-cluster-config-probe.json";
+	const scriptReads = (env) =>
+		spawnSync(
+			pythonPath,
+			[
+				"-c",
+				"import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); "
+					+ "import _common; print(_common.config_path())",
+				scriptsRoot,
+			],
+			{ encoding: "utf8", env: { ...process.env, ...env } },
+		).stdout.trim();
+	const saved = process.env.THETA_CLUSTER_CONFIG;
+	try {
+		delete process.env.THETA_CLUSTER_CONFIG;
+		assert.equal(clusterConfigFile(), scriptReads({}), "the default connection file diverged");
+		process.env.THETA_CLUSTER_CONFIG = named;
+		assert.equal(clusterConfigFile(), scriptReads({ THETA_CLUSTER_CONFIG: named }), "the env name diverged");
+	} finally {
+		if (saved === undefined) delete process.env.THETA_CLUSTER_CONFIG;
+		else process.env.THETA_CLUSTER_CONFIG = saved;
+	}
 });

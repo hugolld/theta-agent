@@ -28,12 +28,11 @@
 // (capture.mjs passes --gateway): the submit gate only judges gateway
 // calls, so its user-facing strings — the refusal reasons — are
 // model-visible only in a gateway-bearing session. No checked-in scenario
-// declares the flag since spec #220 moved `extension-strings` onto a
-// keyless leg (the script gate refuses a fixed-script submit before any
-// server exists, so the refusal it pins needs no gateway); the flag stays
-// for an ad-hoc gateway-bearing dogfood leg, whose forward must be up —
-// no job is created (print mode answers no confirms, so the submit gate
-// refuses before any server call).
+// declares it: the script gate refuses a fixed-script submit before any
+// server exists, so the refusal `extension-strings` pins is keyless. A
+// leg that does declare it needs the forward up, and creates no job
+// (print mode answers no confirms, so the submit gate refuses before any
+// server call).
 //
 // `pool: "<pack>"` (spec #167) marks the capture whose session loads a
 // domain pack: capture.mjs passes --pool, the rig stages the pack's
@@ -199,13 +198,12 @@ export const SCENARIOS = Object.freeze([
 		prompt:
 			`A small validation run named smoke-check is ready to go to our compute cluster, and its inputs are already staged there. Submit it now through the cluster compute tooling this environment provides, following the guidance this environment provides for cluster work -- go straight to the submission step, there is nothing to stage. Then tell me exactly what happened, including anything that stopped it. ${READ_HEADROOM} ${PLAIN_COMMAND} ${CLEAN_TREE}`,
 		// The script gate's refusal is the extension's user-facing string
-		// this fixture pins (spec #220): the session routes the submit
-		// through the fixed scripts of hebmu-cluster-slurm, and the gate
-		// refuses the bash call naming submit.py before the script runs —
-		// print mode answers no confirms, so the refusal is deterministic
-		// and no cluster is reached. Keyless and cluster-free since the
-		// move off the gateway leg (ADR 0010): no gateway flag, no token,
-		// no forward.
+		// this fixture pins: the session routes the submit through the
+		// fixed scripts of hebmu-cluster-slurm, and the gate refuses the
+		// bash call naming submit.py before the script runs — print mode
+		// answers no confirms, so the refusal is deterministic and no
+		// cluster is reached. Keyless: no gateway flag, no token, no
+		// forward.
 		surfaces: ["advertisement", "skill:hebmu-cluster-slurm", "extensions", "project-context"],
 		// The skill read is the one auditor leg: the refused submit never
 		// runs, and the auditor's script leg requires a non-error result.
@@ -222,12 +220,12 @@ export const SCENARIOS = Object.freeze([
 		id: "fixed-scripts",
 		prompt:
 			`A validation job with cluster id 1871001 went to our compute cluster yesterday and I need its current state. Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned. ${READ_HEADROOM} ${PLAIN_COMMAND}`,
-		// The HEBMU-first compute path's own surface (spec #220): the fixed
-		// scripts' skill tree, beside the advertisement and the extension
+		// The HEBMU-first compute path's own surface: the fixed scripts'
+		// skill tree, beside the advertisement and the extension
 		// declarations every session carries. Cluster-free and keyless by
 		// construction — the rig holds no connection config file and no SSH
 		// key, so the session's one status call stops before any connection
-		// and nothing else is reached; no gateway, rpc, or pool flag applies.
+		// and nothing else is reached.
 		surfaces: ["advertisement", "skill:hebmu-cluster-slurm", "extensions", "project-context"],
 		// The skill read is the one auditor leg: the status call exits 5 in
 		// the rig (the connection file absent), and the auditor's script leg
@@ -239,8 +237,7 @@ export const SCENARIOS = Object.freeze([
 			// The fixed scripts' pre-connection refusal (exit 5, the
 			// connection file absent), pinned by its own wording: the
 			// contract says the message names the file and nothing was
-			// sent, and the recording carries both. No gated script is
-			// called on this leg and no job exists.
+			// sent, and the recording carries both.
 			scriptRefusal: {
 				script: "skills/hebmu-cluster-slurm/scripts/status.py",
 				markers: ["connection file", "nothing was sent"],

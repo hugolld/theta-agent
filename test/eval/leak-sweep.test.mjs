@@ -14,10 +14,10 @@ import { LEAK_CLASSES, clusterConfigFile, readLearnedClasses, readTokenBytes, sw
 // /hebmu/ pattern was case-sensitive — the registry encodes the house
 // distinction exactly: cluster ACCOUNTS, the SSH ALIAS token, and NODE
 // NAMES are banned; the cluster's bare name is public (ADR 0004 names
-// it). The token-bytes comparison is boolean and never prints. Spec
-// #220 adds the learned classes — the connection config's ssh_host and
-// runs_root, armed per sweep run from the file the fixed scripts read —
-// and the --dir form for a live leg's evidence tree. Nothing learned
+// it). The token-bytes comparison is boolean and never prints. The
+// learned classes — the connection config's ssh_host and runs_root,
+// armed per sweep run from the file the fixed scripts read — and the
+// --dir form for a live leg's evidence tree join here. Nothing learned
 // ever reaches the report: the tests below pin it to class names.
 
 test("every banned class hits its own shape", () => {
@@ -104,8 +104,6 @@ test("every landed fixture stays clean — the sweep runs in the suite, not only
 	}
 	assert.deepEqual(offenders, [], "landed fixtures hit banned leak classes");
 });
-
-// --- The learned classes (spec #220) ----------------------------------------
 
 // Obviously fake values only — never a real alias, account, or node name.
 const FAKE_CONFIG = '{"ssh_host": "stub-cluster", "runs_root": "/fake/runs"}';

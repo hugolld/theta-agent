@@ -6,16 +6,14 @@ import { escapeRegExp } from "./helpers/escape-regexp.mjs";
 import { assertCompletionOrder, readGateLogLines, resolveStackedConfirms, stackedConfirmsFixture, stubGateContext } from "./helpers/gate-stubs.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
 
-// The script gate (spec #220, ADR 0010): the gate framework's third
-// instance, confirming the HEBMU-first compute path's `submit` and
-// `cancel` fixed scripts before a bash command runs them. The test drives
-// the extension's real handler — loaded through jiti, the loader pi runs
-// extensions with — with a stub confirm on the handler context and an
-// injectable gate-log sink, exactly as the submit gate's suite does. The
-// matcher is a pure function over the command text, so it gets its own
-// table of pins: the runs that flag under every interpreter and path form,
-// the mentions that pass, the near-misses the name regex refuses, and the
-// recall-first bias pinned honestly where it over-flags.
+// The script gate's suite. The test drives the extension's real handler —
+// loaded through jiti, the loader pi runs extensions with — with a stub
+// confirm on the handler context and an injectable gate-log sink, exactly
+// as the submit gate's suite does. The matcher is a pure function over the
+// command text, so it gets its own table of pins: the runs that flag under
+// every interpreter and path form, the mentions that pass, the near-misses
+// the name regex refuses, and the recall-first bias pinned honestly where
+// it over-flags.
 const jiti = createJiti(import.meta.url);
 const {
 	SCRIPT_CONFIRM_SET,
@@ -24,9 +22,6 @@ const {
 	default: registerScriptGate,
 } = await jiti.import("../extensions/script-gate.ts");
 
-// The stub context is the shared helper's (test/helpers/gate-stubs.mjs):
-// the confirm records its arguments and answers the scripted boolean; the
-// sessionManager stays absent unless a test supplies one.
 const stubContext = (answer, sessionManager) =>
 	stubGateContext({ answer, sessionManager });
 
@@ -40,10 +35,9 @@ const makeEvent = (command, parentToolCallId) => ({
 
 const makeGate = (log) => createScriptGate(log && { log });
 
-// The dialog's spend lines, one per confirm-set name — the bytes the user
-// answers on. The refusal wording below is pinned as whole literal strings
-// instead (the eval shape assertions bind the extension-strings surface
-// class), never assembled by a helper that mirrors the gate's own logic.
+// The refusal wording below is pinned as whole literal strings (the eval
+// shape assertions bind the extension-strings surface class), never
+// assembled by a helper that mirrors the gate's own logic.
 const SPEND = {
 	"submit.py": "This spends cluster time: the job enters the Slurm queue.",
 	"cancel.py": "This stops cluster work: the job is cancelled.",
@@ -80,7 +74,6 @@ test("the confirm set is the literal two-script set", () => {
 
 test("a run of either gated script flags, under any interpreter or path form", () => {
 	const flagged = [
-		// the plain invocation
 		["python3 scripts/submit.py --run af3", ["submit.py"]],
 		["python3 skills/hebmu-cluster-slurm/scripts/cancel.py 42", ["cancel.py"]],
 		// direct execution by path — the shebang
@@ -178,7 +171,6 @@ test("the wrapper heads do not hide a run", () => {
 	]) {
 		assert.deepEqual(gatedScriptsIn(command), ["submit.py"], command);
 	}
-	// and a wrapper around a reader stays a mention
 	assert.deepEqual(gatedScriptsIn("env VAR=1 cat scripts/submit.py"), []);
 });
 
@@ -218,8 +210,8 @@ test("a backtick- or $()-embedded execution flags", () => {
 });
 
 test("the recall-first bias: a non-reader head flags even when the script is only mentioned", () => {
-	// The header's recorded false positives, pinned so a later narrowing is
-	// a conscious delta with its own pin rather than a silent one.
+	// The recall-first bias's false positives, pinned so a later narrowing is
+	// a conscious delta with its own pin, never a silent one.
 	for (const command of [
 		"cd scripts && cat submit.py", // cd is not a reader
 		"timeout 5 cat submit.py", // the wrapper's argument becomes the head
@@ -243,8 +235,6 @@ test("a gated bash command is confirmed, and approval passes it through with an 
 	assert.equal(ctx.calls.length, 1, "exactly one dialog");
 	const [title, message] = ctx.calls[0];
 	assert.equal(title, "theta script gate");
-	// the message names the script, spends one line on it, and carries the
-	// whole command — the user judges the command, not a summary
 	const [header, spend, command] = message.split("\n");
 	assert.match(header, /^Allow the command\? It runs the fixed script submit\.py\.$/);
 	assert.equal(spend, `submit.py: ${SPEND["submit.py"]}`);
@@ -269,7 +259,6 @@ test("a refused command is blocked with the pinned refusal and logs the refused 
 	assert.equal(lines.length, 1);
 	assertLogLine(lines[0], "refused", "t1", undefined);
 	assert.equal(lines[0].reason, result.reason, "the log carries the refusal the model saw");
-	// the submit script's own wording, pinned whole as well
 	const refusedSubmit = await gate(makeEvent("python3 scripts/submit.py"), stubContext(false));
 	assert.equal(
 		refusedSubmit.reason,
@@ -308,12 +297,10 @@ test("a nested call carries its parent into the dialog, the refusal, and the gat
 	assert.equal(lines.length, 1);
 	assertLogLine(lines[0], "refused", "call_codemode_1/2", "call_codemode_1");
 
-	// the approved path logs the parent the same way
 	const approved = await gate(nestedEvent, stubContext(true));
 	assert.equal(approved, undefined);
 	assert.equal(lines.length, 2);
 	assertLogLine(lines[1], "approved", "call_codemode_1/2", "call_codemode_1");
-	// a direct call logs no parent, and its dialog carries no nested note
 	const direct = stubContext(true);
 	await gate(makeEvent("python3 scripts/submit.py"), direct);
 	assert.doesNotMatch(direct.calls[0][1], /parent call/);
@@ -396,9 +383,6 @@ test("the default export registers the gate as the tool_call handler", async () 
 });
 
 test("stacked confirms resolve to their own calls under interleaving", async () => {
-	// Two confirms whose resolutions the test orders: the fixture wires
-	// the gate to an in-memory log sink and confirms that never answer,
-	// the framework's checks-with-no-state discipline keeping them apart.
 	const { lines, gate, ctx, pending } = stackedConfirmsFixture(makeGate);
 	const event = (id, command) => ({ type: "tool_call", toolCallId: id, toolName: "bash", input: { command } });
 	const a = gate(event("call_a", "python3 scripts/submit.py"), ctx);
@@ -424,8 +408,6 @@ test("the default log sink appends beside the session transcript, and a missing 
 	const gate = createScriptGate();
 	await gate(makeEvent("python3 scripts/submit.py"), stubContext(true, sessionManager));
 	await gate(makeEvent("python3 scripts/cancel.py 42"), stubContext(false, sessionManager));
-	// one intact JSONL line per decision, beside the transcript, in the
-	// shared ledger the submit gate's suite pins the other side of
 	const logged = readGateLogLines(sd);
 	assert.deepEqual(
 		logged.map((l) => [l.decision, l.tool, l.check]),

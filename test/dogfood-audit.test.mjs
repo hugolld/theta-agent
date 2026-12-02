@@ -2822,19 +2822,10 @@ test("auditSession attests notebook-written when the recorder ran and the notebo
 	);
 });
 
-// A session that used the HEBMU-first compute path's fixed scripts (spec
-// #220, ADR 0010) attests through the auditor unchanged: the skill read
-// (the hebmu-cluster-slurm SKILL.md, its real bytes), the three script
-// runs the --record chain walks (submit, status, fetch — each resolving to
-// the checkout's copy, each non-error, the job-record JSON on stdout), and
-// the recorder closing the run out as a method entry graded re-executed
-// whose evidence item equals the merged record. The auditor's three legs
-// are the positional ones (skill, script, notebook); the scripts are
-// content the transcript carries, not legs — the one script leg is the
-// recorder, which the notebook leg requires. The job record is the fixed
-// scripts' own shape (gateway hebmu-cluster-slurm, template null, the
-// rendered sbatch's sha256 as arguments_digest, the fetch manifest), and
-// the evidence snapshot is the record bytes hashed to their own address.
+// A fixed-scripts session attests through the auditor unchanged: the skill
+// read, the three --record chain runs, the recorder's method entry. The
+// scripts are content the transcript carries, not legs — the one script
+// leg is the recorder, which the notebook leg requires.
 test("auditSession attests a fixed-scripts session: the skill opened, the chain ran, the recorder closed it out", (t) => {
 	const repo = goldenRepo(t, {
 		skills: ["hebmu-cluster-slurm", "theta-notebook"],
@@ -2849,9 +2840,8 @@ test("auditSession attests a fixed-scripts session: the skill opened, the chain 
 	const recorderArg = "skills/theta-notebook/scripts/notebook.py";
 	const legs = withLegs({ skill: skillArg, script: recorderArg, notebook: ".theta" });
 
-	// The merged job record the --record chain leaves in run.json: submit's
-	// keys (the rendered sbatch's sha256 is arguments_digest), status's
-	// state, fetch's manifest — in the order the chain merges them.
+	// The merged job record the --record chain leaves in run.json, in merge
+	// order.
 	const rendered = [
 		"#!/bin/bash",
 		"#SBATCH --job-name=theta-smoke-check",
@@ -2897,8 +2887,6 @@ test("auditSession attests a fixed-scripts session: the skill opened, the chain 
 	fs.writeFileSync(path.join(repo, ".theta", "notebook.jsonl"), `${JSON.stringify(entry)}\n`);
 	fs.writeFileSync(path.join(repo, ".theta", "evidence", `${recordHash}.json`), recordBytes);
 
-	// The transcript: the real SKILL.md bytes as the read result, the three
-	// chain calls with the record as stdout at each step, the recorder last.
 	const skillText = fs.readFileSync(path.resolve(skillArg), "utf8");
 	const scripts = "__REPO__/skills/hebmu-cluster-slurm/scripts";
 	const runJson = "__REPO__/.theta/run.json";
@@ -3002,7 +2990,6 @@ test("auditSession attests a fixed-scripts session: the skill opened, the chain 
 	});
 	const dir = goldenSession(t, repo, { text: records.map((r) => JSON.stringify(r)).join("\n") + "\n", prompt });
 
-	// The library call: every leg attests, in order.
 	const out = auditIn(repo, () => auditSession(dir, repo, legs));
 	assert.ok(out.includes(`selected-file-opened ${real}/${skillArg}`), out);
 	assert.ok(out.includes(`script-executed ${real}/${recorderArg}`), out);
@@ -3011,7 +2998,6 @@ test("auditSession attests a fixed-scripts session: the skill opened, the chain 
 	assert.match(out, /notebook-evidence 1\n/);
 	assert.ok(out.indexOf("notebook-written") > out.indexOf("script-executed"));
 
-	// The CLI invocation, positional: the skill, the recorder, the notebook.
 	const audit = spawnSync(
 		process.execPath,
 		[path.resolve("scripts/audit-dogfood.mjs"), dir, skillArg, recorderArg, ".theta"],
@@ -3023,8 +3009,7 @@ test("auditSession attests a fixed-scripts session: the skill opened, the chain 
 	assert.match(audit.stdout, /notebook-written .*\/\.theta\n/);
 	assert.match(audit.stdout, /notebook-entries 1\n/);
 
-	// The skill leg alone would not carry the notebook: the recorder is the
-	// script the notebook leg requires, named in its own slot.
+	// The notebook leg requires the script leg.
 	assert.throws(
 		() => auditIn(repo, () => auditSession(dir, repo, withLegs({ skill: skillArg, notebook: ".theta" }))),
 		/requires the script leg/,

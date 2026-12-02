@@ -1,20 +1,12 @@
 #!/usr/bin/env python3
 """Submit one run's rendered sbatch script to the cluster, over ssh.
 
-The lifecycle's second step, and the record's start: the job body is wrapped
-in a rendered script -- the shebang, the forced job-name/output/error
-directives, the allowed directives from the flags (sorted by key), a blank
-line, then the body verbatim -- pushed into `<runs_root>/<run_name>` as
-`job.sbatch`, and handed to sbatch in the run directory. The job id sbatch
-answers becomes the record's handle.
-
-Directives stay inside the ported allow-list and its ceilings (the command
-guard the compute gateway enforces server-side, ADR 0010 keeps it in the
-researcher's checkout): cpus-per-task, gres, mem, ntasks, partition, time,
-each value one safe token under its ceiling. The job body carries no #SBATCH
-lines -- the renderer owns them; the refusal names the file and the line and
-happens before any connection. Everything is checked before the cluster sees
-a byte: a refused submit never ran, never staged, never submitted.
+The job body is wrapped in a rendered script -- the shebang, the forced
+job-name/output/error directives, the allowed directives from the flags,
+a blank line, then the body verbatim -- pushed into `<runs_root>/<run_name>`
+as `job.sbatch`, and handed to sbatch in the run directory, all over one
+ssh connection (one remote command: mkdir, untar, cd, sbatch). Everything
+is checked before the cluster sees a byte.
 
 Exit codes -- the documented contract (see SKILL.md):
   0  success; the record is one JSON object on stdout
@@ -50,10 +42,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 from _common import (  # noqa: E402
+    DEFAULT_PARTITIONS,
     EXIT_SUCCESS,
     EXIT_REMOTE,
     EXIT_USAGE,
     GATEWAY,
+    MAX_CPUS_PER_TASK,
+    MAX_GPUS,
+    MAX_MEM_MB,
+    MAX_NTASKS,
+    MAX_WALLTIME_SECONDS,
     Parser,
     build_tar,
     check_directives,
@@ -62,9 +60,9 @@ from _common import (  # noqa: E402
     emit,
     fail,
     finish_record,
+    format_walltime,
     load_config,
     parse_run_name,
-    quote_tokens,
     record_precheck,
     refuse_sbatch_lines,
     require_python,
@@ -74,7 +72,6 @@ from _common import (  # noqa: E402
     today_utc,
 )
 
-#: sbatch's script file name inside the run directory.
 SCRIPT_NAME = "job.sbatch"
 
 
@@ -87,19 +84,18 @@ def build_parser() -> Parser:
     )
     parser.add_argument("--run-name", required=True, help="the run's name (1-64 of letters, digits, '-' and '_'); names its run directory")
     parser.add_argument("--body", required=True, help="the job body file (no #SBATCH lines; the renderer adds the directives)")
-    parser.add_argument("--partition", help="the partition to run in (allowed here: cpu)")
-    parser.add_argument("--time", help="the walltime limit, Slurm form (at most 24:00:00)")
-    parser.add_argument("--mem", help="the memory limit in megabytes (at most 65536)")
-    parser.add_argument("--ntasks", help="the task count (at most 16)")
-    parser.add_argument("--cpus-per-task", help="the per-task CPU count (at most 16)")
-    parser.add_argument("--gres", help="the GPU request, gpu:N (whole GPUs only, N at most 1)")
+    parser.add_argument("--partition", help=f"the partition to run in (allowed here: {', '.join(DEFAULT_PARTITIONS)})")
+    parser.add_argument("--time", help=f"the walltime limit, Slurm form (at most {format_walltime(MAX_WALLTIME_SECONDS)})")
+    parser.add_argument("--mem", help=f"the memory limit in megabytes (at most {MAX_MEM_MB})")
+    parser.add_argument("--ntasks", help=f"the task count (at most {MAX_NTASKS})")
+    parser.add_argument("--cpus-per-task", help=f"the per-task CPU count (at most {MAX_CPUS_PER_TASK})")
+    parser.add_argument("--gres", help=f"the GPU request, gpu:N (whole GPUs only, N at most {MAX_GPUS})")
     parser.add_argument("--record", help="the job-record file to merge into (new keys win; written back and printed)")
     return parser
 
 
 def _count_flag(raw: str | None, flag: str, ceiling: int) -> str | None:
-    """A digits-only count flag, within its ceiling -- checked before any
-    connection, naming the flag."""
+    """A digits-only count flag, or a usage error naming the flag."""
     if raw is None:
         return None
     if not raw.isdigit():
@@ -108,8 +104,6 @@ def _count_flag(raw: str | None, flag: str, ceiling: int) -> str | None:
 
 
 def directives_from_args(args: argparse.Namespace) -> dict[str, str]:
-    """The flags as raw directive values; check_directives holds the
-    allow-list and the ceilings."""
     raw: dict[str, str] = {}
     if args.partition is not None:
         raw["partition"] = args.partition
@@ -117,12 +111,15 @@ def directives_from_args(args: argparse.Namespace) -> dict[str, str]:
         raw["time"] = args.time
     if args.mem is not None:
         if not args.mem.isdigit():
-            fail(f"--mem must be a whole number of megabytes (at most 65536), got {args.mem!r}", EXIT_USAGE)
+            fail(
+                f"--mem must be a whole number of megabytes (at most {MAX_MEM_MB}), got {args.mem!r}",
+                EXIT_USAGE,
+            )
         raw["mem"] = f"{args.mem}M"
-    ntasks = _count_flag(args.ntasks, "--ntasks", 16)
+    ntasks = _count_flag(args.ntasks, "--ntasks", MAX_NTASKS)
     if ntasks is not None:
         raw["ntasks"] = ntasks
-    cpus = _count_flag(args.cpus_per_task, "--cpus-per-task", 16)
+    cpus = _count_flag(args.cpus_per_task, "--cpus-per-task", MAX_CPUS_PER_TASK)
     if cpus is not None:
         raw["cpus-per-task"] = cpus
     if args.gres is not None:
@@ -131,8 +128,6 @@ def directives_from_args(args: argparse.Namespace) -> dict[str, str]:
 
 
 def render_script(run_name: str, directives: dict[str, str], body: bytes) -> bytes:
-    """The rendered job.sbatch: the shebang, the forced directives, the
-    allowed ones sorted by key, a blank line, then the body verbatim."""
     lines = [
         "#!/bin/bash",
         f"#SBATCH --job-name=theta-{run_name}",
@@ -144,8 +139,6 @@ def render_script(run_name: str, directives: dict[str, str], body: bytes) -> byt
 
 
 def parse_job_id(stdout: bytes) -> str:
-    """The digits sbatch answered with, or a remote failure: anything else
-    on that stream means the scheduler declined the submission."""
     job_id = submitted_job_id(stdout)
     if job_id is None:
         answer = stdout.decode("utf-8", "replace").strip()[:200]
@@ -164,15 +157,16 @@ def main(argv: list[str] | None = None) -> int:
     config = load_config()
     remote = run_dir(config, run_name)
 
-    code, _, stderr = ssh_run(config, quote_tokens(["mkdir", "-p", remote]))
-    classify_exit(code, stderr, "the submit step")
-    code, _, stderr = ssh_run(
+    code, out, stderr = ssh_run(
         config,
-        quote_tokens(["tar", "-x", "-f", "-", "-C", remote]),
+        compound(
+            ["mkdir", "-p", remote],
+            ["tar", "-x", "-f", "-", "-C", remote],
+            ["cd", remote],
+            ["sbatch", SCRIPT_NAME],
+        ),
         build_tar([(SCRIPT_NAME, rendered)]),
     )
-    classify_exit(code, stderr, "the submit step")
-    code, out, stderr = ssh_run(config, compound(["cd", remote], "&&", ["sbatch", SCRIPT_NAME]))
     classify_exit(code, stderr, "the submit step")
     job_id = parse_job_id(out)
 

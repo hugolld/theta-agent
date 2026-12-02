@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stub ssh for the hebmu-cluster-slurm boundary tests (spec #220, P2).
+"""Stub ssh for the hebmu-cluster-slurm boundary tests.
 
 First on PATH under the test's env; logs one JSON line per invocation --
 options, host, remote command -- to the file named by HEBMU_STUB_LOG, then
@@ -9,10 +9,11 @@ emulates the remote side locally:
   tar -x -f - -C <dir>                extract the tar stream on stdin
   tar -c -f - -C <dir> .              tar the directory to stdout
                                       (a <answers>/fetch.tar file overrides)
-  cd <dir> && sbatch job.sbatch       the sbatch answer from <answers>/sbatch.out
-                                      (a missing job.sbatch in <dir> is sbatch's
-                                      own error; the answer file may carry a
-                                      line without a job id to test the parse)
+  cd <dir>                            change directory (sticky per invocation)
+  sbatch <file>                       the sbatch answer from <answers>/sbatch.out
+                                      (a missing script is sbatch's own error; the
+                                      answer file may carry a line without a job id
+                                      to test the parse)
   squeue ...                          the rows from <answers>/squeue.out
   sacct ...                           the rows from <answers>/sacct.out
   scancel <id>                        exit 0 (id 999999 fails, like the
@@ -78,7 +79,6 @@ def answers_dir():
 
 
 def answer(name):
-    """The named answer file's text, empty when absent or empty."""
     for base in (answers_dir(), pathlib.Path(__file__).resolve().parent.parent):
         candidate = base / name
         if candidate.is_file():
@@ -87,16 +87,23 @@ def answer(name):
 
 
 def fetch_override():
-    """A pre-built stream for tar -c, for the safe-extraction cases."""
     candidate = answers_dir() / "fetch.tar"
     return candidate.read_bytes() if candidate.is_file() else None
 
 
 def run_segment(tokens, suppress_stderr=False):
-    """One command segment, dispatched by its first token."""
     program = tokens[0]
     if program == "mkdir" and len(tokens) == 3 and tokens[1] == "-p":
         pathlib.Path(tokens[2]).mkdir(parents=True, exist_ok=True)
+        return 0, b""
+    if program == "cd" and len(tokens) == 2:
+        os.chdir(tokens[1])
+        return 0, b""
+    if program == "sbatch" and len(tokens) == 2:
+        if not pathlib.Path(tokens[1]).is_file():
+            sys.stderr.write(f"sbatch: error: Batch script file '{tokens[1]}' does not exist\n")
+            return 1, b""
+        sys.stdout.write(answer("sbatch.out"))
         return 0, b""
     if program == "tar" and "-x" in tokens:
         dest = tokens[tokens.index("-C") + 1]
@@ -137,8 +144,7 @@ def run_segment(tokens, suppress_stderr=False):
             sys.stderr.write("slurm_load_jobs error: Invalid job id specified\n")
             return 1, b""
         if FAILING_SQUEUE_ID in tokens:
-            # A real queue failure -- not the not-found answer -- so the
-            # status script's classification has something to refuse.
+            # A real queue failure, not the not-found answer.
             sys.stderr.write("slurm_load_jobs error: Socket timed out on fd 4\n")
             return 1, b""
         sys.stdout.write(answer("squeue.out"))
@@ -158,20 +164,6 @@ def run_segment(tokens, suppress_stderr=False):
     return 9, b""
 
 
-def run_compound_sbatch(tokens):
-    """`cd <dir> && sbatch <file>` as one unit -- the segmenter would split
-    the operator and lose the directory. sbatch runs in the run directory;
-    the answer comes from <answers>/sbatch.out, and a missing script is
-    sbatch's own error."""
-    if len(tokens) == 5 and tokens[0] == "cd" and tokens[2] == "&&" and tokens[3] == "sbatch":
-        script = pathlib.Path(tokens[1]) / tokens[4]
-        if not script.is_file():
-            return 1, f"sbatch: error: Batch script file '{tokens[4]}' does not exist\n".encode()
-        sys.stdout.write(answer("sbatch.out"))
-        return 0, b""
-    return None
-
-
 def main():
     options, host, remote = parse_argv(sys.argv[1:])
     log({"options": options, "host": host, "remote": remote})
@@ -184,12 +176,6 @@ def main():
     if not remote:
         sys.exit(0)
     tokens = shlex.split(remote)
-    compound_answer = run_compound_sbatch(tokens)
-    if compound_answer is not None:
-        code, message = compound_answer
-        if message:
-            sys.stderr.write(message)
-        sys.exit(code)
     segments = []
     current = []
     operators = []

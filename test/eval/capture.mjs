@@ -350,8 +350,8 @@ function land(scenario, evidenceDir) {
 	// hold (issue #188): accounts, the SSH alias, node names, and the
 	// gateway token's bytes, over the bytes about to land — plus, on a
 	// host with the fixed scripts' connection config, the ssh_host and
-	// runs_root learned from it (spec #220; skipped, reported, where the
-	// file is absent). The sweep runs BEFORE any write — a hit refuses
+	// runs_root learned from it (skipped, reported, where the file is
+	// absent). The sweep runs BEFORE any write — a hit refuses
 	// with the working tree still clean, the cheaper refusal. A hit means
 	// redo the sanitize, never patch the evidence; the cluster's bare
 	// name stays public (ADR 0004), and the per-capture judgment
