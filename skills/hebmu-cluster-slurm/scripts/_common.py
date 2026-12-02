@@ -587,12 +587,16 @@ def finish_record(
     The merge is one job's: a record is for one job, so an answer naming
     another -- another `job_id`, or a fetch for another `run_name` --
     starts the job's keys over. The old job's state and artifacts never
-    pass for the new one's. `replaces` names keys the caller answers as a
-    unit (OBSERVATION_KEYS for status): they are dropped from the existing
-    record first, so a key this answer left out does not survive from an
-    earlier one."""
+    pass for the new one's. A subject is compared as text, and null names
+    nothing: a job id another hand wrote as a JSON number is still the
+    same job, and a false reset would drop the template and the argument
+    digest, which no later script answers. `replaces` names keys the
+    caller answers as a unit (OBSERVATION_KEYS for status): they are
+    dropped from the existing record first, so a key this answer left out
+    does not survive from an earlier one."""
     base = dict(existing or {})
-    if any(key in base and key in fresh and base[key] != fresh[key] for key in SUBJECT_KEYS):
+    subjects = (key for key in SUBJECT_KEYS if base.get(key) is not None and fresh.get(key) is not None)
+    if any(str(base[key]) != str(fresh[key]) for key in subjects):
         base = {key: value for key, value in base.items() if key not in RECORD_KEYS}
     for key in replaces:
         base.pop(key, None)

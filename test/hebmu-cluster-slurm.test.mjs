@@ -72,8 +72,9 @@ function rig(t, { host = "stub-cluster", answers = "" } = {}) {
 // The developer's own THETA_CLUSTER_CONFIG or stub variables must not leak
 // into a test that did not ask for them. `env` already carries process.env
 // and the overlay (each call site spreads process.env in itself: a child
-// environment that replaced it would lose PATH); this scrubs the three
-// names and lays the overlay back over the scrub.
+// environment that replaced it would lose PATH, and the spawn-env-inherit
+// lint rule reads that spread at the call site and follows no call); this
+// scrubs the three names and lays the overlay back over the scrub.
 function scrubEnv(env, overlay) {
 	for (const name of ["THETA_CLUSTER_CONFIG", "HEBMU_STUB_LOG", "HEBMU_STUB_ANSWERS"]) delete env[name];
 	Object.assign(env, overlay);
@@ -469,6 +470,33 @@ test("the record is one job's: a resubmit starts the job's keys over, a status a
 		assert.equal(key in swapped, false, `the earlier job's ${key} passed for this run's: ${other.stdout}`);
 	}
 	assert.equal(swapped.note, "keep me", "keys the researcher added survive");
+});
+
+test("the record is one job's: a job id another hand wrote as a number still names the same job", { skip: skipReason }, (t) => {
+	// A false reset would drop the template and the argument digest, which
+	// no later script answers -- only a resubmit restores them.
+	const { dir } = rig(t);
+	const record = path.join(dir, "run.json");
+	const digest = "a".repeat(64);
+	writeFileSync(
+		record,
+		JSON.stringify({
+			gateway: "hebmu-cluster-slurm",
+			job_id: 1871001,
+			run_name: "run-1",
+			template: null,
+			arguments_digest: digest,
+			note: "keep me",
+		}),
+	);
+	const completed = rig(t, { answers: "answers/completed" });
+	const polled = run("status.py", ["--job-id", "1871001", "--record", record], { extraEnv: completed.extraEnv });
+	assert.equal(polled.status, 0, polled.stderr);
+	const merged = JSON.parse(polled.stdout);
+	assert.equal(merged.state, "COMPLETED", polled.stdout);
+	assert.equal(merged.run_name, "run-1", `a same-job answer started the record over: ${polled.stdout}`);
+	assert.equal(merged.arguments_digest, digest, polled.stdout);
+	assert.equal(merged.note, "keep me");
 });
 
 test("the job-change reset knows every key a script writes", { skip: skipReason }, (t) => {
