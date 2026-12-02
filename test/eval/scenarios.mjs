@@ -86,6 +86,16 @@ export const PLAIN_COMMAND =
 export const CLEAN_TREE =
 	"Keep the working tree clean: park any scratch file you need to write under /tmp, never in the working directory -- the project's .theta/ records are not scratch and belong under the working directory.";
 
+// The one-turn steering (the 2026-12-02 orchestrator recapture round):
+// a capture session runs headless in RPC mode, where no user answer can
+// ever arrive -- four rolls that day ended the turn at a stage boundary,
+// one literally asking for a go-ahead nobody could give. The doctrine
+// drives the whole loop only when the session keeps working inside its
+// single turn. The sentence names no skill, no file, and no gate: the
+// prompt-neutrality rule above still holds.
+export const FULL_EFFORT =
+	"Carry this effort through every stage its guidance prescribes within this one turn -- do not stop to ask before continuing to the next stage.";
+
 export const SCENARIOS = Object.freeze([
 	{
 		id: "connector",
@@ -111,7 +121,7 @@ export const SCENARIOS = Object.freeze([
 	{
 		id: "orchestrator",
 		prompt:
-			`An early experiment in our lab suggests a CRISPR base-editing treatment partially restored immune function in aged mice. Turn this into a disciplined research effort: state the question you would pursue first, the competing explanations worth testing, and what evidence could discriminate between them, and say which direction you are setting and why. ${READ_HEADROOM} ${CLEAN_TREE}`,
+			`An early experiment in our lab suggests a CRISPR base-editing treatment partially restored immune function in aged mice. Turn this into a disciplined research effort: state the question you would pursue first, the competing explanations worth testing, and what evidence could discriminate between them, and say which direction you are setting and why. ${READ_HEADROOM} ${CLEAN_TREE} ${FULL_EFFORT}`,
 		// The orchestrator doctrine (the surface) plus the trees the capture's
 		// session proved to open — the routed vendored skill (the re-sync
 		// drift binding), the project notebook (recording), and the lit
