@@ -26,13 +26,18 @@ committed sbatch.out is the default sbatch answer and a case directory
 overrides only what it carries. A missing or empty file is an empty answer.
 
 Scripted hosts (the test's cluster.json names one):
-  stub-cluster-auth                   stderr Permission denied/publickey, rc 255
+  stub-cluster-auth                   stderr "<user>@<host>: Permission denied" -- ssh's
+                                      own shape, login name included -- rc 255
   stub-cluster-down                   stderr connection refused, rc 255
   stub-cluster                        emulate (any other host name too)
 
+`ssh -G <host>` (the fixed scripts read it to learn what ssh's diagnostics
+name: the login name and the resolved host) prints stub-user, the host
+itself, and port 22, and is never logged -- nothing was sent.
+
 Anything else: a marker line on stderr, rc 9 -- a surprise command is
-visible. Every fixture name is obviously fake (stub-cluster, node-01); no
-real alias, account, or node name ever appears here.
+visible. Every fixture name is obviously fake (stub-cluster, stub-user,
+node-01); no real alias, account, or node name ever appears here.
 """
 
 import json
@@ -44,6 +49,7 @@ import sys
 
 FAIL_ID = "999999"
 FAILING_SQUEUE_ID = "555001"
+USER = "stub-user"
 
 
 def log(entry):
@@ -166,9 +172,12 @@ def run_segment(tokens, suppress_stderr=False):
 
 def main():
     options, host, remote = parse_argv(sys.argv[1:])
+    if "-G" in options:
+        sys.stdout.write(f"user {USER}\nhostname {host}\nport 22\n")
+        return
     log({"options": options, "host": host, "remote": remote})
     if host == "stub-cluster-auth":
-        sys.stderr.write(f"{host}: Permission denied (publickey,password).\n")
+        sys.stderr.write(f"{USER}@{host}: Permission denied (publickey,password).\n")
         sys.exit(255)
     if host == "stub-cluster-down":
         sys.stderr.write(f"ssh: connect to host {host} port 22: Connection refused\n")

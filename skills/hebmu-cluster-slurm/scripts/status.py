@@ -25,7 +25,10 @@ the file exists) is merged under the fresh keys -- they win -- written back,
 and the merged record is printed; without it, the fresh record only. A
 record file that cannot be written refuses before any connection; a write
 that fails after the cluster acted leaves the merged record on stdout, the
-failure named on stderr, and the exit at 0.
+failure named on stderr, and the exit at 0. The record is one job's: an
+answer naming a different job id starts the script-written keys over
+(keys you added survive), and one status answer replaces the whole
+earlier one.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from _common import (  # noqa: E402
     EXIT_REMOTE,
     GATEWAY,
     NODE_LIST_STATES,
+    OBSERVATION_KEYS,
     SACCT_FORMAT,
     SACCT_MARK,
     SACCT_STARTTIME,
@@ -146,7 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     classify_exit(code, stderr, "the status query")
     fields = parse_status(job_id, out.decode("utf-8", "replace"), stderr)
     fresh = {"gateway": GATEWAY, "job_id": job_id, "observed": today_utc(), **fields}
-    return finish_record(args.record, existing, fresh)
+    return finish_record(args.record, existing, fresh, replaces=OBSERVATION_KEYS)
 
 
 if __name__ == "__main__":

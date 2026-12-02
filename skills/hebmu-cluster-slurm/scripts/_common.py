@@ -34,6 +34,30 @@ from typing import NoReturn
 #: recorder and the dogfood auditor require a non-empty string there.
 GATEWAY = "hebmu-cluster-slurm"
 
+#: Every key the fixed scripts write into a job record. A record is one
+#: job's: when a new job id replaces the old, none of them carries over, and
+#: only keys the researcher added survive.
+RECORD_KEYS = frozenset(
+    {
+        "gateway",
+        "job_id",
+        "run_name",
+        "template",
+        "arguments_digest",
+        "observed",
+        "state",
+        "elapsed",
+        "partition",
+        "reason",
+        "artifacts",
+        "cancel",
+    }
+)
+
+#: One status answer, as a unit: a later answer replaces the whole earlier
+#: one, so a reason that described a pending job never outlives it.
+OBSERVATION_KEYS = ("state", "partition", "elapsed", "reason")
+
 #: The connection config file's two spellings. The eval leak sweep resolves the
 #: same file to learn its private values; the suite pins the two equal.
 CONFIG_ENV = "THETA_CLUSTER_CONFIG"
@@ -409,18 +433,53 @@ def ssh_argv(config: dict[str, str], remote_command: str) -> list[str]:
     return ["ssh", *SSH_OPTIONS, config["ssh_host"], remote_command]
 
 
-def redact(text: str, config: dict[str, str]) -> str:
-    """The SSH host alias and the runs root replaced, then node names
-    scrubbed -- in that order, so a node-shaped token inside either cannot
-    break its match."""
-    for secret in (config.get("ssh_host"), config.get("runs_root")):
-        if secret:
-            text = text.replace(secret, REDACTION)
+def ssh_identity(config: dict[str, str]) -> tuple[str, str]:
+    """(login name, resolved host) as ssh's own diagnostics name them: its
+    messages carry `user@host` and `host port N`, never the alias, so a
+    relayed ssh failure would otherwise print the account and the address
+    behind the alias. Read from `ssh -G`, which resolves the configuration
+    without a connection. Empty strings when it answers nothing."""
+    import subprocess
+
+    try:
+        done = subprocess.run(
+            ["ssh", "-G", config["ssh_host"]],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "", ""
+    values = {"user": "", "hostname": ""}
+    for line in done.stdout.decode("utf-8", "replace").splitlines():
+        key, _, value = line.partition(" ")
+        if key in values and value.strip():
+            values[key] = value.strip()
+    return values["user"], values["hostname"]
+
+
+def redact(text: str, config: dict[str, str], identity: tuple[str, str] = ("", "")) -> str:
+    """The private connection facts replaced, then node names scrubbed --
+    secrets longest first, so one sitting inside another (the account inside
+    the runs root) is replaced whole, never half. The login name goes only
+    where ssh writes it, as the `user@` of an identity: a login name that
+    happens to be a common word leaves the rest of a message alone."""
+    user, host = identity
+    if user:
+        text = re.sub(rf"(?<![\w.-]){re.escape(user)}@", f"{REDACTION}@", text)
+    secrets = [secret for secret in (host, config.get("ssh_host"), config.get("runs_root")) if secret]
+    for secret in sorted(secrets, key=len, reverse=True):
+        text = text.replace(secret, REDACTION)
     return scrub_node_lists(text)
 
 
 def relay_stderr(raw: bytes, config: dict[str, str]) -> str:
-    return redact(raw.decode("utf-8", "replace"), config)
+    """ssh's stderr, redacted. The identity is resolved here and only here:
+    `ssh -G` costs a process, and a clean connection has nothing to redact."""
+    if not raw:
+        return ""
+    return redact(raw.decode("utf-8", "replace"), config, ssh_identity(config))
 
 
 def ssh_missing() -> NoReturn:
@@ -502,15 +561,30 @@ def record_precheck(path: str | None) -> dict | None:
     return payload
 
 
-def finish_record(path: str | None, existing: dict | None, fresh: dict) -> int:
+def finish_record(
+    path: str | None, existing: dict | None, fresh: dict, replaces: tuple[str, ...] = ()
+) -> int:
     """The job record's last step, and the script's exit code: the fresh
     keys merged over the existing record, written back to `--record` when
     one was given, and printed -- printed whatever the write did. The
     cluster already acted, so stdout never loses the job id to a local
     failure, and the exit stays 0: a non-zero code would read as 'nothing
     was sent' and invite a second submit. A failed write is named on
-    stderr."""
-    merged = {**(existing or {}), **fresh}
+    stderr.
+
+    The merge is one job's: a record is for the job its `job_id` names, so
+    a fresh record naming another job starts the job's keys over -- the old
+    job's state and artifacts never pass for the new one's. `replaces`
+    names keys the caller answers as a unit (OBSERVATION_KEYS for status):
+    they are dropped from the existing record first, so a key this answer
+    left out does not survive from an earlier one."""
+    base = dict(existing or {})
+    old_job, new_job = base.get("job_id"), fresh.get("job_id")
+    if old_job and new_job and old_job != new_job:
+        base = {key: value for key, value in base.items() if key not in RECORD_KEYS}
+    for key in replaces:
+        base.pop(key, None)
+    merged = {**base, **fresh}
     if path is not None:
         try:
             Path(path).write_text(json.dumps(merged, ensure_ascii=False) + "\n", encoding="utf-8")

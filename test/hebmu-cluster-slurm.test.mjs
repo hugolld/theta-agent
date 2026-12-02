@@ -377,6 +377,53 @@ test("--record: a write that fails after the cluster acted keeps the merged reco
 	assert.equal(readLog(logFile).length, 1, "the cluster acted: one connection");
 });
 
+test("the record is one job's: a resubmit starts the job's keys over, and a status answer replaces the whole earlier one", { skip: skipReason }, (t) => {
+	const { dir, extraEnv } = rig(t);
+	const body = path.join(dir, "job.sh");
+	writeFileSync(body, BODY);
+	const record = path.join(dir, "run.json");
+	writeFileSync(
+		record,
+		JSON.stringify({
+			gateway: "hebmu-cluster-slurm",
+			job_id: "1871001",
+			run_name: "run-1",
+			state: "FAILED",
+			elapsed: "00:10:00",
+			reason: "launch failed requeue held",
+			artifacts: { run_name: "run-1", total_bytes: 1, files: [{ path: "stale.out", size: 1 }] },
+			note: "keep me",
+		}),
+	);
+	// The stub's default answer names job 1871001; this resubmit's job is another.
+	const answers = path.join(dir, "answers");
+	mkdirSync(answers);
+	writeFileSync(path.join(answers, "sbatch.out"), "Submitted batch job 1871002\n");
+	const resubmit = run("submit.py", ["--run-name", "run-1", "--body", body, "--record", record], {
+		extraEnv: { ...extraEnv, HEBMU_STUB_ANSWERS: answers },
+	});
+	assert.equal(resubmit.status, 0, resubmit.stderr);
+	const payload = JSON.parse(resubmit.stdout);
+	assert.equal(payload.job_id, "1871002");
+	for (const key of ["state", "elapsed", "reason", "artifacts"]) {
+		assert.equal(key in payload, false, `the old job's ${key} passed for the new job's: ${resubmit.stdout}`);
+	}
+	assert.equal(payload.note, "keep me", "keys the researcher added survive");
+
+	// A pending answer carries a reason and a partition; the completed answer
+	// carries neither, so neither may survive from the earlier poll.
+	const pending = rig(t, { answers: "answers/pending" });
+	const poll = run("status.py", ["--job-id", "1871002", "--record", record], { extraEnv: pending.extraEnv });
+	assert.equal(JSON.parse(poll.stdout).reason, "Resources", poll.stdout);
+	const completed = rig(t, { answers: "answers/completed" });
+	const finished = run("status.py", ["--job-id", "1871002", "--record", record], { extraEnv: completed.extraEnv });
+	const final = JSON.parse(finished.stdout);
+	assert.equal(final.state, "COMPLETED", finished.stdout);
+	assert.equal("reason" in final, false, `a pending job's reason outlived its state: ${finished.stdout}`);
+	assert.equal("partition" in final, false, `a pending job's partition outlived its state: ${finished.stdout}`);
+	assert.equal(JSON.parse(readFileSync(record, "utf8")).state, "COMPLETED", "the record on disk carries the last answer");
+});
+
 test("submit: sbatch without a job id is exit 3", { skip: skipReason }, (t) => {
 	const { dir, logFile, extraEnv } = rig(t);
 	const body = path.join(dir, "job.sh");
@@ -700,11 +747,17 @@ test("ssh failures: an auth-flavored 255 is exit 5 and redacted; other 255 is ex
 	assert.ok(refused.stderr.includes("Permission denied"), refused.stderr);
 	assert.ok(refused.stderr.includes("[redacted]"), "the host alias is redacted: " + refused.stderr);
 	assert.equal(refused.stderr.includes("stub-cluster-auth"), false, "the alias leaked into stderr: " + refused.stderr);
+	// ssh names the connection by its resolved parts, never by the alias: a
+	// relayed auth failure carries the login name and the host behind it.
+	assert.equal(refused.stderr.includes("stub-user"), false, "the login name leaked into stderr: " + refused.stderr);
+	assert.equal(readLog(auth.logFile).length, 1, "one connection: ssh -G resolves the config without one and is never logged");
 
 	const down = rig(t, { host: "stub-cluster-down" });
 	const unreachable = run("status.py", ["--job-id", "1871001"], { extraEnv: down.extraEnv });
 	assert.equal(unreachable.status, 2);
 	assert.ok(unreachable.stderr.includes("could not reach the cluster"), unreachable.stderr);
+	assert.ok(unreachable.stderr.includes("Connection refused"), "ssh's own diagnosis is relayed: " + unreachable.stderr);
+	assert.equal(unreachable.stderr.includes("stub-cluster-down"), false, "the resolved host leaked into stderr: " + unreachable.stderr);
 
 	const bare = rig(t);
 	mkdirSync(path.join(bare.dir, "empty-bin"));
@@ -865,6 +918,39 @@ test("redact: a node-shaped token inside the alias or the runs root is replaced 
 		probe.stdout.trim(),
 		"under [redacted]/job-1 via [redacted] and nodes [node]",
 		"a node-shaped secret leaked around the redaction",
+	);
+});
+
+test("redact: the login name and the host ssh itself would name are redacted, and a common-word login name leaves the rest alone", {
+	skip: skipReason,
+}, () => {
+	const probe = (text, identity) =>
+		spawnSync(
+			pythonPath,
+			[
+				"-c",
+				"import json, sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import _common; "
+					+ "print(_common.redact(sys.argv[2], json.loads(sys.argv[3]), tuple(json.loads(sys.argv[4]))))",
+				scriptsRoot,
+				text,
+				JSON.stringify({ ssh_host: "stub-cluster", runs_root: "/home/stub-user/runs" }),
+				JSON.stringify(identity),
+			],
+			{ encoding: "utf8" },
+		).stdout.trim();
+	const identity = ["stub-user", "stub-gw.internal"];
+	// ssh's two shapes: the identity in an auth failure, the host in a reset.
+	assert.equal(
+		probe("stub-user@stub-gw.internal: Permission denied (publickey).", identity),
+		"[redacted]@[redacted]: Permission denied (publickey).",
+	);
+	assert.equal(probe("Connection reset by stub-gw.internal port 20010", identity), "Connection reset by [redacted] port 20010");
+	// The login name sits inside the runs root: replaced whole, never half.
+	assert.equal(probe("under /home/stub-user/runs/job-1", identity), "under [redacted]/job-1");
+	// A login name that is a common word goes only where ssh writes it.
+	assert.equal(
+		probe("invalid stub-user id for stub-user@stub-gw.internal", identity),
+		"invalid stub-user id for [redacted]@[redacted]",
 	);
 });
 
