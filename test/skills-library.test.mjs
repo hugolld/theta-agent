@@ -572,6 +572,9 @@ const scanSurfaces = [
 	"docs/adr/0008-the-skill-pool-is-a-vendored-project-scoped-library.md",
 	// ADR 0009 carries the routing headwords (model routing, model pool).
 	"docs/adr/0009-model-routing-is-a-theta-extension-on-pi-virtual-models.md",
+	// ADR 0010 carries the compute-split headwords (HEBMU-first compute path,
+	// fixed script, script gate).
+	"docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md",
 	// pool/index.md is the pool's self-authored face — the class column's
 	// working vocabulary and the headwords above.
 	"pool/index.md",
@@ -919,6 +922,7 @@ const ADR_COINAGES = new Map([
 	["0007", ["eval suite"]],
 	["0008", ["skill pool", "domain pack"]],
 	["0009", ["model routing", "model pool"]],
+	["0010", ["HEBMU-first compute path", "fixed script", "script gate"]],
 ]);
 
 async function adrFiles() {
