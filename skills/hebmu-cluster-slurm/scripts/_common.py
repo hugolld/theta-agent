@@ -573,6 +573,20 @@ def record_precheck(path: str | None) -> dict | None:
     return payload
 
 
+def _subject_text(value: object) -> str | None:
+    """A subject key's value in the one form finish_record compares, or
+    None when it names nothing. Text is stripped, and empty text names
+    nothing. A JSON number names its job the way the scripts spell a job
+    id, as whole digits, so 1871001 and 1871001.0 are one job. Anything
+    else compares by its text, which never equals a job the scripts
+    named."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value).strip() or None
+
+
 def finish_record(
     path: str | None, existing: dict | None, fresh: dict, replaces: tuple[str, ...] = ()
 ) -> int:
@@ -587,16 +601,20 @@ def finish_record(
     The merge is one job's: a record is for one job, so an answer naming
     another -- another `job_id`, or a fetch for another `run_name` --
     starts the job's keys over. The old job's state and artifacts never
-    pass for the new one's. A subject is compared as text, and null names
-    nothing: a job id another hand wrote as a JSON number is still the
-    same job, and a false reset would drop the template and the argument
-    digest, which no later script answers. `replaces` names keys the
-    caller answers as a unit (OBSERVATION_KEYS for status): they are
-    dropped from the existing record first, so a key this answer left out
-    does not survive from an earlier one."""
+    pass for the new one's. Both sides are read through
+    _subject_text(), so a job id another hand spelled as a JSON number
+    or padded with whitespace is still the same job: a false reset would
+    drop the template and the argument digest, which no later script
+    answers. `replaces` names keys the caller answers as a unit
+    (OBSERVATION_KEYS for status): they are dropped from the existing
+    record first, so a key this answer left out does not survive from an
+    earlier one."""
     base = dict(existing or {})
-    subjects = (key for key in SUBJECT_KEYS if base.get(key) is not None and fresh.get(key) is not None)
-    if any(str(base[key]) != str(fresh[key]) for key in subjects):
+    renamed = any(
+        old is not None and new is not None and old != new
+        for old, new in ((_subject_text(base.get(key)), _subject_text(fresh.get(key))) for key in SUBJECT_KEYS)
+    )
+    if renamed:
         base = {key: value for key, value in base.items() if key not in RECORD_KEYS}
     for key in replaces:
         base.pop(key, None)

@@ -472,31 +472,31 @@ test("the record is one job's: a resubmit starts the job's keys over, a status a
 	assert.equal(swapped.note, "keep me", "keys the researcher added survive");
 });
 
-test("the record is one job's: a job id another hand wrote as a number still names the same job", { skip: skipReason }, (t) => {
+test("the record is one job's: a job id another hand spelled differently still names the same job", {
+	skip: skipReason,
+}, (t) => {
 	// A false reset would drop the template and the argument digest, which
-	// no later script answers -- only a resubmit restores them.
+	// no later script answers -- only a resubmit restores them. The record
+	// bytes are written by hand here, one file per spelling, because JSON
+	// itself cannot carry the float spelling from a JavaScript number.
 	const { dir } = rig(t);
-	const record = path.join(dir, "run.json");
 	const digest = "a".repeat(64);
-	writeFileSync(
-		record,
-		JSON.stringify({
-			gateway: "hebmu-cluster-slurm",
-			job_id: 1871001,
-			run_name: "run-1",
-			template: null,
-			arguments_digest: digest,
-			note: "keep me",
-		}),
-	);
+	const spellings = ["1871001", "1871001.0", '" 1871001 "'];
 	const completed = rig(t, { answers: "answers/completed" });
-	const polled = run("status.py", ["--job-id", "1871001", "--record", record], { extraEnv: completed.extraEnv });
-	assert.equal(polled.status, 0, polled.stderr);
-	const merged = JSON.parse(polled.stdout);
-	assert.equal(merged.state, "COMPLETED", polled.stdout);
-	assert.equal(merged.run_name, "run-1", `a same-job answer started the record over: ${polled.stdout}`);
-	assert.equal(merged.arguments_digest, digest, polled.stdout);
-	assert.equal(merged.note, "keep me");
+	for (const [index, spelled] of spellings.entries()) {
+		const record = path.join(dir, `run-${index}.json`);
+		writeFileSync(
+			record,
+			`{"gateway": "hebmu-cluster-slurm", "job_id": ${spelled}, "run_name": "run-1", "template": null, "arguments_digest": "${digest}", "note": "keep me"}`,
+		);
+		const polled = run("status.py", ["--job-id", "1871001", "--record", record], { extraEnv: completed.extraEnv });
+		assert.equal(polled.status, 0, polled.stderr);
+		const merged = JSON.parse(polled.stdout);
+		assert.equal(merged.state, "COMPLETED", polled.stdout);
+		assert.equal(merged.run_name, "run-1", `job_id ${spelled}: a same-job answer started the record over: ${polled.stdout}`);
+		assert.equal(merged.arguments_digest, digest, `job_id ${spelled}: ${polled.stdout}`);
+		assert.equal(merged.note, "keep me");
+	}
 });
 
 test("the job-change reset knows every key a script writes", { skip: skipReason }, (t) => {
