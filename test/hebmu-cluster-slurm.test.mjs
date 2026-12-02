@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { findPython, PYTHON_SKIP_REASON, pythonExecutable } from "./helpers/python.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
-import { clusterConfigFile } from "./eval/leak-sweep.mjs";
+import { clusterConfigFile } from "./helpers/cluster-config.mjs";
 
 // Offline boundary tests for the hebmu-cluster-slurm fixed scripts, driven
 // through the process boundary only -- exit codes, stdout, stderr, and the
@@ -50,7 +50,7 @@ function shq(token) {
 
 const logged = (host, remote) => ({ options: SSH_OPTIONS, host, remote });
 
-// One rig: a rewritten connection config (the runs root carries a space, so
+// One rig: a rewritten connection config file (the runs root carries a space, so
 // quoting shows up in the log), a stub log path, and the answers dir the
 // stub reads fixture answers from.
 function rig(t, { host = "stub-cluster", answers = "" } = {}) {
@@ -313,6 +313,70 @@ test("submit: --record merges an existing record (new keys win) and writes it ba
 	assert.equal(JSON.parse(readFileSync(record, "utf8")).gateway, "hebmu-cluster-slurm", "the merged record is written back");
 });
 
+test("--record: a file that cannot be written refuses before any connection, in every script that writes one", { skip: skipReason }, (t) => {
+	const { dir, logFile, extraEnv } = rig(t);
+	const body = path.join(dir, "job.sh");
+	writeFileSync(body, BODY);
+	// The locked directory stays empty (nothing was sent) and the read-only
+	// file unlinks from its writable parent, so the rig's cleanup needs no
+	// permission restore.
+	const locked = path.join(dir, "locked");
+	mkdirSync(locked);
+	chmodSync(locked, 0o500);
+	const cases = [
+		["submit.py", ["--run-name", "run-1", "--body", body]],
+		["status.py", ["--job-id", "1871001"]],
+		["fetch.py", ["--run-name", "run-1", "--out", path.join(dir, "out")]],
+		["cancel.py", ["--job-id", "1871001"]],
+	];
+	for (const [script, args] of cases) {
+		const record = path.join(locked, "run.json");
+		const refused = run(script, [...args, "--record", record], { extraEnv });
+		assert.equal(refused.status, 1, `${script}: expected exit 1, got ${refused.status}`);
+		assert.ok(refused.stderr.includes(`--record ${record} is not writable`), `${script}: stderr must name the refused check: ${refused.stderr}`);
+		assert.ok(refused.stderr.includes("nothing was sent"), `${script}: ${refused.stderr}`);
+		assert.equal(refused.stdout, "", `${script}: nothing to record when nothing was sent`);
+	}
+	// An existing record the script cannot overwrite refuses the same way.
+	const readOnly = path.join(dir, "read-only.json");
+	writeFileSync(readOnly, JSON.stringify({ note: "keep me" }));
+	chmodSync(readOnly, 0o444);
+	const existing = run("submit.py", ["--run-name", "run-1", "--body", body, "--record", readOnly], { extraEnv });
+	assert.equal(existing.status, 1);
+	assert.ok(existing.stderr.includes(`--record ${readOnly} is not writable`), existing.stderr);
+	assert.equal(readLog(logFile), null, "no connection may open on a record that cannot land");
+});
+
+test("--record: a write that fails after the cluster acted keeps the merged record on stdout, and the exit stays 0", { skip: skipReason }, (t) => {
+	// The directory is writable, so the precheck passes; the write itself is
+	// made to fail mid-run, the way a full disk or a changed permission would.
+	const { dir, logFile, extraEnv } = rig(t);
+	const body = path.join(dir, "job.sh");
+	writeFileSync(body, BODY);
+	const record = path.join(dir, "run.json");
+	writeFileSync(record, JSON.stringify({ note: "keep me" }));
+	const probe = [
+		"import pathlib, sys",
+		"sys.dont_write_bytecode = True",
+		"sys.path.insert(0, sys.argv[1])",
+		"def refuse(self, *args, **kwargs):",
+		"    raise PermissionError(13, 'Permission denied')",
+		"pathlib.Path.write_text = refuse",
+		"import submit",
+		"sys.argv = ['submit.py', '--run-name', 'run-1', '--body', sys.argv[2], '--record', sys.argv[3]]",
+		"sys.exit(submit.main())",
+	].join("\n");
+	const run_ = spawnSync(pythonPath, ["-c", probe, scriptsRoot, body, record], { encoding: "utf8", env: { ...process.env, ...extraEnv } });
+	assert.equal(run_.status, 0, `a submitted job must not read as a failure: ${run_.stderr}`);
+	const payload = JSON.parse(run_.stdout);
+	assert.equal(payload.job_id, "1871001", "the job id survives on stdout");
+	assert.equal(payload.note, "keep me", "the merge survives too");
+	assert.ok(run_.stderr.includes(`--record ${record} cannot be written (Permission denied)`), `stderr must name the failed write: ${run_.stderr}`);
+	assert.ok(run_.stderr.includes("the record is on stdout only"), run_.stderr);
+	assert.equal(readFileSync(record, "utf8"), JSON.stringify({ note: "keep me" }), "the failed write left the file as it was");
+	assert.equal(readLog(logFile).length, 1, "the cluster acted: one connection");
+});
+
 test("submit: sbatch without a job id is exit 3", { skip: skipReason }, (t) => {
 	const { dir, logFile, extraEnv } = rig(t);
 	const body = path.join(dir, "job.sh");
@@ -513,6 +577,37 @@ test("fetch: refuses a stream past the file-count ceiling, naming the member", {
 	assert.ok(run_.stderr.includes("past the 2000-file ceiling"), run_.stderr);
 });
 
+test("fetch: a stream past the read bound is exit 3 with a named refusal, and nothing is extracted", { skip: skipReason }, (t) => {
+	// The bound is the file ceiling plus archive overhead, half a gigabyte at
+	// its shipped value, so the probe lowers the two constants and sends a
+	// stream past them: the same code path, at a size a test can carry.
+	const { dir, extraEnv } = rig(t);
+	const answers = path.join(dir, "answers");
+	mkdirSync(answers);
+	craftTar(answers, [{ name: "big.bin", type: "file", data: "x".repeat(8192) }]);
+	const out = path.join(dir, "out");
+	const probe = [
+		"import sys",
+		"sys.dont_write_bytecode = True",
+		"sys.path.insert(0, sys.argv[1])",
+		"import fetch",
+		"fetch.FETCH_MAX_BYTES = 4096",
+		"fetch.STREAM_SLACK = 0",
+		"sys.argv = ['fetch.py', '--run-name', 'run-1', '--out', sys.argv[2]]",
+		"sys.exit(fetch.main())",
+	].join("\n");
+	const run_ = spawnSync(pythonPath, ["-c", probe, scriptsRoot, out], {
+		encoding: "utf8",
+		env: { ...process.env, ...extraEnv, HEBMU_STUB_ANSWERS: answers },
+	});
+	assert.equal(run_.status, 3, `stderr: ${run_.stderr}`);
+	assert.ok(
+		run_.stderr.includes("the run directory is over the fetch ceiling (4096 bytes of files plus archive overhead)"),
+		`stderr must name the refusal: ${run_.stderr}`,
+	);
+	assert.equal(existsSync(out), false, "a refused stream extracts nothing");
+});
+
 test("fetch: a member that cannot be written is exit 3 with a named refusal, never a traceback", { skip: skipReason }, (t) => {
 	// A file member that later members sit under: the parent path is a file.
 	const { run_ } = fetchCrafted(t, [
@@ -547,7 +642,7 @@ test("cancel: a remote failure is exit 3 with the relayed stderr", { skip: skipR
 	assert.ok(run_.stderr.includes("Invalid job id specified"), "scancel's own stderr is relayed: " + run_.stderr);
 });
 
-test("the connection config: every defect is exit 5, names the file, and sends nothing", { skip: skipReason }, (t) => {
+test("the connection config file: every defect is exit 5, names the file, and sends nothing", { skip: skipReason }, (t) => {
 	const { dir, logFile, configFile, extraEnv } = rig(t);
 	const cases = [
 		{ config: undefined, stderr: "cannot be read", label: "missing file" },
@@ -576,7 +671,7 @@ test("the connection config: every defect is exit 5, names the file, and sends n
 		// The two phrases the eval shape pins on the fixed-scripts fixture
 		// (test/eval/shape.mjs, scriptRefusal): the rig's session meets the
 		// missing-file case, and its recording must carry the script's words.
-		assert.ok(run_.stderr.includes("connection file"), `${label}: ${run_.stderr}`);
+		assert.ok(run_.stderr.includes("connection config file"), `${label}: ${run_.stderr}`);
 		assert.ok(run_.stderr.includes("nothing was sent"), `${label}: ${run_.stderr}`);
 	}
 	assert.equal(readLog(logFile), null, "no connection on a defective config");
@@ -773,7 +868,7 @@ test("redact: a node-shaped token inside the alias or the runs root is replaced 
 	);
 });
 
-test("the leak sweep learns from the same connection file the fixed scripts read", { skip: skipReason }, () => {
+test("the leak sweep learns from the same connection config file the fixed scripts read", { skip: skipReason }, () => {
 	// The sweep mirrors the env name and the default path. A rename on one
 	// side would leave it learning from a file nobody reads.
 	const named = "/tmp/theta-cluster-config-probe.json";
@@ -791,7 +886,7 @@ test("the leak sweep learns from the same connection file the fixed scripts read
 	const saved = process.env.THETA_CLUSTER_CONFIG;
 	try {
 		delete process.env.THETA_CLUSTER_CONFIG;
-		assert.equal(clusterConfigFile(), scriptReads({}), "the default connection file diverged");
+		assert.equal(clusterConfigFile(), scriptReads({}), "the default connection config file diverged");
 		process.env.THETA_CLUSTER_CONFIG = named;
 		assert.equal(clusterConfigFile(), scriptReads({ THETA_CLUSTER_CONFIG: named }), "the env name diverged");
 	} finally {

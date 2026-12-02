@@ -22,9 +22,6 @@ const {
 	default: registerScriptGate,
 } = await jiti.import("../extensions/script-gate.ts");
 
-const stubContext = (answer, sessionManager) =>
-	stubGateContext({ answer, sessionManager });
-
 const makeEvent = (command, parentToolCallId) => ({
 	type: "tool_call",
 	toolCallId: "t1",
@@ -229,7 +226,7 @@ test("the recall-first bias: a non-reader head flags even when the script is onl
 test("a gated bash command is confirmed, and approval passes it through with an approved log line", async () => {
 	const lines = [];
 	const gate = makeGate((l) => lines.push(l));
-	const ctx = stubContext(true);
+	const ctx = stubGateContext({ answer: true });
 	const result = await gate(makeEvent("python3 scripts/submit.py --run af3"), ctx);
 	assert.equal(result, undefined, "an approved command passes through");
 	assert.equal(ctx.calls.length, 1, "exactly one dialog");
@@ -247,7 +244,7 @@ test("a gated bash command is confirmed, and approval passes it through with an 
 test("a refused command is blocked with the pinned refusal and logs the refused line", async () => {
 	const lines = [];
 	const gate = makeGate((l) => lines.push(l));
-	const ctx = stubContext(false);
+	const ctx = stubGateContext({ answer: false });
 	const result = await gate(makeEvent("python3 scripts/cancel.py 42"), ctx);
 	assert.deepEqual(Object.keys(result ?? {}).sort(), ["block", "reason"]);
 	assert.equal(result.block, true);
@@ -259,7 +256,7 @@ test("a refused command is blocked with the pinned refusal and logs the refused 
 	assert.equal(lines.length, 1);
 	assertLogLine(lines[0], "refused", "t1", undefined);
 	assert.equal(lines[0].reason, result.reason, "the log carries the refusal the model saw");
-	const refusedSubmit = await gate(makeEvent("python3 scripts/submit.py"), stubContext(false));
+	const refusedSubmit = await gate(makeEvent("python3 scripts/submit.py"), stubGateContext({ answer: false }));
 	assert.equal(
 		refusedSubmit.reason,
 		"submit.py was refused by the script gate — ask the user to approve it in the confirm dialog, never retry it unprompted",
@@ -268,7 +265,7 @@ test("a refused command is blocked with the pinned refusal and logs the refused 
 
 test("a command gating both scripts spends one line on each, and the refusal names both", async () => {
 	const gate = makeGate();
-	const ctx = stubContext(false);
+	const ctx = stubGateContext({ answer: false });
 	const result = await gate(makeEvent("python3 scripts/submit.py; python3 scripts/cancel.py 42"), ctx);
 	const [header, ...rest] = ctx.calls[0][1].split("\n");
 	assert.equal(header, "Allow the command? It runs the fixed scripts cancel.py, submit.py.");
@@ -287,7 +284,7 @@ test("a nested call carries its parent into the dialog, the refusal, and the gat
 	// pi assigns a nested call's own id as `<parent id>/<n>`
 	nestedEvent.toolCallId = "call_codemode_1/2";
 
-	const ctx = stubContext(false);
+	const ctx = stubGateContext({ answer: false });
 	const result = await gate(nestedEvent, ctx);
 	assert.match(ctx.calls[0][1], /parent call call_codemode_1/);
 	assert.equal(
@@ -297,11 +294,11 @@ test("a nested call carries its parent into the dialog, the refusal, and the gat
 	assert.equal(lines.length, 1);
 	assertLogLine(lines[0], "refused", "call_codemode_1/2", "call_codemode_1");
 
-	const approved = await gate(nestedEvent, stubContext(true));
+	const approved = await gate(nestedEvent, stubGateContext({ answer: true }));
 	assert.equal(approved, undefined);
 	assert.equal(lines.length, 2);
 	assertLogLine(lines[1], "approved", "call_codemode_1/2", "call_codemode_1");
-	const direct = stubContext(true);
+	const direct = stubGateContext({ answer: true });
 	await gate(makeEvent("python3 scripts/submit.py"), direct);
 	assert.doesNotMatch(direct.calls[0][1], /parent call/);
 	assert.equal(lines.length, 3);
@@ -319,7 +316,7 @@ test("ungated bash commands pass without a dialog or a log line", async () => {
 		"ls -la",
 		"",
 	]) {
-		const ctx = stubContext(false);
+		const ctx = stubGateContext({ answer: false });
 		const result = await gate(makeEvent(command), ctx);
 		assert.equal(result, undefined, `${JSON.stringify(command)} should pass through`);
 		assert.deepEqual(ctx.calls, [], `${JSON.stringify(command)} must not prompt`);
@@ -338,7 +335,7 @@ test("every non-bash call passes through ungated", async () => {
 		// the nested caller itself: the gate judges the bash call it issues
 		["codemode", { script: 'tools.bash({ command: "python3 scripts/submit.py" })' }],
 	]) {
-		const ctx = stubContext(false);
+		const ctx = stubGateContext({ answer: false });
 		const result = await gate({ type: "tool_call", toolCallId: "t1", toolName, input }, ctx);
 		assert.equal(result, undefined, `${toolName} is not the script gate's to judge`);
 		assert.deepEqual(ctx.calls, [], `${toolName} must not prompt`);
@@ -359,7 +356,7 @@ test("a bash event whose command is missing or not a string returns undefined si
 		// tool's own schema failure, not a gated run
 		{ command: { toString: () => "python3 scripts/submit.py" } },
 	]) {
-		const ctx = stubContext(false);
+		const ctx = stubGateContext({ answer: false });
 		const result = await gate({ type: "tool_call", toolCallId: "t1", toolName: "bash", input }, ctx);
 		assert.equal(result, undefined, `${JSON.stringify(input)} must pass silently`);
 		assert.deepEqual(ctx.calls, [], `${JSON.stringify(input)} must not prompt`);
@@ -377,7 +374,7 @@ test("the default export registers the gate as the tool_call handler", async () 
 	registerScriptGate(pi);
 	assert.deepEqual(registered.map(([event]) => event), ["tool_call"]);
 	const [, handler] = registered[0];
-	const ctx = stubContext(false);
+	const ctx = stubGateContext({ answer: false });
 	const result = await handler(makeEvent("python3 scripts/submit.py"), ctx);
 	assert.equal(result.block, true);
 });
@@ -406,8 +403,8 @@ test("the default log sink appends beside the session transcript, and a missing 
 	const sd = tempDir(t, "script-gate-log-");
 	const sessionManager = { getSessionFile: () => path.join(sd, "session.jsonl") };
 	const gate = createScriptGate();
-	await gate(makeEvent("python3 scripts/submit.py"), stubContext(true, sessionManager));
-	await gate(makeEvent("python3 scripts/cancel.py 42"), stubContext(false, sessionManager));
+	await gate(makeEvent("python3 scripts/submit.py"), stubGateContext({ answer: true, sessionManager }));
+	await gate(makeEvent("python3 scripts/cancel.py 42"), stubGateContext({ answer: false, sessionManager }));
 	const logged = readGateLogLines(sd);
 	assert.deepEqual(
 		logged.map((l) => [l.decision, l.tool, l.check]),
@@ -418,9 +415,16 @@ test("the default log sink appends beside the session transcript, and a missing 
 	);
 	assert.match(logged[1].reason, /refused by the script gate/);
 	// no session file and a throwing manager both leave the decision unchanged
-	const noFile = stubContext(true, { getSessionFile: () => undefined });
+	const noFile = stubGateContext({ answer: true, sessionManager: { getSessionFile: () => undefined } });
 	assert.equal(await gate(makeEvent("python3 scripts/submit.py"), noFile), undefined);
-	const broken = stubContext(false, { getSessionFile: () => { throw new Error("gone"); } });
+	const broken = stubGateContext({
+		answer: false,
+		sessionManager: {
+			getSessionFile: () => {
+				throw new Error("gone");
+			},
+		},
+	});
 	assert.equal((await gate(makeEvent("python3 scripts/submit.py"), broken)).block, true);
 	assert.equal(readGateLogLines(sd).length, 2);
 });

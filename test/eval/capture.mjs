@@ -75,7 +75,7 @@ import { readSessionEvidence } from "../../scripts/session-evidence.mjs";
 import { REPO_ROOT as repoRoot } from "../helpers/repo-root.mjs";
 import { machinePathPrefixes } from "../helpers/machine-paths.mjs";
 import { normalizeTree } from "./normalize.mjs";
-import { clusterConfigFile, readLearnedClasses, readTokenBytes, sweepBytes } from "./leak-sweep.mjs";
+import { readSweepInputs, sweepBytes } from "./leak-sweep.mjs";
 import { SCENARIOS } from "./scenarios.mjs";
 import { surfaceDigest, surfaceProbePaths } from "./surfaces.mjs";
 
@@ -349,16 +349,14 @@ function land(scenario, evidenceDir) {
 	// The institutional-fact sweep, mechanical where a fixed pattern can
 	// hold (issue #188): accounts, the SSH alias, node names, and the
 	// gateway token's bytes, over the bytes about to land — plus, on a
-	// host with the fixed scripts' connection config, the ssh_host and
+	// host with the fixed scripts' connection config file, the ssh_host and
 	// runs_root learned from it (skipped, reported, where the file is
 	// absent). The sweep runs BEFORE any write — a hit refuses
 	// with the working tree still clean, the cheaper refusal. A hit means
 	// redo the sanitize, never patch the evidence; the cluster's bare
 	// name stays public (ADR 0004), and the per-capture judgment
 	// (bibliographic payloads and the like) stays the operator's.
-	const tokenBytes = readTokenBytes(path.join(homedir(), ".theta-compute-token"));
-	const configFile = clusterConfigFile();
-	const learned = readLearnedClasses(configFile);
+	const { tokenBytes, configFile, learned } = readSweepInputs();
 	const sweep = sweepBytes({ transcript: sanitized, snapshot: snapshotText, tokenBytes, learned });
 	if (sweep.hits.length > 0) {
 		fail(
@@ -400,7 +398,7 @@ function land(scenario, evidenceDir) {
 			tokenBytes === undefined ? "unchecked (no token file on this host)" : "absent"
 		}, learned classes ${
 			learned === undefined
-				? `skipped (no readable cluster config at ${configFile})`
+				? `skipped (no readable connection config file at ${configFile})`
 				: learned.map((entry) => entry.name).join(",") || "none"
 		}`,
 	);

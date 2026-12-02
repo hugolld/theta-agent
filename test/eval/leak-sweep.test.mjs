@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { LEAK_CLASSES, clusterConfigFile, readLearnedClasses, readTokenBytes, sweepBytes } from "./leak-sweep.mjs";
+import { clusterConfigFile } from "../helpers/cluster-config.mjs";
+import { LEAK_CLASSES, readLearnedClasses, readTokenBytes, sweepBytes } from "./leak-sweep.mjs";
 
 // The per-capture leak sweep (issue #188, the B4 retro): the
 // institutional-fact classes the land step guards mechanically, one
@@ -15,7 +16,7 @@ import { LEAK_CLASSES, clusterConfigFile, readLearnedClasses, readTokenBytes, sw
 // distinction exactly: cluster ACCOUNTS, the SSH ALIAS token, and NODE
 // NAMES are banned; the cluster's bare name is public (ADR 0004 names
 // it). The token-bytes comparison is boolean and never prints. The
-// learned classes — the connection config's ssh_host and runs_root,
+// learned classes — the connection config file's ssh_host and runs_root,
 // armed per sweep run from the file the fixed scripts read — and the
 // --dir form for a live leg's evidence tree join here. Nothing learned
 // ever reaches the report: the tests below pin it to class names.
@@ -213,7 +214,7 @@ test("the --dir form passes a clean tree and says the learned classes skipped", 
 	assert.equal(run.status, 0, `a clean tree must pass — got: ${run.stderr}`);
 	assert.match(run.stdout, /^session\.jsonl: leak-classes=none /m);
 	assert.match(run.stdout, /^swept 1 file\(s\) under /m);
-	assert.match(run.stdout, /learned classes skipped — no readable cluster config/);
+	assert.match(run.stdout, /learned classes skipped — no readable connection config file/);
 });
 
 test("the fixture form keeps its grammar and reports the learned classes' state", () => {
@@ -224,5 +225,5 @@ test("the fixture form keeps its grammar and reports the learned classes' state"
 	assert.equal(run.status, 0, `landed fixtures must sweep clean — got: ${run.stderr}`);
 	assert.match(run.stdout, /leak-classes=none/);
 	assert.match(run.stdout, /token-bytes=(absent|skipped)/);
-	assert.match(run.stdout, /learned classes skipped — no readable cluster config/);
+	assert.match(run.stdout, /learned classes skipped — no readable connection config file/);
 });

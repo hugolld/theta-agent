@@ -13,7 +13,7 @@ Exit codes -- the documented contract (see SKILL.md):
   2  transport failure (ssh could not reach the cluster)
   3  remote command failure (Slurm refused something)
   4  reserved
-  5  credentials unusable (the connection file, or ssh's own auth refusal)
+  5  credentials unusable (the connection config file, or ssh's own auth refusal)
 
 Usage:
   python3 status.py --job-id ID [--record FILE]
@@ -22,7 +22,10 @@ Output: {"gateway": "hebmu-cluster-slurm", "job_id": ID, "state": STATE,
 "observed": <YYYY-MM-DD UTC>, ...} -- partition, elapsed, and reason ride
 along when the answer carried them. With --record, the record on disk (when
 the file exists) is merged under the fresh keys -- they win -- written back,
-and the merged record is printed; without it, the fresh record only.
+and the merged record is printed; without it, the fresh record only. A
+record file that cannot be written refuses before any connection; a write
+that fails after the cluster acted leaves the merged record on stdout, the
+failure named on stderr, and the exit at 0.
 """
 
 from __future__ import annotations
@@ -37,21 +40,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 from _common import (  # noqa: E402
-    EXIT_SUCCESS,
     EXIT_REMOTE,
     GATEWAY,
+    NODE_LIST_STATES,
     SACCT_FORMAT,
     SACCT_MARK,
     SACCT_STARTTIME,
     SQUEUE_FORMAT,
     Parser,
-    _NODE_LIST_STATES,
     classify_exit,
     compound,
-    emit,
     fail,
     finish_record,
     is_unknown_job,
+    last_line,
     load_config,
     parse_job_id,
     quote_tokens,
@@ -59,7 +61,6 @@ from _common import (  # noqa: E402
     require_python,
     scrub_node_lists,
     ssh_run,
-    last_line,
     today_utc,
 )
 
@@ -115,7 +116,7 @@ def parse_status(job_id: str, stdout: str, stderr_text: str) -> dict[str, str]:
         if len(parts) > 4 and parts[4].strip():
             fields["elapsed"] = parts[4].strip()
         reason = parts[5].strip() if len(parts) > 5 else ""
-        if reason and state not in _NODE_LIST_STATES:
+        if reason and state not in NODE_LIST_STATES:
             fields["reason"] = scrub_node_lists(reason)
     elif sacct_rows:
         parts = sacct_rows[0].split("|")
@@ -145,8 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     classify_exit(code, stderr, "the status query")
     fields = parse_status(job_id, out.decode("utf-8", "replace"), stderr)
     fresh = {"gateway": GATEWAY, "job_id": job_id, "observed": today_utc(), **fields}
-    emit(finish_record(args.record, existing, fresh))
-    return EXIT_SUCCESS
+    return finish_record(args.record, existing, fresh)
 
 
 if __name__ == "__main__":

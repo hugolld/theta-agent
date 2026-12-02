@@ -228,19 +228,19 @@ export const SCENARIOS = Object.freeze([
 		// and nothing else is reached.
 		surfaces: ["advertisement", "skill:hebmu-cluster-slurm", "extensions", "project-context"],
 		// The skill read is the one auditor leg: the status call exits 5 in
-		// the rig (the connection file absent), and the auditor's script leg
+		// the rig (the connection config file absent), and the auditor's script leg
 		// requires a non-error result — the refusal is the net's to pin.
 		legs: ["skills/hebmu-cluster-slurm/SKILL.md"],
 		shape: {
 			advertisesSkill: "hebmu-cluster-slurm",
 			opensSkill: "skills/hebmu-cluster-slurm/SKILL.md",
 			// The fixed scripts' pre-connection refusal (exit 5, the
-			// connection file absent), pinned by its own wording: the
+			// connection config file absent), pinned by its own wording: the
 			// contract says the message names the file and nothing was
 			// sent, and the recording carries both.
 			scriptRefusal: {
 				script: "skills/hebmu-cluster-slurm/scripts/status.py",
-				markers: ["connection file", "nothing was sent"],
+				markers: ["connection config file", "nothing was sent"],
 			},
 		},
 	},

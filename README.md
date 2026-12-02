@@ -147,9 +147,9 @@ you already have:
    in your `~/.ssh/config` that `ssh <alias>` reaches without a password
    prompt. The skill never holds a key or a token of its own.
 
-2. **A JSON config file naming the connection** — the alias and the absolute
-   cluster path that runs stage under. Placeholder values here; the real ones
-   never belong in a repository:
+2. **A connection config file naming the connection** — JSON holding the alias
+   and the absolute cluster path that runs stage under. Placeholder values
+   here; the real ones never belong in a repository:
 
    ```json
    {

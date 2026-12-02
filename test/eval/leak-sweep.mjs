@@ -2,7 +2,9 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { clusterConfigFile } from "../helpers/cluster-config.mjs";
 import { escapeRegExp } from "../helpers/escape-regexp.mjs";
+import { sortedTreeFiles } from "../helpers/tree-walk.mjs";
 
 /**
  * The per-capture leak sweep (issue #188, the B4 retro): the
@@ -13,18 +15,19 @@ import { escapeRegExp } from "../helpers/escape-regexp.mjs";
  * distinction exactly (CLAUDE.md, the public-repo rule): cluster
  * ACCOUNTS, the SSH ALIAS token, and NODE NAMES never enter a committed
  * fixture; the cluster's bare name is public — ADR 0004 names it. The
- * login node's name (`workstation`) is generic English and stays with
- * the per-capture judgment, like bibliographic payloads: the sweep
+ * login node's name (`workstation`) is generic English and stays with the
+ * per-capture judgment, like bibliographic payloads: the sweep
  * covers only what a fixed pattern can hold.
  *
  * The node-name class is gpu- and cpu-shaped. The sweep also learns the
- * connection config the fixed scripts read — the file `THETA_CLUSTER_CONFIG`
- * names, else `~/.config/theta/cluster.json` — as two per-run classes:
- * `ssh-alias` from the file's ssh_host and `account-path` from its
- * runs_root. A host without the file skips both, reported, the way the
- * token-bytes class tolerates a missing token file — keyless CI hosts and
- * the rig have no config, and the sweep must still pass there. Learned
- * bytes never print: the report names classes, files, and counts only.
+ * connection config file the fixed scripts read — the file
+ * `THETA_CLUSTER_CONFIG` names, else `~/.config/theta/cluster.json` — as
+ * two per-run classes: `ssh-alias` from the file's ssh_host and
+ * `account-path` from its runs_root. A host without the file skips both,
+ * reported, the way the token-bytes class tolerates a missing token file —
+ * keyless CI hosts and the rig have no config, and the sweep must still
+ * pass there. Learned bytes never print: the report names classes, files,
+ * and counts only.
  *
  * Consumers: `capture.mjs land` runs the sweep over the landed fixture
  * and its snapshot and fails the land on any hit (redo the sanitize,
@@ -45,18 +48,6 @@ export { LEAK_CLASSES };
 
 /** The approved placeholder vocabulary — counted, never flagged. */
 const PLACEHOLDER_PATTERN = /__REPO__|__RIG_HOME__|__HOST_[A-Z0-9_]+__/g;
-
-// The connection config the fixed scripts read — `_common.py`'s CONFIG_ENV
-// and DEFAULT_CONFIG, mirrored.
-const CONFIG_ENV = "THETA_CLUSTER_CONFIG";
-const CONFIG_DEFAULT = "~/.config/theta/cluster.json";
-
-export function clusterConfigFile() {
-	const configured = process.env[CONFIG_ENV];
-	const file =
-		configured !== undefined && configured !== "" ? configured : CONFIG_DEFAULT;
-	return file.startsWith("~") ? path.join(homedir(), file.slice(1)) : file;
-}
 
 /**
  * The learned classes for one sweep run: the config's ssh_host as a
@@ -104,7 +95,7 @@ export function sweepBytes({ transcript, snapshot, tokenBytes, learned = [] }) {
 	const placeholderCount =
 		(`${transcript ?? ""}${snapshot ?? ""}`.match(PLACEHOLDER_PATTERN) ?? []).length;
 	// A `g` flag pattern is stateful — reset lastIndex so repeated sweeps
-	// of growing text count from zero every call.
+	// of growing text count from zero every time.
 	PLACEHOLDER_PATTERN.lastIndex = 0;
 	return { hits: [...hits], placeholderCount };
 }
@@ -112,7 +103,7 @@ export function sweepBytes({ transcript, snapshot, tokenBytes, learned = [] }) {
 /**
  * The configured gateway token's bytes, or undefined — a fresh host
  * without the token file skips the token-bytes class (reported, never
- * silently). Read once; callers pass the bytes through.
+ * silently).
  */
 export function readTokenBytes(tokenFile) {
 	try {
@@ -120,6 +111,23 @@ export function readTokenBytes(tokenFile) {
 	} catch {
 		return undefined;
 	}
+}
+
+/**
+ * One sweep run's inputs, read once and passed through: the token file's
+ * path and bytes, the connection config file's path, and the classes
+ * learned from it. `capture.mjs land` and both CLI forms read them here,
+ * so the three cannot drift apart.
+ */
+export function readSweepInputs() {
+	const tokenFile = path.join(homedir(), ".theta-compute-token");
+	const configFile = clusterConfigFile();
+	return {
+		tokenFile,
+		tokenBytes: readTokenBytes(tokenFile),
+		configFile,
+		learned: readLearnedClasses(configFile),
+	};
 }
 
 /**
@@ -138,12 +146,12 @@ function reportLine(label, sweep, tokenBytes) {
  * skipped. The paths say where the sweep looked — the learned values
  * themselves never print.
  */
-function reportNotices(tokenFile, tokenBytes, configFile, learned) {
+function reportNotices({ tokenFile, tokenBytes, configFile, learned }) {
 	if (tokenBytes === undefined) {
 		console.log(`token-bytes check skipped — no token file at ${tokenFile} on this host`);
 	}
 	if (learned === undefined) {
-		console.log(`learned classes skipped — no readable cluster config at ${configFile}`);
+		console.log(`learned classes skipped — no readable connection config file at ${configFile}`);
 	} else {
 		const names = learned.map((entry) => entry.name).join(",") || "none";
 		console.log(`learned classes ${names} (config ${configFile})`);
@@ -151,23 +159,11 @@ function reportNotices(tokenFile, tokenBytes, configFile, learned) {
 }
 
 /**
- * Every regular file under `root`, depth-first — transcripts, gate logs,
- * text, JSON. Symlinks stay out: evidence dirs are plain trees, and a
- * link could loop the walk or pull in unrelated trees.
- */
-function* walkFiles(root) {
-	for (const entry of readdirSync(root, { withFileTypes: true })) {
-		const full = path.join(root, entry.name);
-		if (entry.isDirectory()) yield* walkFiles(full);
-		else if (entry.isFile()) yield full;
-	}
-}
-
-/**
- * The live leg's form: sweep every file under an evidence directory, one
- * report line per file, and exit non-zero naming class and file on any
- * hit. An unreadable file is a failure too — a sweep that silently skips
- * a file it cannot read would hold the door open.
+ * The live leg's form: sweep every regular file under an evidence
+ * directory — symlinks stay out, since a link could loop the walk or pull
+ * in unrelated trees — one report line per file, and exit non-zero naming
+ * class and file on any hit. An unreadable file is a failure too — a sweep
+ * that silently skips a file it cannot read would hold the door open.
  */
 function sweepDirectory(root) {
 	let stats;
@@ -183,18 +179,15 @@ function sweepDirectory(root) {
 		process.exitCode = 1;
 		return;
 	}
-	const configFile = clusterConfigFile();
-	const learned = readLearnedClasses(configFile);
-	const tokenFile = path.join(homedir(), ".theta-compute-token");
-	const tokenBytes = readTokenBytes(tokenFile);
-	const files = [...walkFiles(root)].sort();
+	const inputs = readSweepInputs();
+	const { tokenBytes, learned } = inputs;
+	const files = sortedTreeFiles(root, { skipSymlinks: true });
 	let failures = 0;
 	const offenders = [];
-	for (const file of files) {
-		const label = path.relative(root, file);
+	for (const label of files) {
 		let transcript;
 		try {
-			transcript = readFileSync(file, "utf8");
+			transcript = readFileSync(path.join(root, label), "utf8");
 		} catch {
 			console.log(`${label}: unreadable`);
 			offenders.push(`${label}: unreadable`);
@@ -209,7 +202,7 @@ function sweepDirectory(root) {
 		}
 	}
 	console.log(`swept ${files.length} file(s) under ${root}`);
-	reportNotices(tokenFile, tokenBytes, configFile, learned);
+	reportNotices(inputs);
 	if (failures > 0) {
 		for (const offender of offenders) console.error(`leak sweep: ${offender}`);
 		console.error(
@@ -243,10 +236,8 @@ function main() {
 		existsSync(new URL(`./fixtures/${name}/session.jsonl`, import.meta.url)),
 	);
 	const targets = ids.length > 0 ? ids : landed;
-	const tokenFile = path.join(homedir(), ".theta-compute-token");
-	const tokenBytes = readTokenBytes(tokenFile);
-	const configFile = clusterConfigFile();
-	const learned = readLearnedClasses(configFile);
+	const inputs = readSweepInputs();
+	const { tokenBytes, learned } = inputs;
 	let failures = 0;
 	for (const id of targets) {
 		const transcript = readFileSync(new URL(`./fixtures/${id}/session.jsonl`, import.meta.url), "utf8");
@@ -256,7 +247,7 @@ function main() {
 		console.log(reportLine(id, sweep, tokenBytes));
 		if (sweep.hits.length > 0) failures += 1;
 	}
-	reportNotices(tokenFile, tokenBytes, configFile, learned);
+	reportNotices(inputs);
 	if (failures > 0) {
 		console.error(`leak sweep: ${failures} fixture(s) hit banned classes — redo the sanitize, never patch the evidence`);
 		process.exitCode = 1;

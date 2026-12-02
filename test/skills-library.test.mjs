@@ -431,7 +431,7 @@ test("the fixed scripts' exit-code contract agrees across its prose sites", asyn
 // The hebmu-cluster-slurm skill's doctrine: the pieces the model-visible
 // surface must carry for the script gate and the recorder to hold — the
 // confirmed pair and the ungated trio, the five-step lifecycle in order,
-// the connection file's two spellings, the poll discipline, and the
+// the connection config file's two spellings, the poll discipline, and the
 // recorded limit. Anchored to the section headings and the claims'
 // openings: a reworded claim fails until its anchor is re-pinned
 // deliberately, the exit-code table's strictness class. The confirmed pair
@@ -478,7 +478,7 @@ test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-scrip
 	assert.ok(before, `${name}: the "Before the first call" section is gone`);
 	assert.ok(
 		before.includes("`~/.config/theta/cluster.json`"),
-		`${name}: the default connection file path is gone from "Before the first call"`,
+		`${name}: the default connection config file path is gone from "Before the first call"`,
 	);
 	assert.ok(
 		before.includes("`THETA_CLUSTER_CONFIG`"),

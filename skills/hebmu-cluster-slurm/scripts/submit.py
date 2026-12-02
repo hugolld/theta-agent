@@ -14,7 +14,7 @@ Exit codes -- the documented contract (see SKILL.md):
   2  transport failure (ssh could not reach the cluster)
   3  remote command failure (Slurm or tar refused something)
   4  reserved
-  5  credentials unusable (the connection file, or ssh's own auth refusal)
+  5  credentials unusable (the connection config file, or ssh's own auth refusal)
 
 Usage:
   python3 submit.py --run-name NAME --body FILE
@@ -26,7 +26,10 @@ NAME, "template": null, "arguments_digest": <sha256 of the rendered
 job.sbatch bytes>, "observed": <YYYY-MM-DD UTC>} -- no `state`: submit did
 not observe Slurm state. With --record, the record on disk (when the file
 exists) is merged under it -- the fresh keys win -- written back, and the
-merged record is printed; without it, the fresh record only.
+merged record is printed; without it, the fresh record only. A record
+file that cannot be written refuses before any connection; a write that
+fails after the cluster acted leaves the merged record on stdout, the
+failure named on stderr, and the exit at 0.
 """
 
 from __future__ import annotations
@@ -43,7 +46,6 @@ sys.dont_write_bytecode = True
 
 from _common import (  # noqa: E402
     DEFAULT_PARTITIONS,
-    EXIT_SUCCESS,
     EXIT_REMOTE,
     EXIT_USAGE,
     GATEWAY,
@@ -57,7 +59,6 @@ from _common import (  # noqa: E402
     check_directives,
     classify_exit,
     compound,
-    emit,
     fail,
     finish_record,
     format_walltime,
@@ -94,16 +95,10 @@ def build_parser() -> Parser:
     return parser
 
 
-def _count_flag(raw: str | None, flag: str, ceiling: int) -> str | None:
-    """A digits-only count flag, or a usage error naming the flag."""
-    if raw is None:
-        return None
-    if not raw.isdigit():
-        fail(f"{flag} must be a whole number (at most {ceiling}), got {raw!r}", EXIT_USAGE)
-    return raw
-
-
 def directives_from_args(args: argparse.Namespace) -> dict[str, str]:
+    """The flags as directive keys; `check_directives` owns every refusal.
+    `--mem` takes whole megabytes, the one flag whose command-line grammar
+    differs from the directive's Slurm sizes."""
     raw: dict[str, str] = {}
     if args.partition is not None:
         raw["partition"] = args.partition
@@ -116,12 +111,10 @@ def directives_from_args(args: argparse.Namespace) -> dict[str, str]:
                 EXIT_USAGE,
             )
         raw["mem"] = f"{args.mem}M"
-    ntasks = _count_flag(args.ntasks, "--ntasks", MAX_NTASKS)
-    if ntasks is not None:
-        raw["ntasks"] = ntasks
-    cpus = _count_flag(args.cpus_per_task, "--cpus-per-task", MAX_CPUS_PER_TASK)
-    if cpus is not None:
-        raw["cpus-per-task"] = cpus
+    if args.ntasks is not None:
+        raw["ntasks"] = args.ntasks
+    if args.cpus_per_task is not None:
+        raw["cpus-per-task"] = args.cpus_per_task
     if args.gres is not None:
         raw["gres"] = args.gres
     return check_directives(raw)
@@ -138,7 +131,9 @@ def render_script(run_name: str, directives: dict[str, str], body: bytes) -> byt
     return ("\n".join(lines) + "\n\n").encode("utf-8") + body
 
 
-def parse_job_id(stdout: bytes) -> str:
+def job_id_from_answer(stdout: bytes) -> str:
+    """The digits of sbatch's answer, or exit 3: the scheduler spoke without
+    naming a job."""
     job_id = submitted_job_id(stdout)
     if job_id is None:
         answer = stdout.decode("utf-8", "replace").strip()[:200]
@@ -168,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         build_tar([(SCRIPT_NAME, rendered)]),
     )
     classify_exit(code, stderr, "the submit step")
-    job_id = parse_job_id(out)
+    job_id = job_id_from_answer(out)
 
     import hashlib  # lazy: --help must not pay for it
 
@@ -180,8 +175,7 @@ def main(argv: list[str] | None = None) -> int:
         "arguments_digest": hashlib.sha256(rendered).hexdigest(),
         "observed": today_utc(),
     }
-    emit(finish_record(args.record, existing, fresh))
-    return EXIT_SUCCESS
+    return finish_record(args.record, existing, fresh)
 
 
 if __name__ == "__main__":

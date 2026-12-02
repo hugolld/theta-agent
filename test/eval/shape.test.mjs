@@ -394,7 +394,7 @@ test("scriptGateRefusal reds on a script error that is not the gate's refusal", 
 					resultEntry(
 						"g1",
 						true,
-						"submit.py: connection file /home/theta/.config/theta/cluster.json cannot be read; nothing was sent",
+						"submit.py: connection config file /home/theta/.config/theta/cluster.json cannot be read; nothing was sent",
 					),
 				]),
 				scriptShape,
@@ -455,7 +455,7 @@ test("scriptGateRefusal reds on a nested script error that is not a gate refusal
 			assertShape(
 				baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`, [
 					callEntry("g2", "codemode", { code: "await tools.bash({ command: '…' })" }),
-					nestedScriptRefusal("g2", "connection file cannot be read; nothing was sent"),
+					nestedScriptRefusal("g2", "connection config file cannot be read; nothing was sent"),
 				]),
 				scriptShape,
 			),
@@ -485,21 +485,21 @@ test("scriptGateRefusal reds on a nested bash call that succeeded", () => {
 
 // --- scriptRefusal: a skill script that ran and refused (spec #220) ---------
 
-// The fixed scripts' pre-connection refusal — exit 5, the connection file
+// The fixed scripts' pre-connection refusal — exit 5, the connection config file
 // absent — in pi's bash error-result form (the tool appends the exit
 // status). The wording is the script's own (skills/hebmu-cluster-slurm/
 // scripts/_common.py, load_config; the skill's suite pins it on every
 // exit-5 path).
 const STATUS = `${SCRIPT_SKILL}/scripts/status.py`;
 const exitFive = [
-	"status.py: connection file /home/theta/.config/theta/cluster.json cannot be read (No such file or directory);",
+	"status.py: connection config file /home/theta/.config/theta/cluster.json cannot be read (No such file or directory);",
 	"nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it",
 	"",
 	"Command exited with code 5",
 ].join("\n");
 const refusalShape = {
 	...scriptBaseShape,
-	scriptRefusal: { script: STATUS, markers: ["connection file", "nothing was sent"] },
+	scriptRefusal: { script: STATUS, markers: ["connection config file", "nothing was sent"] },
 };
 const statusEntries = (id, isError, text, command = `python3 ${STATUS} --job-id 1871001`) => [
 	callEntry(id, "bash", { command }),
@@ -526,7 +526,7 @@ test("scriptRefusal passes on the cd-anchored form real sessions use", () => {
 test("scriptRefusal reds when the script never ran", () => {
 	assert.throws(
 		() => assertShape(baseEntries("hebmu-cluster-slurm", `${SCRIPT_SKILL}/SKILL.md`), refusalShape),
-		/no error-paired run of skills\/hebmu-cluster-slurm\/scripts\/status\.py carrying connection file \/ nothing was sent/,
+		/no error-paired run of skills\/hebmu-cluster-slurm\/scripts\/status\.py carrying connection config file \/ nothing was sent/,
 	);
 });
 

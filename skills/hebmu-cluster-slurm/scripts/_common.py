@@ -13,7 +13,7 @@ Exit codes -- the documented contract (see each script's docstring and SKILL.md)
   2  transport failure (ssh could not reach the cluster)
   3  remote command failure (Slurm or tar refused something)
   4  reserved
-  5  credentials unusable (the connection file, or ssh's own auth refusal)
+  5  credentials unusable (the connection config file, or ssh's own auth refusal)
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from typing import NoReturn
 #: recorder and the dogfood auditor require a non-empty string there.
 GATEWAY = "hebmu-cluster-slurm"
 
-#: The connection file's two spellings. The eval leak sweep resolves the
+#: The connection config file's two spellings. The eval leak sweep resolves the
 #: same file to learn its private values; the suite pins the two equal.
 CONFIG_ENV = "THETA_CLUSTER_CONFIG"
 DEFAULT_CONFIG = "~/.config/theta/cluster.json"
@@ -88,8 +88,6 @@ _MEM_TO_MB = {"": 1.0, "K": 1 / 1024, "M": 1.0, "G": 1024.0, "T": 1024.0**2, "P"
 #: hours:minutes:seconds, each optionally under a days- prefix.
 _WALLTIME = re.compile(r"(?:(\d+)-)?(\d+)(?::(\d+))?(?::(\d+))?")
 
-_COUNT = re.compile(r"\d+")
-
 #: The gateway's deploy-time ceilings, as constants: gateway/theta_compute/
 #: config.py carries the same defaults, and the suite's drift pin holds the
 #: two homes equal.
@@ -125,7 +123,7 @@ FETCH_MAX_BYTES = 536870912
 FETCH_MAX_FILES = 2000
 
 #: States under which squeue's %R is the allocated node list, not a reason.
-_NODE_LIST_STATES = frozenset({"RUNNING", "COMPLETING"})
+NODE_LIST_STATES = frozenset({"RUNNING", "COMPLETING"})
 
 #: A node name or node list in scheduler text: a number-suffixed node, or a
 #: bracketed range.
@@ -243,10 +241,6 @@ def parse_mem_mb(raw: str) -> int:
     return ceil(count * _MEM_TO_MB[match.group(2).upper()])
 
 
-def _within(raw: str, ceiling: int) -> bool:
-    return _COUNT.fullmatch(raw) is not None and 1 <= int(raw) <= ceiling
-
-
 def format_walltime(total: int) -> str:
     """Seconds as HH:MM:SS, hours unbounded -- the ceiling reads 24:00:00."""
     hours, seconds = divmod(total, 3600)
@@ -280,13 +274,14 @@ def check_directives(raw: dict[str, str]) -> dict[str, str]:
         )
     if "mem" in checked and parse_mem_mb(checked["mem"]) > MAX_MEM_MB:
         fail(f"--mem {checked['mem']} is over the ceiling -- at most {MAX_MEM_MB} MB", EXIT_USAGE)
-    if "ntasks" in checked and not _within(checked["ntasks"], MAX_NTASKS):
-        fail(f"--ntasks {checked['ntasks']!r} is over the ceiling -- at most {MAX_NTASKS}", EXIT_USAGE)
-    if "cpus-per-task" in checked and not _within(checked["cpus-per-task"], MAX_CPUS_PER_TASK):
-        fail(
-            f"--cpus-per-task {checked['cpus-per-task']!r} is over the ceiling -- at most {MAX_CPUS_PER_TASK}",
-            EXIT_USAGE,
-        )
+    for key, ceiling in (("ntasks", MAX_NTASKS), ("cpus-per-task", MAX_CPUS_PER_TASK)):
+        if key not in checked:
+            continue
+        value = checked[key]
+        if not value.isdigit():
+            fail(f"--{key} must be a whole number (at most {ceiling}), got {value!r}", EXIT_USAGE)
+        if not 1 <= int(value) <= ceiling:
+            fail(f"--{key} {value!r} is over the ceiling -- at most {ceiling}", EXIT_USAGE)
     if "gres" in checked:
         match = _GRES.fullmatch(checked["gres"])
         if match is None or not 1 <= int(match.group(1)) <= MAX_GPUS:
@@ -346,13 +341,13 @@ def config_path() -> Path:
 
 
 def load_config() -> dict[str, str]:
-    """Read and check the connection file; exit 5 on any defect."""
+    """Read and check the connection config file; exit 5 on any defect."""
     path = config_path()
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as error:
         fail(
-            f"connection file {path} cannot be read ({error.strerror or error}); nothing "
+            f"connection config file {path} cannot be read ({error.strerror or error}); nothing "
             f"was sent -- create it as JSON with ssh_host and runs_root, or point "
             f"{CONFIG_ENV} at it",
             EXIT_CREDENTIALS,
@@ -361,16 +356,16 @@ def load_config() -> dict[str, str]:
         payload = json.loads(text)
     except json.JSONDecodeError as error:
         fail(
-            f"connection file {path} is not valid JSON (line {error.lineno}: {error.msg}); "
+            f"connection config file {path} is not valid JSON (line {error.lineno}: {error.msg}); "
             "nothing was sent",
             EXIT_CREDENTIALS,
         )
     if not isinstance(payload, dict):
-        fail(f"connection file {path} must hold a JSON object; nothing was sent", EXIT_CREDENTIALS)
+        fail(f"connection config file {path} must hold a JSON object; nothing was sent", EXIT_CREDENTIALS)
     ssh_host = payload.get("ssh_host")
     if not isinstance(ssh_host, str) or not ssh_host.strip() or ssh_host.strip().startswith("-"):
         fail(
-            f"connection file {path}: 'ssh_host' must be a non-empty SSH config alias, "
+            f"connection config file {path}: 'ssh_host' must be a non-empty SSH config alias, "
             "not an option; nothing was sent",
             EXIT_CREDENTIALS,
         )
@@ -383,7 +378,7 @@ def load_config() -> dict[str, str]:
         or str(PurePosixPath(runs_root)) == "/"
     ):
         fail(
-            f"connection file {path}: 'runs_root' must be an absolute directory path on "
+            f"connection config file {path}: 'runs_root' must be an absolute directory path on "
             "the cluster, below the root; nothing was sent",
             EXIT_CREDENTIALS,
         )
@@ -391,6 +386,9 @@ def load_config() -> dict[str, str]:
 
 
 def run_dir(config: dict[str, str], run_name: str) -> str:
+    """The run's directory under the runs root. The name is checked again
+    here: this is where a user-supplied name becomes a remote path, so the
+    check holds for any caller."""
     parse_run_name(run_name)
     return f"{config['runs_root']}/{run_name}"
 
@@ -425,6 +423,14 @@ def relay_stderr(raw: bytes, config: dict[str, str]) -> str:
     return redact(raw.decode("utf-8", "replace"), config)
 
 
+def ssh_missing() -> NoReturn:
+    """ssh was not found on PATH: a transport failure, and nothing was sent."""
+    fail(
+        "ssh was not found on PATH; the fixed scripts reach the cluster through ssh",
+        EXIT_TRANSPORT,
+    )
+
+
 def ssh_run(config: dict[str, str], remote_command: str, stdin: bytes | None = None):
     """Run one remote command over ssh: (returncode, stdout bytes, stderr
     text redacted). subprocess is imported here: `--help` must not pay for
@@ -440,10 +446,7 @@ def ssh_run(config: dict[str, str], remote_command: str, stdin: bytes | None = N
             check=False,
         )
     except FileNotFoundError:
-        fail(
-            "ssh was not found on PATH; the fixed scripts reach the cluster through ssh",
-            EXIT_TRANSPORT,
-        )
+        ssh_missing()
     return done.returncode, done.stdout, relay_stderr(done.stderr, config)
 
 
@@ -474,13 +477,16 @@ def classify_exit(returncode: int, stderr_text: str, what: str) -> None:
 
 def record_precheck(path: str | None) -> dict | None:
     """`--record FILE` read before any connection: None without the flag or
-    while the file does not exist yet. The directory must already exist, so
-    the write-back cannot fail after the cluster already acted."""
+    while the file does not exist yet. The directory must already exist and
+    the record must be writable, so a write-back that cannot land refuses
+    while nothing was sent."""
     if path is None:
         return None
     file = Path(path)
     if not file.parent.is_dir():
         fail(f"--record {file}: the directory does not exist; nothing was sent", EXIT_USAGE)
+    if not os.access(file if file.exists() else file.parent, os.W_OK):
+        fail(f"--record {file} is not writable; nothing was sent", EXIT_USAGE)
     if not file.exists():
         return None
     try:
@@ -496,18 +502,22 @@ def record_precheck(path: str | None) -> dict | None:
     return payload
 
 
-def finish_record(path: str | None, existing: dict | None, fresh: dict) -> dict:
-    """The fresh keys merged over the existing record, written back to
-    `--record` when one was given, and returned for stdout. A failed write
-    is exit 1 -- stdout then is the only copy."""
+def finish_record(path: str | None, existing: dict | None, fresh: dict) -> int:
+    """The job record's last step, and the script's exit code: the fresh
+    keys merged over the existing record, written back to `--record` when
+    one was given, and printed -- printed whatever the write did. The
+    cluster already acted, so stdout never loses the job id to a local
+    failure, and the exit stays 0: a non-zero code would read as 'nothing
+    was sent' and invite a second submit. A failed write is named on
+    stderr."""
     merged = {**(existing or {}), **fresh}
     if path is not None:
         try:
             Path(path).write_text(json.dumps(merged, ensure_ascii=False) + "\n", encoding="utf-8")
         except OSError as error:
-            fail(
-                f"--record {path} cannot be written ({error.strerror or error}); the record "
-                "is on stdout only",
-                EXIT_USAGE,
+            sys.stderr.write(
+                f"{script_name()}: --record {path} cannot be written ({error.strerror or error}); "
+                "the record is on stdout only\n"
             )
-    return merged
+    emit(merged)
+    return EXIT_SUCCESS

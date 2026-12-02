@@ -19,7 +19,7 @@ Exit codes -- the documented contract (see SKILL.md):
   3  remote command failure (Slurm or tar refused something, or the stream
      broke the safe-extraction rules)
   4  reserved
-  5  credentials unusable (the connection file, or ssh's own auth refusal)
+  5  credentials unusable (the connection config file, or ssh's own auth refusal)
 
 Usage:
   python3 fetch.py --run-name NAME --out DIR [--record FILE]
@@ -29,7 +29,10 @@ Output: {"gateway": "hebmu-cluster-slurm", "run_name": NAME, "observed":
 "files": [{"path": <run-relative>, "size": N}...]}} -- files sorted by
 path. With --record, the record on disk (when the file exists) is merged
 under the fresh keys -- they win -- written back, and the merged record is
-printed; without it, the fresh record only.
+printed; without it, the fresh record only. A record file that cannot be
+written refuses before any connection; a write that fails after the cluster
+acted leaves the merged record on stdout, the failure named on stderr, and
+the exit at 0.
 """
 
 from __future__ import annotations
@@ -46,15 +49,12 @@ sys.dont_write_bytecode = True
 
 from _common import (  # noqa: E402
     EXIT_REMOTE,
-    EXIT_SUCCESS,
-    EXIT_TRANSPORT,
     EXIT_USAGE,
     FETCH_MAX_BYTES,
     FETCH_MAX_FILES,
     GATEWAY,
     Parser,
     classify_exit,
-    emit,
     fail,
     finish_record,
     load_config,
@@ -65,6 +65,7 @@ from _common import (  # noqa: E402
     require_python,
     run_dir,
     ssh_argv,
+    ssh_missing,
     today_utc,
 )
 
@@ -192,10 +193,7 @@ def main(argv: list[str] | None = None) -> int:
             stderr=subprocess.PIPE,
         )
     except FileNotFoundError:
-        fail(
-            "ssh was not found on PATH; the fixed scripts reach the cluster through ssh",
-            EXIT_TRANSPORT,
-        )
+        ssh_missing()
     try:
         stream = read_stream(proc.stdout)
     except StreamTooBig:
@@ -234,8 +232,7 @@ def main(argv: list[str] | None = None) -> int:
         "observed": today_utc(),
         "artifacts": manifest,
     }
-    emit(finish_record(args.record, existing, fresh))
-    return EXIT_SUCCESS
+    return finish_record(args.record, existing, fresh)
 
 
 if __name__ == "__main__":

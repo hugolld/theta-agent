@@ -11,7 +11,7 @@ Exit codes -- the documented contract (see SKILL.md):
   2  transport failure (ssh could not reach the cluster)
   3  remote command failure (Slurm refused something, e.g. an unknown id)
   4  reserved
-  5  credentials unusable (the connection file, or ssh's own auth refusal)
+  5  credentials unusable (the connection config file, or ssh's own auth refusal)
 
 Usage:
   python3 cancel.py --job-id ID [--record FILE]
@@ -20,7 +20,9 @@ Output: {"gateway": "hebmu-cluster-slurm", "job_id": ID, "observed":
 <YYYY-MM-DD UTC>, "cancel": "requested"} -- no `state`. With --record, the
 record on disk (when the file exists) is merged under the fresh keys -- they
 win -- written back, and the merged record is printed; without it, the fresh
-record only.
+record only. A record file that cannot be written refuses before any
+connection; a write that fails after the cluster acted leaves the merged
+record on stdout, the failure named on stderr, and the exit at 0.
 """
 
 from __future__ import annotations
@@ -35,11 +37,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 from _common import (  # noqa: E402
-    EXIT_SUCCESS,
     GATEWAY,
     Parser,
     classify_exit,
-    emit,
     finish_record,
     load_config,
     parse_job_id,
@@ -76,8 +76,7 @@ def main(argv: list[str] | None = None) -> int:
         "observed": today_utc(),
         "cancel": "requested",
     }
-    emit(finish_record(args.record, existing, fresh))
-    return EXIT_SUCCESS
+    return finish_record(args.record, existing, fresh)
 
 
 if __name__ == "__main__":

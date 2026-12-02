@@ -97,6 +97,12 @@ python3 <theta-notebook-skill-dir>/scripts/notebook.py \
     --method "TEXT" --job-record run.json --grade re-executed
 ```
 
+A record file that cannot be written refuses before any connection — exit
+1, nothing sent. When the write fails after the cluster has acted, the
+merged record is still on stdout, stderr names the failed write, and the
+exit is 0: the job exists, so save stdout into the record file and never
+resubmit.
+
 Record through `theta-notebook`'s recorder as a method entry, in the
 research project's workspace, after the run closes out. The grade is
 `re-executed` once the artifacts were fetched (the recorder refuses it

@@ -12,7 +12,7 @@ Exit codes -- the documented contract (see SKILL.md):
   2  transport failure (ssh could not reach the cluster)
   3  remote command failure (mkdir or tar refused something)
   4  reserved
-  5  credentials unusable (the connection file, or ssh's own auth refusal)
+  5  credentials unusable (the connection config file, or ssh's own auth refusal)
 
 Usage:
   python3 stage.py --run-name NAME --body FILE [--input FILE]...
