@@ -70,17 +70,43 @@ function rig(t, { host = "stub-cluster", answers = "" } = {}) {
 }
 
 // The developer's own THETA_CLUSTER_CONFIG or stub variables must not leak
-// into a test that did not ask for them.
+// into a test that did not ask for them. `env` already carries process.env
+// and the overlay (each call site spreads process.env in itself: a child
+// environment that replaced it would lose PATH); this scrubs the three
+// names and lays the overlay back over the scrub.
+function scrubEnv(env, overlay) {
+	for (const name of ["THETA_CLUSTER_CONFIG", "HEBMU_STUB_LOG", "HEBMU_STUB_ANSWERS"]) delete env[name];
+	Object.assign(env, overlay);
+}
+
 function run(name, args, { extraEnv = {}, cwd } = {}) {
 	const env = { ...process.env, ...extraEnv };
-	delete env.THETA_CLUSTER_CONFIG;
-	delete env.HEBMU_STUB_LOG;
-	delete env.HEBMU_STUB_ANSWERS;
-	Object.assign(env, extraEnv);
+	scrubEnv(env, extraEnv);
 	return spawnSync(pythonPath, [scriptPath(name), ...args], {
 		cwd,
 		env,
 		encoding: "utf8",
+		timeout: 30_000,
+	});
+}
+
+// One Python process inside the scripts directory, for what the process
+// boundary cannot carry: a constant lowered before main() runs, a write
+// made to fail, a helper called with a hand-built value. `lines` run after
+// the preamble (scripts importable, no bytecode in the tree); `args` are
+// sys.argv[2:], so a path never enters the source.
+function probe(lines, args = [], { extraEnv = {} } = {}) {
+	const code = [
+		"import sys",
+		"sys.dont_write_bytecode = True",
+		"sys.path.insert(0, sys.argv[1])",
+		...lines,
+	].join("\n");
+	const env = { ...process.env, ...extraEnv };
+	scrubEnv(env, extraEnv);
+	return spawnSync(pythonPath, ["-c", code, scriptsRoot, ...args], {
+		encoding: "utf8",
+		env,
 		timeout: 30_000,
 	});
 }
@@ -355,18 +381,19 @@ test("--record: a write that fails after the cluster acted keeps the merged reco
 	writeFileSync(body, BODY);
 	const record = path.join(dir, "run.json");
 	writeFileSync(record, JSON.stringify({ note: "keep me" }));
-	const probe = [
-		"import pathlib, sys",
-		"sys.dont_write_bytecode = True",
-		"sys.path.insert(0, sys.argv[1])",
-		"def refuse(self, *args, **kwargs):",
-		"    raise PermissionError(13, 'Permission denied')",
-		"pathlib.Path.write_text = refuse",
-		"import submit",
-		"sys.argv = ['submit.py', '--run-name', 'run-1', '--body', sys.argv[2], '--record', sys.argv[3]]",
-		"sys.exit(submit.main())",
-	].join("\n");
-	const run_ = spawnSync(pythonPath, ["-c", probe, scriptsRoot, body, record], { encoding: "utf8", env: { ...process.env, ...extraEnv } });
+	const run_ = probe(
+		[
+			"import pathlib",
+			"def refuse(self, *args, **kwargs):",
+			"    raise PermissionError(13, 'Permission denied')",
+			"pathlib.Path.write_text = refuse",
+			"import submit",
+			"sys.argv = ['submit.py', *sys.argv[2:]]",
+			"sys.exit(submit.main())",
+		],
+		["--run-name", "run-1", "--body", body, "--record", record],
+		{ extraEnv },
+	);
 	assert.equal(run_.status, 0, `a submitted job must not read as a failure: ${run_.stderr}`);
 	const payload = JSON.parse(run_.stdout);
 	assert.equal(payload.job_id, "1871001", "the job id survives on stdout");
@@ -377,8 +404,10 @@ test("--record: a write that fails after the cluster acted keeps the merged reco
 	assert.equal(readLog(logFile).length, 1, "the cluster acted: one connection");
 });
 
-test("the record is one job's: a resubmit starts the job's keys over, and a status answer replaces the whole earlier one", { skip: skipReason }, (t) => {
-	const { dir, extraEnv } = rig(t);
+test("the record is one job's: a resubmit starts the job's keys over, a status answer replaces the whole earlier one, and so does another run's fetch", {
+	skip: skipReason,
+}, (t) => {
+	const { dir, runsRoot, extraEnv } = rig(t);
 	const body = path.join(dir, "job.sh");
 	writeFileSync(body, BODY);
 	const record = path.join(dir, "run.json");
@@ -422,6 +451,52 @@ test("the record is one job's: a resubmit starts the job's keys over, and a stat
 	assert.equal("reason" in final, false, `a pending job's reason outlived its state: ${finished.stdout}`);
 	assert.equal("partition" in final, false, `a pending job's partition outlived its state: ${finished.stdout}`);
 	assert.equal(JSON.parse(readFileSync(record, "utf8")).state, "COMPLETED", "the record on disk carries the last answer");
+
+	// A fetch names its job by run and never by job id. Another run's fetch
+	// into the same file starts the record over too, instead of hanging
+	// another run's artifacts on this job.
+	const run2 = path.join(runsRoot, "run-2");
+	mkdirSync(run2);
+	writeFileSync(path.join(run2, "result.txt"), "done\n");
+	const other = run("fetch.py", ["--run-name", "run-2", "--out", path.join(dir, "artifacts"), "--record", record], {
+		extraEnv,
+	});
+	assert.equal(other.status, 0, other.stderr);
+	const swapped = JSON.parse(other.stdout);
+	assert.equal(swapped.run_name, "run-2");
+	assert.deepEqual(swapped.artifacts.files, [{ path: "result.txt", size: 5 }]);
+	for (const key of ["job_id", "state", "elapsed"]) {
+		assert.equal(key in swapped, false, `the earlier job's ${key} passed for this run's: ${other.stdout}`);
+	}
+	assert.equal(swapped.note, "keep me", "keys the researcher added survive");
+});
+
+test("the job-change reset knows every key a script writes", { skip: skipReason }, (t) => {
+	// RECORD_KEYS is the reset's whole knowledge of what a record's job owns.
+	// A key a script starts writing without joining the set would survive a
+	// job change as the old job's value, so every key the lifecycle emits
+	// must be a member.
+	const { dir, extraEnv } = rig(t);
+	const body = path.join(dir, "job.sh");
+	writeFileSync(body, BODY);
+	const pending = rig(t, { answers: "answers/pending" });
+	const completed = rig(t, { answers: "answers/completed" });
+	const lifecycle = [
+		run("submit.py", ["--run-name", "run-1", "--body", body], { extraEnv }),
+		run("status.py", ["--job-id", "1871001"], { extraEnv: pending.extraEnv }),
+		run("status.py", ["--job-id", "1871001"], { extraEnv: completed.extraEnv }),
+		run("fetch.py", ["--run-name", "run-1", "--out", path.join(dir, "artifacts")], { extraEnv }),
+		run("cancel.py", ["--job-id", "1871001"], { extraEnv }),
+	];
+	const emitted = new Set();
+	for (const answer of lifecycle) {
+		assert.equal(answer.status, 0, answer.stderr);
+		Object.keys(JSON.parse(answer.stdout)).forEach((key) => emitted.add(key));
+	}
+	const declared = probe(["import json, _common", "print(json.dumps(sorted(_common.RECORD_KEYS)))"]);
+	assert.equal(declared.status, 0, declared.stderr);
+	const outside = [...emitted].filter((key) => !JSON.parse(declared.stdout).includes(key));
+	assert.deepEqual(outside, [], "keys emitted outside RECORD_KEYS would survive a job change as the old job's values");
 });
 
 test("submit: sbatch without a job id is exit 3", { skip: skipReason }, (t) => {
@@ -499,22 +574,19 @@ test("status: no node name reaches a record or a relayed message", { skip: skipR
 	assert.equal(JSON.parse(run_.stdout).reason, "ReqNodeNotAvail, UnavailableNodes: [node]");
 	assert.equal(run_.stdout.includes("cpu[91-93]"), false, "a node list reached the record");
 
-	// The one redaction home covers relayed messages too: node names first,
-	// then the alias and the runs root.
-	const probe = spawnSync(
-		pythonPath,
+	// The one redaction home covers relayed messages too: the alias and the
+	// runs root replaced, node names scrubbed. No identity was learned here,
+	// so none is passed.
+	const answer = probe(
 		[
-			"-c",
-			"import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import _common; "
-				+ "print(_common.redact(sys.argv[2], {'ssh_host': 'stub-cluster', 'runs_root': '/runs'}))",
-			scriptsRoot,
-			"ssh: connect to stub-cluster port 22: nodes cpu[91-93],gpu97 busy under /runs/job-1",
+			"import _common",
+			"print(_common.redact(sys.argv[2], {'ssh_host': 'stub-cluster', 'runs_root': '/runs'}, ('', '')))",
 		],
-		{ encoding: "utf8" },
+		["ssh: connect to stub-cluster port 22: nodes cpu[91-93],gpu97 busy under /runs/job-1"],
 	);
-	assert.equal(probe.status, 0, probe.stderr);
+	assert.equal(answer.status, 0, answer.stderr);
 	assert.equal(
-		probe.stdout.trim(),
+		answer.stdout.trim(),
 		"ssh: connect to [redacted] port 22: nodes [node],[node] busy under [redacted]/job-1",
 	);
 });
@@ -633,20 +705,17 @@ test("fetch: a stream past the read bound is exit 3 with a named refusal, and no
 	mkdirSync(answers);
 	craftTar(answers, [{ name: "big.bin", type: "file", data: "x".repeat(8192) }]);
 	const out = path.join(dir, "out");
-	const probe = [
-		"import sys",
-		"sys.dont_write_bytecode = True",
-		"sys.path.insert(0, sys.argv[1])",
-		"import fetch",
-		"fetch.FETCH_MAX_BYTES = 4096",
-		"fetch.STREAM_SLACK = 0",
-		"sys.argv = ['fetch.py', '--run-name', 'run-1', '--out', sys.argv[2]]",
-		"sys.exit(fetch.main())",
-	].join("\n");
-	const run_ = spawnSync(pythonPath, ["-c", probe, scriptsRoot, out], {
-		encoding: "utf8",
-		env: { ...process.env, ...extraEnv, HEBMU_STUB_ANSWERS: answers },
-	});
+	const run_ = probe(
+		[
+			"import fetch",
+			"fetch.FETCH_MAX_BYTES = 4096",
+			"fetch.STREAM_SLACK = 0",
+			"sys.argv = ['fetch.py', *sys.argv[2:]]",
+			"sys.exit(fetch.main())",
+		],
+		["--run-name", "run-1", "--out", out],
+		{ extraEnv: { ...extraEnv, HEBMU_STUB_ANSWERS: answers } },
+	);
 	assert.equal(run_.status, 3, `stderr: ${run_.stderr}`);
 	assert.ok(
 		run_.stderr.includes("the run directory is over the fetch ceiling (4096 bytes of files plus archive overhead)"),
@@ -901,21 +970,16 @@ test("redact: a node-shaped token inside the alias or the runs root is replaced 
 	// The order is load-bearing. The whole secret goes first: a node scrub run
 	// before it would turn the token into [node] inside the path, the path's
 	// own replace would then miss it, and the home directory would stay in.
-	const probe = spawnSync(
-		pythonPath,
+	const answer = probe(
+		["import json, _common", "print(_common.redact(sys.argv[2], json.loads(sys.argv[3]), ('', '')))"],
 		[
-			"-c",
-			"import json, sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import _common; "
-				+ "print(_common.redact(sys.argv[2], json.loads(sys.argv[3])))",
-			scriptsRoot,
 			"under /home/stub/cpu5-runs/job-1 via cpu5-gw and nodes cpu[91-93]",
 			JSON.stringify({ ssh_host: "cpu5-gw", runs_root: "/home/stub/cpu5-runs" }),
 		],
-		{ encoding: "utf8" },
 	);
-	assert.equal(probe.status, 0, probe.stderr);
+	assert.equal(answer.status, 0, answer.stderr);
 	assert.equal(
-		probe.stdout.trim(),
+		answer.stdout.trim(),
 		"under [redacted]/job-1 via [redacted] and nodes [node]",
 		"a node-shaped secret leaked around the redaction",
 	);
@@ -924,32 +988,26 @@ test("redact: a node-shaped token inside the alias or the runs root is replaced 
 test("redact: the login name and the host ssh itself would name are redacted, and a common-word login name leaves the rest alone", {
 	skip: skipReason,
 }, () => {
-	const probe = (text, identity) =>
-		spawnSync(
-			pythonPath,
+	const ask = (text, identity) =>
+		probe(
 			[
-				"-c",
-				"import json, sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import _common; "
-					+ "print(_common.redact(sys.argv[2], json.loads(sys.argv[3]), tuple(json.loads(sys.argv[4]))))",
-				scriptsRoot,
-				text,
-				JSON.stringify({ ssh_host: "stub-cluster", runs_root: "/home/stub-user/runs" }),
-				JSON.stringify(identity),
+				"import json, _common",
+				"print(_common.redact(sys.argv[2], json.loads(sys.argv[3]), tuple(json.loads(sys.argv[4]))))",
 			],
-			{ encoding: "utf8" },
+			[text, JSON.stringify({ ssh_host: "stub-cluster", runs_root: "/home/stub-user/runs" }), JSON.stringify(identity)],
 		).stdout.trim();
 	const identity = ["stub-user", "stub-gw.internal"];
 	// ssh's two shapes: the identity in an auth failure, the host in a reset.
 	assert.equal(
-		probe("stub-user@stub-gw.internal: Permission denied (publickey).", identity),
+		ask("stub-user@stub-gw.internal: Permission denied (publickey).", identity),
 		"[redacted]@[redacted]: Permission denied (publickey).",
 	);
-	assert.equal(probe("Connection reset by stub-gw.internal port 20010", identity), "Connection reset by [redacted] port 20010");
+	assert.equal(ask("Connection reset by stub-gw.internal port 20010", identity), "Connection reset by [redacted] port 20010");
 	// The login name sits inside the runs root: replaced whole, never half.
-	assert.equal(probe("under /home/stub-user/runs/job-1", identity), "under [redacted]/job-1");
+	assert.equal(ask("under /home/stub-user/runs/job-1", identity), "under [redacted]/job-1");
 	// A login name that is a common word goes only where ssh writes it.
 	assert.equal(
-		probe("invalid stub-user id for stub-user@stub-gw.internal", identity),
+		ask("invalid stub-user id for stub-user@stub-gw.internal", identity),
 		"invalid stub-user id for [redacted]@[redacted]",
 	);
 });
@@ -958,17 +1016,8 @@ test("the leak sweep learns from the same connection config file the fixed scrip
 	// The sweep mirrors the env name and the default path. A rename on one
 	// side would leave it learning from a file nobody reads.
 	const named = "/tmp/theta-cluster-config-probe.json";
-	const scriptReads = (env) =>
-		spawnSync(
-			pythonPath,
-			[
-				"-c",
-				"import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); "
-					+ "import _common; print(_common.config_path())",
-				scriptsRoot,
-			],
-			{ encoding: "utf8", env: { ...process.env, ...env } },
-		).stdout.trim();
+	const scriptReads = (overlay) =>
+		probe(["import _common", "print(_common.config_path())"], [], { extraEnv: overlay }).stdout.trim();
 	const saved = process.env.THETA_CLUSTER_CONFIG;
 	try {
 		delete process.env.THETA_CLUSTER_CONFIG;

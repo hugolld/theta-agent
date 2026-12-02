@@ -35,8 +35,11 @@ from typing import NoReturn
 GATEWAY = "hebmu-cluster-slurm"
 
 #: Every key the fixed scripts write into a job record. A record is one
-#: job's: when a new job id replaces the old, none of them carries over, and
-#: only keys the researcher added survive.
+#: job's: when an answer names another job (SUBJECT_KEYS), none of them
+#: carries over, and only keys the researcher added survive. A key a script
+#: starts writing joins this set in the same change -- the boundary suite
+#: pins every emitted key a member, because a key outside it survives the
+#: reset.
 RECORD_KEYS = frozenset(
     {
         "gateway",
@@ -57,6 +60,11 @@ RECORD_KEYS = frozenset(
 #: One status answer, as a unit: a later answer replaces the whole earlier
 #: one, so a reason that described a pending job never outlives it.
 OBSERVATION_KEYS = ("state", "partition", "elapsed", "reason")
+
+#: What an answer names its job by: Slurm's job id, or the run directory the
+#: job was submitted from. An answer carries the ones its script knows --
+#: fetch names a run and never a job id.
+SUBJECT_KEYS = ("job_id", "run_name")
 
 #: The connection config file's two spellings. The eval leak sweep resolves the
 #: same file to learn its private values; the suite pins the two equal.
@@ -459,12 +467,14 @@ def ssh_identity(config: dict[str, str]) -> tuple[str, str]:
     return values["user"], values["hostname"]
 
 
-def redact(text: str, config: dict[str, str], identity: tuple[str, str] = ("", "")) -> str:
+def redact(text: str, config: dict[str, str], identity: tuple[str, str]) -> str:
     """The private connection facts replaced, then node names scrubbed --
     secrets longest first, so one sitting inside another (the account inside
-    the runs root) is replaced whole, never half. The login name goes only
-    where ssh writes it, as the `user@` of an identity: a login name that
-    happens to be a common word leaves the rest of a message alone."""
+    the runs root) is replaced whole, never half. `identity` is
+    ssh_identity()'s answer, always passed: an empty login name or host
+    redacts nothing of that kind. The login name goes only where ssh writes
+    it, as the `user@` of an identity: a login name that happens to be a
+    common word leaves the rest of a message alone."""
     user, host = identity
     if user:
         text = re.sub(rf"(?<![\w.-]){re.escape(user)}@", f"{REDACTION}@", text)
@@ -476,7 +486,9 @@ def redact(text: str, config: dict[str, str], identity: tuple[str, str] = ("", "
 
 def relay_stderr(raw: bytes, config: dict[str, str]) -> str:
     """ssh's stderr, redacted. The identity is resolved here and only here:
-    `ssh -G` costs a process, and a clean connection has nothing to redact."""
+    `ssh -G` costs a process, a clean connection has nothing to redact, and
+    it opens no connection -- the bastion never sees it, so a script still
+    makes one."""
     if not raw:
         return ""
     return redact(raw.decode("utf-8", "replace"), config, ssh_identity(config))
@@ -572,15 +584,15 @@ def finish_record(
     was sent' and invite a second submit. A failed write is named on
     stderr.
 
-    The merge is one job's: a record is for the job its `job_id` names, so
-    a fresh record naming another job starts the job's keys over -- the old
-    job's state and artifacts never pass for the new one's. `replaces`
-    names keys the caller answers as a unit (OBSERVATION_KEYS for status):
-    they are dropped from the existing record first, so a key this answer
-    left out does not survive from an earlier one."""
+    The merge is one job's: a record is for one job, so an answer naming
+    another -- another `job_id`, or a fetch for another `run_name` --
+    starts the job's keys over. The old job's state and artifacts never
+    pass for the new one's. `replaces` names keys the caller answers as a
+    unit (OBSERVATION_KEYS for status): they are dropped from the existing
+    record first, so a key this answer left out does not survive from an
+    earlier one."""
     base = dict(existing or {})
-    old_job, new_job = base.get("job_id"), fresh.get("job_id")
-    if old_job and new_job and old_job != new_job:
+    if any(key in base and key in fresh and base[key] != fresh[key] for key in SUBJECT_KEYS):
         base = {key: value for key, value in base.items() if key not in RECORD_KEYS}
     for key in replaces:
         base.pop(key, None)

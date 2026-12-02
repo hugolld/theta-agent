@@ -101,7 +101,7 @@ A record file that cannot be written refuses before any connection — exit
 1, nothing sent. When the write fails after the cluster has acted, the
 merged record is still on stdout, stderr names the failed write, and the
 exit is 0: the job exists, so save stdout into the record file and never
-resubmit. The chain is one job's: an answer naming a different job id
+resubmit. The chain is one job's: an answer naming a different job or run
 starts the script-written keys over — keys you added yourself survive —
 and one status answer replaces the whole earlier observation, so a stale
 `reason` from a pending poll never outlives its state.
@@ -157,7 +157,9 @@ output:
   the placeholder values the scripts themselves carry; the scripts redact
   the SSH alias, the login name and the host that ssh's own messages name,
   the runs root, and node names in every message they relay, and status
-  drops the reason column where it would carry the node list.
+  drops the reason column where it would carry the node list. This path
+  assumes a direct connection: a jump host (`ProxyJump`) is outside that
+  redaction.
 - The allow-list and ceilings live in this checkout, not on a server (ADR
   0010's accepted loss). Do not edit a rendered `job.sbatch` on the cluster
   or resubmit around a refusal.

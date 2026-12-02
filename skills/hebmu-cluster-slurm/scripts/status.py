@@ -26,7 +26,7 @@ and the merged record is printed; without it, the fresh record only. A
 record file that cannot be written refuses before any connection; a write
 that fails after the cluster acted leaves the merged record on stdout, the
 failure named on stderr, and the exit at 0. The record is one job's: an
-answer naming a different job id starts the script-written keys over
+answer naming a different job starts the script-written keys over
 (keys you added survive), and one status answer replaces the whole
 earlier one.
 """
