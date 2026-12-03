@@ -170,7 +170,7 @@ child.stdout.on("data", (chunk) => {
 });
 
 function handle(record) {
-	// A gate's confirm — the submit gate's or the plan-review gate's:
+	// A gate's confirm — the script gate's or the plan-review gate's:
 	// answer with the configured verdict. The stacked gates may ask from
 	// interleaved calls; each request carries its own id, and each answer
 	// matches it.

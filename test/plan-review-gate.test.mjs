@@ -16,8 +16,8 @@ import { tempDir } from "./helpers/temp-dir.mjs";
 // the plan object and the notebook, exactly the disk state the stop
 // weighs. The durable-approval rule, the re-prompt on a new revision,
 // fail-closed refusals, the shared log grammar, and mode degradation all
-// have pins here; the submit gate's own suite pins the extraction's
-// other side (its pins run unchanged against the shared framework).
+// have pins here; the script gate's suite pins the extraction's other
+// side (its pins run against the shared framework).
 const jiti = createJiti(import.meta.url);
 const {
 	PLAN_REVIEW_TOOL_NAME,
@@ -345,7 +345,7 @@ test("the default sink appends the shared grammar beside the session transcript"
 	assert.equal(line.decision, "approved");
 	assert.equal(line.reason, undefined);
 	assert.match(line.ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
-	// one ledger: the submit gate's log name is this file's name
+	// one ledger: the gate framework's log name is this file's name
 	assert.equal(GATE_LOG_NAME, "gate.jsonl");
 });
 

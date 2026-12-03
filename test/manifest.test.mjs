@@ -177,7 +177,6 @@ test("pi's extension discovery loads every shipped extension and reports no issu
 			"extensions/roadmap-command.ts",
 			"extensions/script-gate.ts",
 			"extensions/skill-pool.ts",
-			"extensions/submit-gate.ts",
 			"extensions/theta.ts",
 		],
 		"pi's discovery must load exactly the shipped extension files",
