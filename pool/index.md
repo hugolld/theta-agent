@@ -16,9 +16,9 @@ not the upstream README:
 - **key** — a credential is needed, no metered spend; keyed owner sessions only (the ADR 0008 gate records the decision in `skills.json`).
 - **cloud** — credential plus metered spend; owner approval, one call at a time.
 
-Cluster structure prediction keeps routing through theta-compute
-([ADR 0004](docs/adr/0004-compute-is-a-native-mcp-server.md)); Tamarind and
-Adaptyv stay the documented no-cluster fallbacks, cloud-class.
+Cluster structure prediction routes through the fixed scripts of
+hebmu-cluster-slurm ([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md));
+Tamarind and Adaptyv stay the documented no-cluster fallbacks, cloud-class.
 
 | name | pack | class | when needed |
 |------|------|-------|-------------|

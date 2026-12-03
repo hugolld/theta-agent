@@ -4,7 +4,7 @@ description: Theta's project notebook recorder - appends dated provenance entrie
 allowed-tools: Read Bash
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
   authorship: self-authored
 ---
 
@@ -124,7 +124,7 @@ A hypothesis entry, and an observation linked to it, from the same notebook:
 - The execute moment: reading a result off a search output is an
   observation; when it backs an existing hypothesis, link the evidence. A
   compute run that closes out records its job record as a method entry —
-  the theta-compute doctrine walks the lifecycle.
+  the cluster skill's doctrine (hebmu-cluster-slurm) walks the lifecycle.
 - Any point a direction is set or cut: a decision, recorded as its own
   entry so the correction of an earlier entry is a later entry, never a
   rewrite of history.
@@ -169,7 +169,7 @@ python3 <theta-notebook-skill-dir>/scripts/notebook.py \
   --confidence "TEXT" --on hyp-0001
 
 # A compute run closes out: the assembled job record rides a method entry
-# (theta-compute's doctrine assembles it from the gateway answers):
+# (the cluster skill's doctrine assembles it from the backend's answers):
 python3 <theta-notebook-skill-dir>/scripts/notebook.py \
   --method "TEXT" --job-record job-record.json --grade re-executed
 
@@ -203,12 +203,12 @@ appended entry itself instead.
 
 ### The job record's shape
 
-The session assembles the record from the theta-compute answers for one run
+The session assembles the record from the compute backend's answers for one run
 and passes it to `--job-record` as JSON (path or `-`):
 
 ```json
 {
-  "gateway": "theta-compute",
+  "gateway": "hebmu-cluster-slurm",
   "job_id": "12347",
   "run_name": "af3-lysozyme",
   "template": "alphafold3",

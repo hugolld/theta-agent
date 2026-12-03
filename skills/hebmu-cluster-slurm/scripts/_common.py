@@ -3,8 +3,9 @@
 
 The directive allow-list, the ceilings, and the regexes are ported from the
 compute gateway's command guard and Slurm wrappers
-(gateway/theta_compute/guard.py, slurm.py) rather than imported: the skill
-ships as its own tree, without the gateway. Every shape check is a
+(github.com/hugolld/theta-compute, theta_compute/guard.py and slurm.py)
+rather than imported: the skill ships as its own tree, without the
+gateway. Every shape check is a
 fullmatch -- under `match`, a `$` anchor also sits before a trailing newline.
 
 Exit codes -- the documented contract (see each script's docstring and SKILL.md):

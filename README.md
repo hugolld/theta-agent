@@ -19,14 +19,15 @@ project notebook, `theta-notebook` (dated provenance entries carrying
 content-addressed, graded evidence snapshots, recorded inside the research
 loop and after standalone searches per
 [ADR 0003](docs/adr/0003-provenance-is-a-project-notebook.md)), and the
-compute gateway, `theta-compute` — remote Slurm jobs through an MCP gateway
-with bearer auth, a command guard, and an audit trail
-([ADR 0004](docs/adr/0004-compute-is-a-native-mcp-server.md); the gateway lives
-in its own repository, [hugolld/theta-compute](https://github.com/hugolld/theta-compute)) —
-and the M5 safety gates stacked on it: the deploy-time
-submit capability and per-principal submit ceiling server-side
+compute path — the `hebmu-cluster-slurm` fixed scripts over the researcher's
+own SSH access ([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md)),
+with the earlier MCP compute gateway `theta-compute` in its own repository
+([hugolld/theta-compute](https://github.com/hugolld/theta-compute);
+[ADR 0004](docs/adr/0004-compute-is-a-native-mcp-server.md)) for deployments
+that need its server-side audit trail — the M5 safety gates: the gateway's
+deploy-time submit capability and per-principal submit ceiling
 ([ADR 0006](docs/adr/0006-a-server-held-capability-bounds-submits.md)), and the
-stacked submit gate with its session gate log on the theta side — and the M6
+stacked gate framework with its session gate log on the theta side — and the M6
 eval suite: the replay net's
 sanitized-capture fixtures pinned per model-visible surface class and the
 benchmark layer's tasks graded workspace-as-oracle in the rig
@@ -140,9 +141,8 @@ If you already SSH to your cluster and submit with Slurm, the
 `hebmu-cluster-slurm` skill runs jobs through your own access — no gateway
 server, no port-forward, no token
 ([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md)).
-It is the default compute route from spec #221 on; until then both compute
-skills ship. Setup is one file you own, outside any repository, on top of access
-you already have:
+It is the default compute route since spec #221. Setup is one file you own,
+outside any repository, on top of access you already have:
 
 1. **Key-based SSH access to the cluster, under your own account** — an alias
    in your `~/.ssh/config` that `ssh <alias>` reaches without a password
@@ -176,35 +176,24 @@ lives in the skill's `SKILL.md`; the script invariants in
 ## Compute gateway setup
 
 Cluster compute can also ride the `theta-compute` compute gateway — an MCP
-server on your institution's Slurm login node, living in its own repository
-([hugolld/theta-compute](https://github.com/hugolld/theta-compute)) — the route for a deployment that needs
-its audit trail ([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md)).
-Setup is two steps, both one-time; the cluster-side deploy of the gateway
-itself is the owner's, per the deploy recipe in that repository's README.
+server deployed on your institution's Slurm cluster, living in its own
+repository ([hugolld/theta-compute](https://github.com/hugolld/theta-compute)) —
+the route for a deployment that needs a server-side audit trail
+([ADR 0004](docs/adr/0004-compute-is-a-native-mcp-server.md)). Its server-side
+bounds — the deploy-time submit capability and the per-principal submit
+ceiling — still hold ([ADR 0006](docs/adr/0006-a-server-held-capability-bounds-submits.md));
+this package ships no client-side gate for gateway calls since spec #221
+(the submit gate retired with the gateway's client surface). The
+cluster-side deploy, the port-forward, and the registration recipe are that
+repository's: follow its README's deploy steps, ending in the one-time
 
-1. **Register the server with pi, user-level** — direct exposure, the model
-   calls the gateway's tools themselves; the bearer token lives only in
-   your own `~/.pi/agent/mcp.json`, never in any repo:
+```sh
+pi mcp add theta-compute --url http://127.0.0.1:8421/mcp \
+  --header "Authorization=Bearer <token>"
+```
 
-   ```sh
-   pi mcp add theta-compute --url http://127.0.0.1:8421/mcp \
-     --header "Authorization=Bearer <token>"
-   ```
-
-2. **Open the port-forward while you work** (phase-0 runs the gateway bound
-   to loopback on the login node; your machine reaches it through the
-   tunnel):
-
-   ```sh
-   ssh -N -L 8421:127.0.0.1:8421 <login-node-alias>
-   ```
-
-With the forward up, a session's compute tasks run through the gateway's
-tools — staging inputs, submitting, polling status, fetching artifacts —
-under the doctrine of the `theta-compute` skill. Destructive calls
-(`submit_job`, `cancel_job`, `run_alphafold3`) prompt you for confirmation
-before they reach the cluster; read-only monitoring runs without prompts.
-If a call cannot connect, the forward is down — restart it and carry on.
+with the bearer token living only in your own `~/.pi/agent/mcp.json`,
+never in any repo.
 
 ## Vendored skills
 
@@ -281,8 +270,9 @@ shipped in the package
 Beside the tiers, the repo's own skills are self-authored: the
 [connector skills](docs/adr/0002-connectors-are-skills-not-registered-tools.md)
 wrapping scholarly APIs (`theta-lit-search`), the project notebook
-(`theta-notebook`), the gateway skill (`theta-compute`), and the fixed-script
-cluster skill (`hebmu-cluster-slurm`).
+(`theta-notebook`), and the fixed-script cluster skill
+(`hebmu-cluster-slurm`; the gateway skill retired with the gateway's
+client surface at spec #221).
 
 [`pool/index.md`](pool/index.md) is the map: every skill with its class
 column — `local` (no credential, no spend), `key` (a credential, no metered
