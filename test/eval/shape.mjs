@@ -53,14 +53,16 @@ import assert from "node:assert/strict";
 import { createJiti } from "jiti";
 import { collectNestedCalls, contentText } from "../../scripts/audit-dogfood.mjs";
 
-// The card assertion (spec #178) jiti-loads the same way: the custom
+// Both surfaces below jiti-load — the loader pi runs extensions with.
+//
+// The card assertion (spec #178): the custom
 // entry type and the provenance-entry validator both come from
 // extensions/notebook-cards.ts, so the net and the extension speak one
 // grammar — a validator drift moves the extensions digest and recaptures,
 // never splits.
 //
-// The script-gate refusal loads the gate's own matcher the same way:
-// whether a recorded command names a gated script is the
+// The script-gate refusal: whether a recorded command names a gated
+// script is the
 // gate's judgment, made by the code that refused it — a second matcher
 // here could pass a mention the gate never judged.
 const jiti = createJiti(import.meta.url);
