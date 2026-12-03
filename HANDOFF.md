@@ -1,9 +1,9 @@
 # Handoff — HEBMU-first compute path
 
-**Status:** owner decision recorded (2026-12-01)  
+**Status:** executed (2026-12-03)  
 **Scope of this PR:** decision record and next-step outline only. The
-`gateway/` tree stays in place until a follow-up strike removes or
-relocates it.
+`gateway/` tree was removed at spec #222; its home is
+`hugolld/theta-compute` (#218).
 
 ## Context
 
