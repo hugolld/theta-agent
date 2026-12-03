@@ -44,17 +44,25 @@ import { SESSION_FILES } from "../../scripts/session-evidence.mjs";
 // must pass that discovery the way run.mjs's help path does.
 const argv = process.argv.slice(2);
 if (argv.length === 0) {
-	console.log("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> <prompt> [allow|deny]");
+	console.log("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] [--no-mcp] <checkout> <sessionDir> <prompt> [allow|deny]");
 	process.exit(0);
 }
 // --cwd <dir> follows the rig runner's own flag convention and may sit
 // anywhere in argv; everything else stays positional.
 let sessionCwd;
 let noSandbox = false;
+let noMcp = false;
 const positional = [];
 for (let i = 0; i < argv.length; i++) {
 	if (argv[i] === "--no-sandbox") {
 		noSandbox = true;
+		continue;
+	}
+	if (argv[i] === "--no-mcp") {
+		// pi's one-run MCP disable: a keyed host leg whose evidence must
+		// show no MCP registrations (spec #221's live criterion) without
+		// touching the operator's user-level mcp.json.
+		noMcp = true;
 		continue;
 	}
 	if (argv[i] !== "--cwd") {
@@ -70,7 +78,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 const [checkout, sessionDir, prompt, gateAnswer = "allow"] = positional;
 if (!checkout || !sessionDir || !prompt) {
-	console.error("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> <prompt> [allow|deny]");
+	console.error("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] [--no-mcp] <checkout> <sessionDir> <prompt> [allow|deny]");
 	process.exit(2);
 }
 // The flag modifies only the direct `pi -e` spawn, so a bare checkout-cwd
@@ -99,7 +107,17 @@ for (const key of Object.keys(childEnv)) {
 	if (key.startsWith("ANTHROPIC_") || key.startsWith("PI_")) delete childEnv[key];
 }
 
-const sessionArgs = ["--mode", "rpc", "--provider", provider, "--model", model, "--session-dir", sessionDir];
+const sessionArgs = [
+	"--mode",
+	"rpc",
+	...(noMcp ? ["--no-mcp"] : []),
+	"--provider",
+	provider,
+	"--model",
+	model,
+	"--session-dir",
+	sessionDir,
+];
 const spawnOpts = { stdio: ["pipe", "pipe", "pipe"], env: childEnv };
 // The spawn shape follows the cwd (spec #164): from the checkout, the
 // launcher's own `--dev` anchor vouches for it; in an arbitrary project

@@ -318,7 +318,7 @@ const optionalNonNegativeInt = (x) =>
 // Reads one cited snapshot and derives the evidence fields the recorder
 // derives from it (the recorder parsers' logic, mirrored): the snapshot must
 // have the shape the citing item declares — a connector `--json` output
-// (ADR 0003) or an assembled gateway job record (ADR 0004) — typed shape,
+// (ADR 0003) or an assembled compute job record (ADR 0004) — typed shape,
 // not presence — and its bytes must hash to the address that names it.
 // Content addressing is what makes the file self-verifying: no digest
 // match, no attestation. `kind` names the expected shape; the item's own
@@ -346,7 +346,7 @@ function auditSnapshot(thetaDir, addr, digest, citedFrom, kind) {
 	} catch (e) {
 		throw new Error(`${addr} (cited on ${citedFrom}) is not valid JSON: ${e.message}`);
 	}
-	const what = kind === "job" ? "gateway job record" : "connector output";
+	const what = kind === "job" ? "compute job record" : "connector output";
 	const shapeError = (why) =>
 		new Error(`${addr} (cited on ${citedFrom}) is not a ${what}: ${why}`);
 	if (!isPlainObject(payload)) {
@@ -487,7 +487,7 @@ function namesEarlierHypothesis(known, at, field, ref) {
 // of notebook.jsonl parses into a typed, dated entry — one of the five
 // types, ids sequenced per type — whose evidence item cites a snapshot that
 // exists, hashes to its own address, parses as the shape the item declares
-// (a connector output or a gateway job record, ADR 0004), and agrees with
+// (a connector output or a compute job record, ADR 0004), and agrees with
 // the item it backs (source and retrieval date always; endpoints and query
 // for a connector item, job identity and artifact manifest for a job-record
 // item). An observation carries an entry-level grade and may link its

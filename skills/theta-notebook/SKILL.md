@@ -1,6 +1,6 @@
 ---
 name: theta-notebook
-description: Theta's project notebook recorder - appends dated provenance entries (hypothesis, method, observation, decision, confidence) to the research project's .theta/notebook.jsonl, with theta-lit-search outputs and gateway job records as graded, content-addressed evidence under .theta/evidence/ - asserted, cross-checked, or re-executed. A grade rates the source; judgment is the confidence entry type. Also writes the project's plan files (.theta/plans/) - the plan object stated before execution, with its 12-hex revision digest reported on every call. Use when a session forms a hypothesis, chooses or discards a method, reads off a search result, takes a decision, updates its confidence, states or revises a plan before compute, or closes out a compute run, in the theta-research-loop or standalone. Recording and planning run only through the bundled recorder script, which validates inputs, keeps no raw payloads, and reports its exit-code contract. Bibliography and reference management route to citation-management.
+description: Theta's project notebook recorder - appends dated provenance entries (hypothesis, method, observation, decision, confidence) to the research project's .theta/notebook.jsonl, with theta-lit-search outputs and compute job records as graded, content-addressed evidence under .theta/evidence/ - asserted, cross-checked, or re-executed. A grade rates the source; judgment is the confidence entry type. Also writes the project's plan files (.theta/plans/) - the plan object stated before execution, with its 12-hex revision digest reported on every call. Use when a session forms a hypothesis, chooses or discards a method, reads off a search result, takes a decision, updates its confidence, states or revises a plan before compute, or closes out a compute run, in the theta-research-loop or standalone. Recording and planning run only through the bundled recorder script, which validates inputs, keeps no raw payloads, and reports its exit-code contract. Bibliography and reference management route to citation-management.
 allowed-tools: Read Bash
 license: MIT
 metadata:
@@ -101,7 +101,8 @@ A hypothesis entry, and an observation linked to it, from the same notebook:
   term, or null for an identifier lookup (whose identifiers ride in the
   snapshot itself).
 - A **job record** (ADR 0004) is the evidence item of the method entry that
-  records a compute run: the gateway as its `source`, the job ID, the
+  records a compute run: the backend's name (`gateway`) as its
+  `source`, the job ID, the
   template (null for a raw submit), the argument digest, the final state,
   and the artifact manifest when the artifacts were fetched. Its `retrieved`
   is the day the record's state was observed. The recorder accepts the grade
@@ -187,7 +188,7 @@ python3 <theta-notebook-skill-dir>/scripts/notebook.py \
 ```
 
 `--evidence` takes the path of a saved `--json` output, or `-` to read it
-from stdin; `--job-record` takes an assembled gateway job record the same
+from stdin; `--job-record` takes an assembled compute job record the same
 way. The two are mutually exclusive — one evidence item per call — and
 `--grade` is required exactly when either is given. `--on` and `--supports`
 must name a hypothesis entry already in the notebook; a reference that names
@@ -369,7 +370,7 @@ transport to fail):
 | Code | Meaning |
 |---|---|
 | 0 | Success — the entry is appended and named on stdout, the plan operation reports the plan's path and revision, or the decision read reports the latest citing decision or that none cites the plan (an answer, not a failure). |
-| 1 | Usage error — bad arguments, evidence input that is not a valid connector output or gateway job record, a link naming no recorded hypothesis, a malformed plan slug or plan-id, a same-day plan collision, a plan-id naming no written plan, a malformed plan citation, or a citation revision stale against the plan on disk. |
+| 1 | Usage error — bad arguments, evidence input that is not a valid connector output or compute job record, a link naming no recorded hypothesis, a malformed plan slug or plan-id, a same-day plan collision, a plan-id naming no written plan, a malformed plan citation, or a citation revision stale against the plan on disk. |
 | 2 | Notebook failure — the notebook or a plan file cannot be read (corrupt, `.theta` is not a directory, or absent for a first plan write) or written. |
 
 ## Output discipline

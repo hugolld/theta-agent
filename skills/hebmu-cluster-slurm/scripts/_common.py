@@ -121,9 +121,9 @@ _MEM_TO_MB = {"": 1.0, "K": 1 / 1024, "M": 1.0, "G": 1024.0, "T": 1024.0**2, "P"
 #: hours:minutes:seconds, each optionally under a days- prefix.
 _WALLTIME = re.compile(r"(?:(\d+)-)?(\d+)(?::(\d+))?(?::(\d+))?")
 
-#: The gateway's deploy-time ceilings, as constants: gateway/theta_compute/
-#: config.py carries the same defaults, and the suite's drift pin holds the
-#: two homes equal.
+#: The gateway's deploy-time ceilings, as constants, ported from its
+#: config.py (github.com/hugolld/theta-compute); parity is an owner check
+#: at re-port time -- no test reads both sources.
 DEFAULT_PARTITIONS = ("cpu",)
 MAX_WALLTIME_SECONDS = 86400
 MAX_MEM_MB = 65536

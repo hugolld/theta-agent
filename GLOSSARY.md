@@ -73,7 +73,7 @@ The deploy-time directory the compute gateway loads its typed tools' job templat
 _Avoid_: template cache, template store
 
 **Gateway skill**:
-The skill that carried the compute doctrine for the gateway route — when to stage, submit, poll, fetch, and record — while the model called the compute gateway's tools directly; no wrapper scripts. It retired at spec #221 with the gateway's client surface (the doctrine now ships from the gateway's own repository), and the HEBMU-first compute path carries the same lifecycle in the fixed scripts' own skill.
+The skill that carried the compute doctrine for the gateway route — when to stage, submit, poll, fetch, and record — while the model called the compute gateway's tools directly; no wrapper scripts. It retired at spec #221 with the gateway's client surface — no skill ships for the gateway route — and the HEBMU-first compute path carries the same lifecycle in the fixed scripts' own skill.
 _Avoid_: compute connector, wrapper skill
 
 **Job record**:

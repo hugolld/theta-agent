@@ -20,8 +20,8 @@ record in the project notebook is the handle a later session resumes from.
 The compute gateway (`theta-compute`, hosted separately at
 github.com/hugolld/theta-compute) stays the route for a deployment that
 needs its server-side bounds and audit line. When that gateway is
-registered in a session, use the skill its deployment ships instead —
-never mix the two paths for one run.
+registered in a session, follow the deployment's own documentation
+instead — never mix the two paths for one run.
 
 ## Before the first call
 

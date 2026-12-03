@@ -283,20 +283,11 @@ function writeProcessFiles(dir, repo, overrides = {}) {
 // — build the same repo shape (skill trees + inventory + manifest, one
 // initial commit, canonical path), so they share initFixtureRepo instead of
 // each hand-rolling ~25 lines.
-function goldenRepo(t, { skills, expectedSkills, gitignore = false, stageRetiredSkill } = {}) {
+function goldenRepo(t, { skills, expectedSkills, gitignore = false } = {}) {
 	const repo = fs.mkdtempSync(path.join(os.tmpdir(), "dogfood-golden-"));
 	t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
 	for (const skill of skills) {
-		const dest = path.join(repo, "skills", skill);
-		if (skill === stageRetiredSkill) {
-			// The retired skill's tree is gone from this checkout; the golden
-			// fixtures attest reads of it, so the staged historical checkout
-			// carries a tombstone SKILL.md — scaffolding, not the real bytes.
-			fs.mkdirSync(dest, { recursive: true });
-			fs.writeFileSync(path.join(dest, "SKILL.md"), "retired skill tombstone\n");
-			continue;
-		}
-		fs.cpSync(path.resolve("skills", skill), dest, {
+		fs.cpSync(path.resolve("skills", skill), path.join(repo, "skills", skill), {
 			recursive: true,
 		});
 	}
@@ -1582,9 +1573,10 @@ function invNamesToLocs(names, hostDir) {
 // fixture's skills section (the event structure stays the real capture's).
 // The golden transcripts are real captures from when the gateway skill
 // shipped; their staged repo is the checkout state those sessions ran
-// against, not this one. theta-compute retired at spec #221, so the
-// inventory gains the historical entry and the tree is a tombstone — the
-// fixtures attest reads, whose bytes the audit does not re-verify.
+// against, not this one. The audit checks advertisement identity — name
+// plus on-disk location — and never advertised bytes, so the retired
+// skill (theta-compute, spec #221) stages as a committed identity stub
+// beside the historical inventory entry.
 const GOLDEN_RETIRED_SKILL = "theta-compute";
 
 function goldenInventoryRepo(t) {
@@ -1595,14 +1587,22 @@ function goldenInventoryRepo(t) {
 		vendored: realExpected.vendored,
 		"self-authored": [...realExpected["self-authored"], GOLDEN_RETIRED_SKILL],
 	};
-	return goldenRepo(t, {
+	const repo = goldenRepo(t, {
 		skills: [
 			...realExpected.vendored.map((s) => s.name),
-			...expectedSkills["self-authored"],
+			...realExpected["self-authored"],
 		],
 		expectedSkills,
-		stageRetiredSkill: GOLDEN_RETIRED_SKILL,
 	});
+	const stubDir = path.join(repo, "skills", GOLDEN_RETIRED_SKILL);
+	fs.mkdirSync(stubDir, { recursive: true });
+	fs.writeFileSync(
+		path.join(stubDir, "SKILL.md"),
+		"retired at spec #221 — identity stub for historical captures\n",
+	);
+	execSync("git add -A", { cwd: repo });
+	execSync("git commit -qm retired-skill-identity-stub", { cwd: repo });
+	return fs.realpathSync(repo);
 }
 
 // Golden transcript substitution, shared by the real-capture fixtures:

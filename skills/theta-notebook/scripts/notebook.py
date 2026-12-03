@@ -519,9 +519,9 @@ def refuse_manifest_contents(where: str) -> NoReturn:
 def validate_manifest(artifacts: object, run_name: str) -> dict:
 	"""The fetched-artifact manifest of a job record, validated.
 
-	The gateway's fetch answer carries each file's bytes base64-encoded; the
-	job record keeps the manifest shape only -- paths and sizes -- so a
-	snapshot never re-stores payloads the cluster already holds. The
+	A fetch answer can carry each file's bytes base64-encoded or a streamed
+	archive; the job record keeps the manifest shape only -- paths and sizes
+	-- so a snapshot never re-stores payloads the cluster already holds. The
 	manifest's run, when named, must be the record's own run.
 	"""
 	if not isinstance(artifacts, dict):
@@ -571,7 +571,7 @@ def validate_manifest(artifacts: object, run_name: str) -> dict:
 
 
 def parse_job_record(text: str) -> dict:
-	"""Validate the assembled gateway job record and extract the item fields.
+	"""Validate the assembled compute job record and extract the item fields.
 
 	The mirror of parse_evidence for the compute path (ADR 0004): the record
 	the session assembles from the compute backend's answers must carry the job's

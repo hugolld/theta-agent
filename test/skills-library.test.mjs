@@ -508,16 +508,12 @@ test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-scrip
 // The confirm set in prose follows the script gate's own file (spec
 // #221): the gate exports SCRIPT_CONFIRM_SET, and the prose that names
 // the confirmed pair must agree with it, the way the fixed-scripts
-// skill's pins above already cross-check the same set. (The gateway's
-// annotation oracle retired with the gateway at spec #221 — its skill,
-// its MCP annotations, and the prose that named them are gone or live in
-// the external home, github.com/hugolld/theta-compute. The oracle's
-// recorded residual — claim semantics beyond the names, #122 — dies with
-// it; the names are what a rename breaks.) The surviving gate-level prose
-// is the GLOSSARY's Script gate entry. The anchor is the claim's opening,
-// not a line number: a reworded claim fails until it is re-pinned
-// deliberately, the exit-code table's strictness class. Prose naming the
-// confirmed pair joins here in the same strike that lands it.
+// skill's pins above already cross-check the same set. The surviving
+// gate-level prose is the GLOSSARY's Script gate entry. The anchor is
+// the claim's opening, not a line number: a reworded claim fails until
+// it is re-pinned deliberately, the exit-code table's strictness class.
+// Prose naming the confirmed pair joins here in the same strike that
+// lands it.
 test("the script gate's confirmed pair in prose agrees with SCRIPT_CONFIRM_SET", async () => {
 	const glossary = await readFile(new URL("../GLOSSARY.md", import.meta.url), "utf8");
 	const entry = glossaryEntry(glossary, "Script gate");
