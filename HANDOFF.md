@@ -1,9 +1,9 @@
 # Handoff — HEBMU-first compute path
 
-**Status:** owner decision recorded (2026-12-01)  
+**Status:** executed (2026-12-03)  
 **Scope of this PR:** decision record and next-step outline only. The
-`gateway/` tree stays in place until a follow-up strike removes or
-relocates it.
+`gateway/` tree was removed at spec #222; its home is
+`hugolld/theta-compute` (#218).
 
 ## Context
 
@@ -133,7 +133,8 @@ the same strike that lands the new path.
 - ADR 0004 — compute as native MCP (to be amended/superseded for
   HEBMU-first)
 - ADR 0006 — server-held submit capability (stays with the MCP repo)
-- `gateway/README.md` — current MCP gateway deploy surface
+- `hugolld/theta-compute` — the MCP gateway's repository (its README owns
+  the deploy surface)
 - `skills/theta-compute/SKILL.md` — current MCP gateway doctrine
 - `docs/agents/connector-scripts.md` — invariants the SSH scripts must
   meet

@@ -107,13 +107,10 @@ export function scenarioById(id) {
 // The rig invocation a scenario drives, as the argv array run.mjs receives
 // (spec #134): the scenario's own prompt, a 600s bound, the isolated
 // evidence dir, its auditor legs in order — and the rig flags its scenario
-// list entry declares. `gateway: true` passes `--gateway`: the rig admits
-// the gateway token as its second credential and preflights the host-side
-// forward before launch, so a gateway capture needs that forward up (one
-// parked re-probe when it is down, never a retry loop). `rpc: true` (spec
-// #204) passes `--rpc`: the session runs through the confirm driver, which
-// answers the plan-review gate's confirm on a stop-bearing capture — print
-// mode's no-op UI would refuse the stop the fixture must pin.
+// list entry declares. `rpc: true` (spec #204) passes `--rpc`: the session
+// runs through the confirm driver, which answers the plan-review gate's
+// confirm on a stop-bearing capture — print mode's no-op UI would refuse
+// the stop the fixture must pin.
 export function rigArgs(scenario, evidenceDir) {
 	return [
 		path.join(repoRoot, "test/rig/run.mjs"),
@@ -123,7 +120,6 @@ export function rigArgs(scenario, evidenceDir) {
 		"600",
 		"--session-dir",
 		evidenceDir,
-		...(scenario.gateway ? ["--gateway"] : []),
 		...(scenario.rpc ? ["--rpc"] : []),
 		...(scenario.pool !== undefined ? ["--pool", scenario.pool] : []),
 		...scenario.legs.flatMap((leg) => ["--leg", leg]),
@@ -347,8 +343,8 @@ function land(scenario, evidenceDir) {
 	// normalization the net applies — never hand-edited.
 	const snapshotText = `${JSON.stringify(normalizeTree(parseSessionEntries(sanitized)), null, "\t")}\n`;
 	// The institutional-fact sweep, mechanical where a fixed pattern can
-	// hold (issue #188): accounts, the SSH alias, node names, and the
-	// gateway token's bytes, over the bytes about to land — plus, on a
+	// hold (issue #188): accounts, the SSH alias, and node names, over the
+	// bytes about to land — plus, on a
 	// host with the fixed scripts' connection config file, the ssh_host and
 	// runs_root learned from it (skipped, reported, where the file is
 	// absent). The sweep runs BEFORE any write — a hit refuses
@@ -356,8 +352,8 @@ function land(scenario, evidenceDir) {
 	// redo the sanitize, never patch the evidence; the cluster's bare
 	// name stays public (ADR 0004), and the per-capture judgment
 	// (bibliographic payloads and the like) stays the operator's.
-	const { tokenBytes, configFile, learned } = readSweepInputs();
-	const sweep = sweepBytes({ transcript: sanitized, snapshot: snapshotText, tokenBytes, learned });
+	const { configFile, learned } = readSweepInputs();
+	const sweep = sweepBytes({ transcript: sanitized, snapshot: snapshotText, learned });
 	if (sweep.hits.length > 0) {
 		fail(
 			`the sanitized bytes hit the leak sweep (${sweep.hits.join(", ")}) — sanitize again, never patch the evidence`,
@@ -394,9 +390,7 @@ function land(scenario, evidenceDir) {
 	writeFileSync(path.join(snapshotDir, `${scenario.id}.json`), snapshotText);
 	console.log(`eval-capture: landed fixture ${path.join("test/eval/fixtures", scenario.id)} and its snapshot`);
 	console.log(
-		`eval-capture: leak sweep clean — ${sweep.placeholderCount} approved placeholders, token bytes ${
-			tokenBytes === undefined ? "unchecked (no token file on this host)" : "absent"
-		}, learned classes ${
+		`eval-capture: leak sweep clean — ${sweep.placeholderCount} approved placeholders, learned classes ${
 			learned === undefined
 				? `skipped (no readable connection config file at ${configFile})`
 				: learned.map((entry) => entry.name).join(",") || "none"

@@ -18,14 +18,7 @@ test("a pipeline without pipefail is named by file and line; a comment cannot su
 	]);
 });
 
-test("an argued exception is skipped entirely", () => {
-	const offenders = pipefailOffenders([
-		["gateway/deploy.sh", "set -eu\nfoo | bar\n"],
-	]);
-	assert.deepEqual(offenders, []);
-});
-
-test("the lint's surface list covers every .sh under scripts/ and gateway/ on disk", async () => {
+test("the lint's surface list covers every .sh under scripts/ on disk", async () => {
 	// The census's map↔disk pattern, applied to the surface list: this walk
 	// is its own recursion over the tree, not the linter's readdir, so a
 	// script the walk finds but the surfaces miss fails here by name.
@@ -34,14 +27,13 @@ test("the lint's surface list covers every .sh under scripts/ and gateway/ on di
 	const visit = (rel) => {
 		for (const entry of readdirSync(`${root}${rel}`, { withFileTypes: true })) {
 			if (entry.isDirectory()) {
-				// A dev machine's gateway/.venv is environment, not tree —
+				// A dev machine's stray .venv is environment, not tree —
 				// lint:dups ignores it for the same reason.
 				if (entry.name !== ".venv") visit(`${rel}/${entry.name}`);
 			} else if (entry.name.endsWith(".sh")) found.push(`${rel}/${entry.name}`);
 		}
 	};
 	visit("scripts");
-	visit("gateway");
 	const surfaces = await shellSurfaces();
 	const unscanned = found.filter((path) => !surfaces.includes(path));
 	assert.deepEqual(

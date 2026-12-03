@@ -14,14 +14,12 @@
 // tree's HEAD (committed files only — untracked state never enters a
 // drill), while node_modules symlinks the MAIN checkout's copy (found
 // through the shared git dir, so a session inside a worktree can build
-// its scratch). gateway/.venv is copied from the worktree when present,
-// from the main checkout otherwise, and noted absent when neither has
-// one (uv rebuilds on the first leg). The destination must not exist —
+// its scratch). The destination must not exist —
 // a drill never reuses a scratch. The legs are printed, not run: each
 // leg's output lands in a file before anything greps it (the exit-status
 // rule — a piped-away crash line is a lost diagnosis).
 
-import { existsSync, mkdirSync, symlinkSync, cpSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { mainCheckoutRoot, run } from "./dogfood-gates.mjs";
@@ -91,23 +89,9 @@ function main() {
 	}
 	symlinkSync(checkoutModules, path.join(dest, "node_modules"));
 
-	// A warm venv from either tree keeps the first gateway leg fast; a
-	// missing one is a note, not a failure (uv rebuilds on first run).
-	const venvFrom = [worktreeRoot, mainRoot]
-		.map((root) => path.join(root, "gateway", ".venv"))
-		.find((candidate) => existsSync(candidate));
-	if (venvFrom !== undefined) {
-		cpSync(venvFrom, path.join(dest, "gateway", ".venv"), { recursive: true });
-	}
-
 	const head = run("git", ["-C", worktreeRoot, "rev-parse", "--short", "HEAD"]).stdout.trim();
 	console.log(`drill-scratch: scratch ready at ${dest} (HEAD ${head}, committed tree only)`);
 	console.log(`drill-scratch: node_modules -> ${checkoutModules} (symlink)`);
-	console.log(
-		venvFrom !== undefined
-			? `drill-scratch: gateway/.venv copied from ${venvFrom}`
-			: "drill-scratch: no gateway/.venv found in either tree — uv rebuilds on the first leg",
-	);
 	console.log("drill-scratch: legs — mutate the scratch, never the branch tree:");
 	for (const line of legLines(suites, dest)) {
 		console.log(line);

@@ -10,24 +10,14 @@
 //   runsScript      a bash invocation of a skill script (the S0 grammar:
 //                   the path named in full, or the cd-anchored form real
 //                   sessions use)
-//   gateRefusal     a gateway tool call the submit gate blocked. Print
-//                   mode answers no confirms, so the refusal is
-//                   deterministic and no job can be created. Two paths
-//                   carry it: the flat call's error-paired result, or —
-//                   the compute doctrine's normal case — a codemode
-//                   script's nested call, whose refusal pi records in the
-//                   bounded record on the calling tool's result. Either
-//                   way the gate's own wording marks it: an error alone
-//                   cannot tell the gate's refusal from a gateway or
-//                   server error, and this scenario pins the extension's
-//                   user-facing strings.
 //   scriptGateRefusal  the script gate's refusal: a bash call naming the
 //                   declared fixed script (the gate's own matcher decides
 //                   what names a run — a reader's mention is not one),
-//                   blocked before the script runs. The same two paths and
-//                   the same discipline as gateRefusal: the gate's own
-//                   wording in an error result, so the script's own exit
-//                   cannot pose as the gate's decision.
+//                   blocked before the script runs. Two paths carry it —
+//                   the flat call's error-paired result, or a codemode
+//                   script's nested call — and the same discipline: the
+//                   gate's own wording in an error result, so the
+//                   script's own exit cannot pose as the gate's decision.
 //   scriptRefusal   { script, markers }: a skill script that ran and
 //                   refused — the runsScript grammar for the call, an
 //                   error-paired result whose text carries every marker.
@@ -50,12 +40,9 @@
 //                   confirm-check line is the other witness, checked at
 //                   land time (capture.mjs); the recording is what the
 //                   net replays, so the transcript side is what this
-//                   assertion pins. Top-level calls only, unlike
-//                   gateRefusal's codemode-nested path: the stop-bearing
+//                   assertion pins. Top-level calls only: the stop-bearing
 //                   capture is keyless, no MCP server connects, so pi
-//                   never registers codemode and nothing nests — a
-//                   gateway-bearing stop capture would need the two-path
-//                   shape.
+//                   never registers codemode and nothing nests.
 //
 // The net-side shape is half the expectation; the capture-time half is
 // the auditor legs the rig run passes live (docs/agents/eval.md). Shape
@@ -66,32 +53,24 @@ import assert from "node:assert/strict";
 import { createJiti } from "jiti";
 import { collectNestedCalls, contentText } from "../../scripts/audit-dogfood.mjs";
 
-// pi registers MCP tool names sanitized: every character outside
-// [A-Za-z0-9_] becomes `_` (pi's createMcpToolName), so the gateway
-// server's hyphenated name lands as an underscore. The constant has one
-// home — extensions/submit-gate.ts exports it; this test-tree module
-// consumes it through jiti, the loader pi runs extensions with (the
-// submit-gate suite's pattern). A prefix change still moves the
-// extensions surface digest and every fixture recaptures.
+// Both surfaces below jiti-load — the loader pi runs extensions with.
 //
-// The card assertion (spec #178) jiti-loads the same way: the custom
+// The card assertion (spec #178): the custom
 // entry type and the provenance-entry validator both come from
 // extensions/notebook-cards.ts, so the net and the extension speak one
 // grammar — a validator drift moves the extensions digest and recaptures,
 // never splits.
 //
-// The script-gate refusal loads the gate's own matcher the same way:
-// whether a recorded command names a gated script is the
+// The script-gate refusal: whether a recorded command names a gated
+// script is the
 // gate's judgment, made by the code that refused it — a second matcher
 // here could pass a mention the gate never judged.
 const jiti = createJiti(import.meta.url);
 const [
-	{ GATEWAY_PREFIX },
 	{ ENTRY_CUSTOM_TYPE, parseProvenanceEntry },
 	{ PLAN_REVIEW_TOOL_NAME },
 	{ gatedScriptsIn },
 ] = await Promise.all([
-	jiti.import("../../extensions/submit-gate.ts"),
 	jiti.import("../../extensions/notebook-cards.ts"),
 	jiti.import("../../extensions/plan-review-gate.ts"),
 	jiti.import("../../extensions/script-gate.ts"),
@@ -189,21 +168,6 @@ export function assertShape(entries, shape) {
 		assert.ok(
 			[...calls.values()].some((call) => bashNamesScript(call, shape.runsScript)),
 			`no bash call runs ${shape.runsScript} (directly or cd-anchored)`,
-		);
-	}
-
-	if (shape.gateRefusal !== undefined) {
-		const gatewayTool = `${GATEWAY_PREFIX}${shape.gateRefusal}`;
-		// The gate's own wording (extensions/submit-gate.ts builds the
-		// refusal message around it): the marker both paths must carry, so
-		// an ordinary error — a gateway down, a server refusal — cannot
-		// pass for the gate's decision. A rewording moves the extensions
-		// surface digest and recaptures every fixture; this literal then
-		// follows the new wording deliberately, in review.
-		const refusalMarker = "was refused by the submit gate";
-		assert.ok(
-			refusedCall(calls, results, entries, (name) => name === gatewayTool, refusalMarker),
-			`no refused gateway call ${shape.gateRefusal} in the recording`,
 		);
 	}
 

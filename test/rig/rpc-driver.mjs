@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// RPC-mode driver for the rig's gateway and plan-review legs (spec #96;
-// spec #203 adds the plan-review dialog): run one theta session in RPC
-// mode, answer the gates' confirms headlessly — the submit gate's and the
-// plan-review gate's, both rendering into the one session-dir gate.jsonl —
-// and capture everything to the session dir. Dogfood evidence tooling — it
-// answers gate confirms without a human, so it is never a user path; it
-// exists because print mode's no-op UI denies every confirm, and a gated
-// submit cannot cross the submit gate there. Ported from the M5 S0 live
+// RPC-mode driver for the rig's plan-review leg (spec #204; spec #96
+// ported the driver, spec #203 added the plan-review dialog): run one
+// theta session in RPC mode, answer the gate's confirm headlessly —
+// rendering into the session-dir gate.jsonl — and capture everything to
+// the session dir. Dogfood evidence tooling — it answers a gate confirm
+// without a human, so it is never a user path; it exists because print
+// mode's no-op UI denies every confirm, and the stop between Design and
+// Execute cannot cross unconfirmed there. Ported from the M5 S0 live
 // leg's driver (the pattern docs/agents/dogfood.md records).
 //
 // Usage: node rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> "<prompt>" [allow|deny]

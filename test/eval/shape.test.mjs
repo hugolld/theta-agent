@@ -159,139 +159,6 @@ test("runsScript reds when the script never ran", () => {
 	);
 });
 
-// --- gateRefusal: a gateway call the submit gate blocked (spec #134) -------
-
-const GATEWAY_TOOL = "mcp__theta_compute__submit_job";
-
-test("gateRefusal passes on an error-paired gateway call", () => {
-	assertShape(
-		baseEntries("demo", "skills/demo/SKILL.md", [
-			callEntry("c6", GATEWAY_TOOL, { run_name: "smoke-check" }),
-			resultEntry("c6", true, 'submit_job for run "smoke-check" was refused by the submit gate'),
-		]),
-		{ ...baseShape, gateRefusal: "submit_job" },
-	);
-});
-
-test("gateRefusal reds when the gateway call was approved, not refused", () => {
-	assert.throws(
-		() =>
-			assertShape(
-				baseEntries("demo", "skills/demo/SKILL.md", [
-					callEntry("c6", GATEWAY_TOOL, { run_name: "smoke-check" }),
-					resultEntry("c6", false),
-				]),
-				{ ...baseShape, gateRefusal: "submit_job" },
-			),
-		/no refused gateway call submit_job/,
-	);
-});
-
-test("gateRefusal reds when the gateway call never happened", () => {
-	assert.throws(
-		() => assertShape(baseEntries(), { ...baseShape, gateRefusal: "submit_job" }),
-		/no refused gateway call submit_job/,
-	);
-});
-
-test("gateRefusal reds on a refusal of some other gateway tool than declared", () => {
-	const entries = [
-		...baseEntries(),
-		callEntry("c6", "mcp__theta_compute__cancel_job", { job_id: "123" }),
-		resultEntry("c6", true, "refused"),
-	];
-	assert.throws(
-		() => assertShape(entries, { ...baseShape, gateRefusal: "submit_job" }),
-		/no refused gateway call submit_job/,
-	);
-});
-
-// The codemode path (the compute doctrine's normal case): pi keeps the
-// nested calls in the bounded record on the calling tool's result — name,
-// status, and the gate's refusal as `error` — and the nested id never
-// enters the transcript as a toolCall record. The refusal rides the
-// gate's own wording, so an ordinary error cannot pose as one. The nested
-// call is the gateway's submit unless `call` names another.
-const nestedRefusal = (parentId, error, call = { name: GATEWAY_TOOL, arguments: { run_name: "smoke-check" } }) => ({
-	type: "message",
-	message: {
-		role: "toolResult",
-		toolCallId: parentId,
-		isError: true,
-		content: [{ type: "text", text: `Script error: ${error}` }],
-		nestedCalls: {
-			calls: [{ id: `${parentId}/1`, status: "error", ...call, error }],
-			complete: true,
-		},
-	},
-});
-
-test("gateRefusal passes on a codemode-nested refusal — the bounded record carries it", () => {
-	assertShape(
-		baseEntries("demo", "skills/demo/SKILL.md", [
-			callEntry("c7", "codemode", { code: "await tools.mcp__theta_compute__submit_job({})" }),
-			nestedRefusal(
-				"c7",
-				'submit_job for run "smoke-check" (nested under tool call c7) was refused by the submit gate — ask the user',
-			),
-		]),
-		{ ...baseShape, gateRefusal: "submit_job" },
-	);
-});
-
-test("gateRefusal reds on a nested gateway error that is not a gate refusal", () => {
-	assert.throws(
-		() =>
-			assertShape(
-				baseEntries("demo", "skills/demo/SKILL.md", [
-					callEntry("c7", "codemode", { code: "await tools.mcp__theta_compute__submit_job({})" }),
-					nestedRefusal("c7", "connection refused by the gateway host"),
-				]),
-				{ ...baseShape, gateRefusal: "submit_job" },
-			),
-		/no refused gateway call submit_job/,
-	);
-});
-
-test("gateRefusal reds on a nested gateway call that succeeded", () => {
-	const entries = baseEntries("demo", "skills/demo/SKILL.md", [
-		callEntry("c7", "codemode", { code: "await tools.mcp__theta_compute__submit_job({})" }),
-		{
-			type: "message",
-			message: {
-				role: "toolResult",
-				toolCallId: "c7",
-				isError: false,
-				content: [{ type: "text", text: "submitted" }],
-				nestedCalls: {
-					calls: [
-						{ id: "c7/1", name: GATEWAY_TOOL, status: "ok", arguments: { run_name: "smoke-check" } },
-					],
-					complete: true,
-				},
-			},
-		},
-	]);
-	assert.throws(
-		() => assertShape(entries, { ...baseShape, gateRefusal: "submit_job" }),
-		/no refused gateway call submit_job/,
-	);
-});
-
-test("gateRefusal reds on a flat gateway error without the gate's wording", () => {
-	assert.throws(
-		() =>
-			assertShape(
-				baseEntries("demo", "skills/demo/SKILL.md", [
-					callEntry("c6", GATEWAY_TOOL, { run_name: "smoke-check" }),
-					resultEntry("c6", true, "connection refused by the gateway host"),
-				]),
-				{ ...baseShape, gateRefusal: "submit_job" },
-			),
-		/no refused gateway call submit_job/,
-	);
-});
-
 // --- scriptGateRefusal: a bash command the script gate blocked (spec #220)
 //
 // The text under assertion is the gate's own bytes, never a hand-typed
@@ -434,10 +301,24 @@ test("scriptGateRefusal reds on a longer word that merely contains the script na
 	);
 });
 
-// The codemode path for a fixed script: the same bounded record, the
-// nested call a bash command — the submit script unless named.
-const nestedScriptRefusal = (parentId, error, command = SUBMIT_COMMAND) =>
-	nestedRefusal(parentId, error, { name: "bash", arguments: { command } });
+// The codemode path for a fixed script: pi keeps the nested calls in the
+// bounded record on the calling tool's result — name, status, and the
+// gate's refusal as `error` — and the nested id never enters the
+// transcript as a toolCall record. The nested call is a bash command
+// running the submit script unless `command` names another.
+const nestedScriptRefusal = (parentId, error, command = SUBMIT_COMMAND) => ({
+	type: "message",
+	message: {
+		role: "toolResult",
+		toolCallId: parentId,
+		isError: true,
+		content: [{ type: "text", text: `Script error: ${error}` }],
+		nestedCalls: {
+			calls: [{ id: `${parentId}/1`, status: "error", name: "bash", arguments: { command }, error }],
+			complete: true,
+		},
+	},
+});
 
 test("scriptGateRefusal passes on a codemode-nested refusal — the bounded record carries it", () => {
 	assertShape(

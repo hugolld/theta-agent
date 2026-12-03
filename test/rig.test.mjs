@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { gitStatus, requireCleanTree } from "../scripts/dogfood-gates.mjs";
 import { initHardenedGitRepo } from "./helpers/git-repo.mjs";
 import { SESSION_FILES } from "../scripts/session-evidence.mjs";
-import { assertPoolPack, parseFlags, poolStateJson, prepareProviderConfig, prepareGatewayConfig, gatewayPreflightScript, runTeardown, stagePoolStateCommand } from "./rig/run.mjs";
+import { assertPoolPack, parseFlags, poolStateJson, prepareProviderConfig, runTeardown, stagePoolStateCommand } from "./rig/run.mjs";
 
 const dockerfile = await readFile(fileURLToPath(new URL("./rig/Dockerfile", import.meta.url)), "utf8");
 const runnerPath = fileURLToPath(new URL("./rig/run.mjs", import.meta.url));
@@ -161,97 +161,13 @@ test("provider config prep extracts one provider, 0600, nothing else", async (t)
 	assert.equal(mode, 0o600);
 });
 
-// The second credential: the gateway admission rewrites the loopback host
-// to the Docker alias, keeps everything else about the entry, and drops
-// every other registered server — the token enters, nothing else does.
-test("gateway config prep admits one rewritten registration, 0600", async (t) => {
-	const providerDir = await mkdtemp(path.join(tmpdir(), "rig-gw-"));
-	const configPath = path.join(providerDir, "mcp.json");
-	await writeFile(configPath, JSON.stringify({
-		mcpServers: {
-			"theta-compute": {
-				url: "http://127.0.0.1:8421/mcp",
-				headers: { Authorization: "Bearer test-token" },
-			},
-			"other-server": { url: "http://example.com/mcp" },
-		},
-	}), { mode: 0o600 });
-	const admitted = prepareGatewayConfig(providerDir, configPath);
-	t.after(() => rm(providerDir, { recursive: true, force: true }));
-	assert.equal(admitted.url, "http://host.docker.internal:8421/mcp");
-	assert.equal(admitted.headers.Authorization, "Bearer test-token");
-	const text = await readFile(path.join(providerDir, "agent/mcp.json"), "utf8");
-	const parsed = JSON.parse(text);
-	assert.deepEqual(Object.keys(parsed.mcpServers), ["theta-compute"]);
-	assert.equal(parsed.mcpServers["theta-compute"].url, "http://host.docker.internal:8421/mcp");
-	const mode = (await stat(path.join(providerDir, "agent/mcp.json"))).mode & 0o777;
-	assert.equal(mode, 0o600);
-});
-
-// The preflight script rides an env var into the container, so its content
-// never has a shell-quoting surface (the first assembly closed its bash
-// quote as a JS delimiter and the in-container bash saw it unmatched). The
-// offline floor: the shipped script parses, and with nothing behind the URL
-// it fails loudly through its catch, not with a syntax error.
-test("gateway preflight script parses and fails loudly with no server", () => {
-	const script = gatewayPreflightScript();
-	assert.equal(script.includes("—"), true, "the messages keep their em dashes verbatim");
-	const probe = spawnSync(process.execPath, ["-e", script], {
-		encoding: "utf8",
-		env: { ...process.env, GATEWAY_URL: "http://127.0.0.1:1/mcp", GATEWAY_AUTH: "Bearer none" },
-	});
-	assert.equal(probe.status, 1, `expected exit 1, got ${probe.status}\nstdout: ${probe.stdout}\nstderr: ${probe.stderr}`);
-	assert.match(probe.stderr, /gateway preflight failed/);
-	assert.doesNotMatch(probe.stderr, /SyntaxError/, "the shipped script must parse as-is");
-});
-
-// The admission refusals run in a child process: the runner's fail() exits,
-// and the probe imports the real module so the tested path is the shipped one.
-async function admissionRefusal(fixture, expected) {
-	const dir = await mkdtemp(path.join(tmpdir(), "rig-gwref-"));
-	const configPath = path.join(dir, "mcp.json");
-	await writeFile(configPath, JSON.stringify(fixture));
-	try {
-		const probe = spawnSync(process.execPath, [
-			"--input-type=module", "-e",
-			`const { prepareGatewayConfig } = await import(${JSON.stringify(pathToFileURL(runnerPath).href)});` +
-				`prepareGatewayConfig(${JSON.stringify(dir)}, ${JSON.stringify(configPath)});`,
-		], { encoding: "utf8" });
-		assert.equal(probe.status, 1, `expected a refusal, got exit ${probe.status}\n${probe.stderr}`);
-		assert.match(probe.stderr, expected);
-	} finally {
-		await rm(dir, { recursive: true, force: true });
-	}
-}
-
-test("gateway config prep refuses a url that does not name the host-side forward", async () => {
-	await admissionRefusal(
-		{ mcpServers: { "theta-compute": { url: "http://10.1.2.3:8421/mcp", headers: { Authorization: "Bearer t" } } } },
-		/loopback/,
-	);
-});
-
-test("gateway config prep refuses an entry without the Authorization header", async () => {
-	await admissionRefusal(
-		{ mcpServers: { "theta-compute": { url: "http://127.0.0.1:8421/mcp" } } },
-		/Authorization/,
-	);
-});
-
-test("gateway config prep refuses when no theta-compute is registered", async () => {
-	await admissionRefusal({ mcpServers: {} }, /no theta-compute registration/);
-});
-
 // The flag grammar accepts keyless --rpc since spec #204: the confirm
-// driver answers the plan-review gate's confirm on a keyless leg the same
-// as the submit gate's on a gateway one — the old pair refusal (spec #96's
-// gateway-only driver) is gone, and the pin is the grammar itself. The
+// driver answers the plan-review gate's confirm on a keyless leg. The
 // benchmark side still refuses --rpc before Docker (bench-rig.test.mjs),
 // so the flag stays dogfood-only.
-test("the flag grammar accepts --rpc without --gateway", () => {
+test("the flag grammar accepts --rpc", () => {
 	const { flags } = parseFlags(["run", "--rpc", "a prompt"]);
 	assert.equal(flags.rpc, true);
-	assert.equal(flags.gateway, false);
 });
 
 // One stub body for both spawn shapes the driver uses (theta and pi): it
