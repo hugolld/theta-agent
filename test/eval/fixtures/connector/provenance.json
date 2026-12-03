@@ -1,13 +1,13 @@
 {
 	"scenario": "connector",
-	"sessionPreHead": "6563298bd3b00604a3785ad5d5000d093617132f",
-	"landedHead": "6563298bd3b00604a3785ad5d5000d093617132f",
+	"sessionPreHead": "c20b08414003c7531ca78d7cee72f2360c148924",
+	"landedHead": "c20b08414003c7531ca78d7cee72f2360c148924",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
-		"advertisement": "adaee78758f749d8754406d402511a7dba0c597b13efe1298f02de9d025c9a2f",
+		"advertisement": "13799397fd050f7b1d07e64ddeff5b1c6e741280adfa16143ed9003166ce78d6",
 		"skill:theta-lit-search": "74cc4a6d1720f17dd2941a6ce5a5e47ff77e4776b7a70cf44f96578f38c11ab9",
-		"extensions": "06363f7b344180b3897bed9f0801e791925d8df3cfec625d1e47d8494f710a92",
-		"project-context": "acd6756fa207f503825cdb4a059eb0df328bd0ab1396c6e1a4b236b62f07fd3e"
+		"extensions": "aafbccab63e047779fad33761e668a29d1d4dd4a3f593ec120f6ac4ff66c84c4",
+		"project-context": "d1438362a3716bc4bffc66329adbc83f006583626fe883fa711c406e1bf372cc"
 	}
 }
