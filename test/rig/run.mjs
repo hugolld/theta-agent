@@ -187,56 +187,6 @@ export function prepareProviderConfig(provider, configPath = path.join(process.e
 	return dir;
 }
 
-// The second credential a rig leg can admit (spec #96): the theta-compute
-// registration from the host pi config. The URL's host is rewritten from
-// loopback to host.docker.internal — the container reaches the host-side
-// forward through Docker's host alias, never through its own 127.0.0.1 —
-// and the entry lands beside the provider config in the same 0600 temp
-// dir. The cluster SSH key is not admitted: the forward stays host-side,
-// so the token is the only cluster-adjacent credential the rig ever holds.
-export function prepareGatewayConfig(providerDir, configPath = path.join(process.env.HOME, ".pi/agent/mcp.json")) {
-	let hostConfig;
-	try {
-		hostConfig = JSON.parse(readFileSync(configPath, "utf8"));
-	} catch {
-		fail("cannot read ~/.pi/agent/mcp.json — no MCP registration on this host");
-	}
-	const entry = hostConfig?.mcpServers?.["theta-compute"];
-	if (!entry || typeof entry !== "object") fail("no theta-compute registration in ~/.pi/agent/mcp.json");
-	if (typeof entry.url !== "string" || typeof entry.headers?.Authorization !== "string") {
-		fail("the theta-compute registration needs a url and an Authorization header (the pi mcp add shape)");
-	}
-	let url;
-	try {
-		url = new URL(entry.url);
-	} catch {
-		fail(`the theta-compute url does not parse: ${entry.url}`);
-	}
-	// Only a loopback registration is admitted: the rig reaches the gateway
-	// through the host-side forward, and any other host in the URL would
-	// point the container at a network the forward never crosses.
-	if (!["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)) {
-		fail(`the theta-compute url must name the host-side forward at loopback, not ${url.hostname}`);
-	}
-	url.hostname = "host.docker.internal";
-	const admitted = { ...entry, url: url.toString() };
-	mkdirSync(path.join(providerDir, "agent"), { recursive: true });
-	writeFileSync(
-		path.join(providerDir, "agent/mcp.json"),
-		JSON.stringify({ mcpServers: { "theta-compute": admitted } }, null, "\t") + "\n",
-		{ mode: 0o600 },
-	);
-	// The Authorization header rides this 0600 env file into the container
-	// (`docker exec --env-file`) so the token never appears in a process's
-	// argv — same discipline as the mounted configs, one channel further.
-	writeFileSync(
-		path.join(providerDir, "agent/gateway.env"),
-		`GATEWAY_AUTH=${entry.headers.Authorization}\n`,
-		{ mode: 0o600 },
-	);
-	return admitted;
-}
-
 function execIn(command, opts = {}) {
 	const env = Object.entries(opts.env ?? {}).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
 	const result = run(

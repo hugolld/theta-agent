@@ -21,12 +21,13 @@ loop and after standalone searches per
 [ADR 0003](docs/adr/0003-provenance-is-a-project-notebook.md)), and the
 compute gateway, `theta-compute` — remote Slurm jobs through an MCP gateway
 with bearer auth, a command guard, and an audit trail
-([ADR 0004](docs/adr/0004-compute-is-a-native-mcp-server.md),
-`gateway/README.md`) — and the M5 safety gates stacked on it: the deploy-time
+([ADR 0004](docs/adr/0004-compute-is-a-native-mcp-server.md); the gateway lives
+in its own repository, [hugolld/theta-compute](https://github.com/hugolld/theta-compute)) —
+and the M5 safety gates stacked on it: the deploy-time
 submit capability and per-principal submit ceiling server-side
-([ADR 0006](docs/adr/0006-a-server-held-capability-bounds-submits.md)), the
-stacked submit gate with its session gate log on the theta side, and the
-clean-room rig's gateway legs — and the M6 eval suite: the replay net's
+([ADR 0006](docs/adr/0006-a-server-held-capability-bounds-submits.md)), and the
+stacked submit gate with its session gate log on the theta side — and the M6
+eval suite: the replay net's
 sanitized-capture fixtures pinned per model-visible surface class and the
 benchmark layer's tasks graded workspace-as-oracle in the rig
 ([ADR 0007](docs/adr/0007-the-eval-suite-is-a-custom-two-layer-harness.md),
@@ -175,11 +176,11 @@ lives in the skill's `SKILL.md`; the script invariants in
 ## Compute gateway setup
 
 Cluster compute can also ride the `theta-compute` compute gateway — an MCP
-server on your institution's Slurm login node (see
-[gateway/README.md](gateway/README.md)) — the route for a deployment that needs
+server on your institution's Slurm login node, living in its own repository
+([hugolld/theta-compute](https://github.com/hugolld/theta-compute)) — the route for a deployment that needs
 its audit trail ([ADR 0010](docs/adr/0010-hebmu-first-compute-is-a-skill-with-fixed-ssh-slurm-scripts.md)).
 Setup is two steps, both one-time; the cluster-side deploy of the gateway
-itself is the owner's, per the phase-0 recipe in the gateway README.
+itself is the owner's, per the deploy recipe in that repository's README.
 
 1. **Register the server with pi, user-level** — direct exposure, the model
    calls the gateway's tools themselves; the bearer token lives only in

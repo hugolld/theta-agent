@@ -24,16 +24,6 @@
 // session proves to open a further skill tree gains that binding at land
 // time (a test-tree-only edit, never a recapture).
 //
-// `gateway: true` marks a capture the rig runs with the gateway admitted
-// (capture.mjs passes --gateway): the submit gate only judges gateway
-// calls, so its user-facing strings — the refusal reasons — are
-// model-visible only in a gateway-bearing session. No checked-in scenario
-// declares it: the script gate refuses a fixed-script submit before any
-// server exists, so the refusal `extension-strings` pins is keyless. A
-// leg that does declare it needs the forward up, and creates no job
-// (print mode answers no confirms, so the submit gate refuses before any
-// server call).
-//
 // `pool: "<pack>"` (spec #167) marks the capture whose session loads a
 // domain pack: capture.mjs passes --pool, the rig stages the pack's
 // per-project state file into the clone before launch, and the loader's
@@ -50,9 +40,9 @@
 // step refuses an evidence dir whose gate log lacks the line — an
 // approval the session recorded before asking the gate logs on the
 // durable check, with no dialog, and does not count). Keyless: the
-// rig carries only the provider key on this leg, and the driver's allow
-// never reaches a submit — no gateway is connected unless the scenario
-// also declares `gateway`.
+// rig carries only the provider key on this leg, the driver's allow
+// never reaches a submit, and the rig connects no gateway at all
+// (spec #222 removed the gateway leg with the mirror).
 
 // The read-headroom phrasing every prompt carries verbatim (the doctrine
 // above): one home, interpolated into each prompt — the strings stay
