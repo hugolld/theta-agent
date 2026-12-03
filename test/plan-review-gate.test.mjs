@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { createJiti } from "jiti";
 import { escapeRegExp } from "./helpers/escape-regexp.mjs";
 import { writeNotebook } from "./helpers/notebook-lines.mjs";
-import { stubGateContext } from "./helpers/gate-stubs.mjs";
+import { readGateLogLines, stubGateContext } from "./helpers/gate-stubs.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
 
 // The plan-review gate (spec #203): the research loop's stop between
@@ -336,11 +336,7 @@ test("the default sink appends the shared grammar beside the session transcript"
 		sessionManager: { getSessionFile: () => path.join(dir, "session.jsonl") },
 	});
 	await review(ctx);
-	const logged = fs
-		.readFileSync(path.join(dir, GATE_LOG_NAME), "utf8")
-		.trim()
-		.split("\n")
-		.map((l) => JSON.parse(l));
+	const logged = readGateLogLines(dir);
 	assert.equal(logged.length, 1);
 	const line = logged[0];
 	assert.equal(line.tool, "theta_plan_review");

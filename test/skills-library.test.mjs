@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { createJiti } from "jiti";
 import { YAMLParseError } from "yaml";
 import { GATEWAY_ANNOTATIONS } from "./fixtures/gateway/annotations.mjs";
 import { childDirs } from "./helpers/child-dirs.mjs";
@@ -221,8 +222,9 @@ test("pool skills follow the shipped name and description rules", async () => {
 	);
 });
 
-test("the orchestrator is self-authored and walks the six-stage loop", async () => {
-	const name = "theta-research-loop";
+// The self-authored checks every caller wants; the caller's pins read the
+// markdown after.
+async function loadSelfAuthoredSkill(name) {
 	assert.ok(expectedSelfAuthored.includes(name), `${name} not marked self-authored in the expected list`);
 	const { frontmatter, markdown } = await loadSkill(name);
 	assert.equal(
@@ -231,6 +233,12 @@ test("the orchestrator is self-authored and walks the six-stage loop", async () 
 		`${name}: metadata.authorship must mark it self-authored`,
 	);
 	assert.equal(frontmatter.metadata?.provenance, undefined, `${name}: must not carry vendored provenance`);
+	return { frontmatter, markdown };
+}
+
+test("the orchestrator is self-authored and walks the six-stage loop", async () => {
+	const name = "theta-research-loop";
+	const { markdown } = await loadSelfAuthoredSkill(name);
 	// Anchored to the loop table rows so incidental prose (e.g. "experimental
 	// design") cannot stand in for a missing stage.
 	const stages = ["Frame", "Search", "Hypothesize", "Design", "Execute", "Report"];
@@ -264,6 +272,22 @@ const EXIT_CODE_CONTRACT = [
 	[5, "credentials"],
 ];
 
+// A Python module's docstring: the bytes between the first `"""` pair —
+// the exit-code oracles' read (the connectors', the notebook recorder's,
+// and the fixed scripts' prose site in every script).
+function pythonDocstring(source) {
+	const open = source.indexOf('"""');
+	return source.slice(open, source.indexOf('"""', open + 3));
+}
+
+// The (code, keyword) pairs a docstring's exit lines carry: two-space
+// indent, the digit, two spaces, the keyword — the module contract's form.
+const docstringExitCodes = (docstring) =>
+	[...docstring.matchAll(/^ {2}(\d) {2}([A-Za-z-]+)/gm)].map((match) => [
+		Number(match[1]),
+		match[2].toLowerCase(),
+	]);
+
 test("the connector exit-code contract agrees across its three prose sites", async () => {
 	// SKILL.md's table carries the full contract: exact code set, and the
 	// first word of each meaning cell must be the code's keyword.
@@ -281,20 +305,15 @@ test("the connector exit-code contract agrees across its three prose sites", asy
 	// (only Semantic Scholar owns the credentials code today), a different
 	// keyword for a shared code is not.
 	const docstring = (script) =>
-		readFile(new URL(`theta-lit-search/scripts/${script}`, skillsRoot), "utf8").then(
-			(source) => {
-				const open = source.indexOf('"""');
-				return source.slice(open, source.indexOf('"""', open + 3));
-			},
-		);
+		readFile(new URL(`theta-lit-search/scripts/${script}`, skillsRoot), "utf8").then(pythonDocstring);
 	for (const [script, owned] of [
 		["pubmed.py", [0, 1, 2, 3, 4]],
 		["arxiv.py", [0, 1, 2, 3, 4]],
 		["semanticscholar.py", [0, 1, 2, 3, 4, 5]],
 	]) {
-		const codes = [...(await docstring(script)).matchAll(/^ {2}(\d) {2}([A-Za-z-]+)/gm)]
-			.map((match) => [Number(match[1]), match[2].toLowerCase()])
-			.filter(([code]) => EXIT_CODE_CONTRACT.some(([ownedCode]) => ownedCode === code));
+		const codes = docstringExitCodes(await docstring(script)).filter(([code]) =>
+			EXIT_CODE_CONTRACT.some(([ownedCode]) => ownedCode === code),
+		);
 		assert.deepEqual(
 			codes.map(([code]) => code),
 			owned,
@@ -349,12 +368,142 @@ test("the notebook recorder exit-code contract agrees across its two prose sites
 		new URL("theta-notebook/scripts/notebook.py", skillsRoot),
 		"utf8",
 	);
-	const open = source.indexOf('"""');
-	const docstring = source.slice(open, source.indexOf('"""', open + 3));
-	const codes = [...docstring.matchAll(/^ {2}(\d) {2}([A-Za-z-]+)/gm)].map(
+	assert.deepEqual(
+		docstringExitCodes(pythonDocstring(source)),
+		NOTEBOOK_EXIT_CODE_CONTRACT,
+		"notebook.py: docstring exit codes drifted",
+	);
+});
+
+// The fixed scripts' exit-code contract: the six codes the connectors
+// keep, their meanings re-read for a cluster — 3 is the remote command's
+// failure and 4 stays reserved. Every one of the five scripts owns the
+// WHOLE contract, since each can refuse a precheck (1), fail to reach the
+// cluster (2), see the remote command fail (3), and find the connection
+// file unusable (5) — so each docstring must equal the oracle, not a
+// subset. `_common.py` carries the contract once for the shared seam. The
+// meaning cells differ per script; the (code, keyword) pairs do not.
+const FIXED_SCRIPT_EXIT_CODE_CONTRACT = [
+	[0, "success"],
+	[1, "usage"],
+	[2, "transport"],
+	[3, "remote"],
+	[4, "reserved"],
+	[5, "credentials"],
+];
+const FIXED_SCRIPTS = ["stage.py", "submit.py", "status.py", "fetch.py", "cancel.py"];
+
+test("the fixed scripts' exit-code contract agrees across its prose sites", async () => {
+	const { markdown } = await loadSkill("hebmu-cluster-slurm");
+	const table = [...markdown.matchAll(/^\| (\d) \| ([A-Za-z-]+)/gm)].map(
 		(match) => [Number(match[1]), match[2].toLowerCase()],
 	);
-	assert.deepEqual(codes, NOTEBOOK_EXIT_CODE_CONTRACT, "notebook.py: docstring exit codes drifted");
+	assert.deepEqual(
+		table,
+		FIXED_SCRIPT_EXIT_CODE_CONTRACT,
+		"hebmu-cluster-slurm: SKILL.md exit-code table drifted from the contract oracle",
+	);
+
+	for (const script of ["_common.py", ...FIXED_SCRIPTS]) {
+		const source = await readFile(new URL(`hebmu-cluster-slurm/scripts/${script}`, skillsRoot), "utf8");
+		assert.deepEqual(
+			docstringExitCodes(pythonDocstring(source)),
+			FIXED_SCRIPT_EXIT_CODE_CONTRACT,
+			`${script}: docstring exit codes drifted from the whole contract`,
+		);
+	}
+
+	const note = await readFile(
+		new URL("../docs/agents/connector-scripts.md", import.meta.url),
+		"utf8",
+	);
+	const bullet = note.split("\n").find((line) => line.startsWith("- **The `hebmu-cluster-slurm` fixed scripts"));
+	assert.ok(bullet, "connector-scripts.md lost the fixed-scripts bullet — the anchor wording changed");
+	for (const [code, keyword] of FIXED_SCRIPT_EXIT_CODE_CONTRACT) {
+		assert.match(
+			bullet,
+			new RegExp(`\\b${code}\\s*\\(?\\s*${keyword}\\b`, "i"),
+			`connector-scripts.md's fixed-scripts bullet lost exit code ${code} (${keyword})`,
+		);
+	}
+});
+
+// The hebmu-cluster-slurm skill's doctrine: the pieces the model-visible
+// surface must carry for the script gate and the recorder to hold — the
+// confirmed pair and the ungated trio, the five-step lifecycle in order,
+// the connection config file's two spellings, the poll discipline, and the
+// recorded limit. Anchored to the section headings and the claims'
+// openings: a reworded claim fails until its anchor is re-pinned
+// deliberately, the exit-code table's strictness class. The confirmed pair
+// is cross-checked against the gate's own set: a script joining the
+// confirm set reds the prose here by name, in the same strike.
+const jitiScriptGate = createJiti(import.meta.url);
+const { SCRIPT_CONFIRM_SET } = await jitiScriptGate.import("../extensions/script-gate.ts");
+
+// One `## Section` of a skill's markdown, or undefined — the heading is
+// the anchor, so an emptied section cannot borrow a later passage.
+function skillSection(markdown, heading) {
+	const match = new RegExp(`## ${escapeRegExp(heading)}\\n([\\s\\S]*?)(?=\\n## |$)`).exec(markdown);
+	return match?.[1];
+}
+
+test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-script doctrine", async () => {
+	const name = "hebmu-cluster-slurm";
+	const { markdown } = await loadSelfAuthoredSkill(name);
+
+	const gate = skillSection(markdown, "The script gate");
+	assert.ok(gate, `${name}: the script gate section is gone — the anchor heading changed`);
+	const confirmed = /^\s*`((?:[a-z_]+\.py)` and `(?:[a-z_]+\.py)`) are destructive/m.exec(gate);
+	assert.ok(confirmed, `${name}: the gate section's opening no longer names the confirmed pair`);
+	assert.deepEqual(
+		[...`${confirmed[1]}`.matchAll(/([a-z_]+\.py)/g)].map((m) => m[1]).sort(),
+		[...SCRIPT_CONFIRM_SET].sort(),
+		`${name}: the confirmed pair the prose names is not the script gate's confirm set`,
+	);
+	assert.match(
+		gate,
+		/\n`stage\.py`, `status\.py`, and `fetch\.py` run ungated\.\s*$/,
+		`${name}: the gate section's ungated trio is gone`,
+	);
+
+	const lifecycle = /```bash\n(python3 scripts\/stage\.py[\s\S]*?)```/.exec(markdown)?.[1];
+	assert.ok(lifecycle, `${name}: the lifecycle code block is gone — it no longer opens on stage.py`);
+	assert.deepEqual(
+		[...lifecycle.matchAll(/scripts\/([a-z_]+\.py)/g)].map((m) => m[1]),
+		FIXED_SCRIPTS,
+		`${name}: the lifecycle block no longer lists the five scripts in order`,
+	);
+
+	const before = skillSection(markdown, "Before the first call");
+	assert.ok(before, `${name}: the "Before the first call" section is gone`);
+	assert.ok(
+		before.includes("`~/.config/theta/cluster.json`"),
+		`${name}: the default connection config file path is gone from "Before the first call"`,
+	);
+	assert.ok(
+		before.includes("`THETA_CLUSTER_CONFIG`"),
+		`${name}: the THETA_CLUSTER_CONFIG override is gone from "Before the first call"`,
+	);
+
+	const poll = skillSection(markdown, "Poll discipline");
+	assert.ok(poll, `${name}: the "Poll discipline" section is gone`);
+	assert.match(poll, /One status call per check/, `${name}: the one-call-per-check rule is gone`);
+	assert.match(poll, /never loop/, `${name}: the poll discipline no longer forbids looping`);
+
+	// The boundaries section states the recorded limit (the claim wraps
+	// across a line in the markdown, so the words match across whitespace).
+	const boundaries = skillSection(markdown, "Boundaries");
+	assert.ok(boundaries, `${name}: the "Boundaries" section is gone`);
+	assert.match(
+		boundaries,
+		/A session could hand-write its\s+own ssh command/,
+		`${name}: the boundaries section no longer states the hand-written-ssh limit`,
+	);
+	assert.match(
+		boundaries,
+		/That is a recorded limit \(ADR 0010\)/,
+		`${name}: the boundaries section no longer marks the limit as recorded`,
+	);
 });
 
 // The gateway tool names in prose follow the annotation oracle (spec
@@ -553,6 +702,9 @@ const scanSurfaces = [
 	"skills/theta-notebook/SKILL.md",
 	// The gateway skill carries the compute doctrine and its headwords.
 	"skills/theta-compute/SKILL.md",
+	// The HEBMU-first compute path's skill carries the fixed-script and
+	// script-gate headwords' working vocabulary.
+	"skills/hebmu-cluster-slurm/SKILL.md",
 	// ADRs that introduce glossary vocabulary are scan surfaces — ADR 0001
 	// the M1 vendoring headwords, ADR 0003 the M3 provenance headwords,
 	// ADR 0004 the M4 compute headwords. ADR 0002 is the one argued
@@ -608,6 +760,10 @@ const scanSurfaces = [
 	// working vocabulary — the dialog title, the durable-approval rule, and
 	// the refusal reasons (spec #203).
 	"extensions/plan-review-gate.ts",
+	// extensions/script-gate.ts carries the Script gate headword's working
+	// vocabulary — the confirm dialog's title, the spend lines, and the
+	// refusal reason.
+	"extensions/script-gate.ts",
 	// extensions/lib/gate-framework.ts and extensions/lib/plan-object.ts
 	// carry the same stop's working vocabulary — the framework's extraction
 	// home and the plan object's TS side (spec #203).

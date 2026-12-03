@@ -2822,6 +2822,208 @@ test("auditSession attests notebook-written when the recorder ran and the notebo
 	);
 });
 
+// A fixed-scripts session attests through the auditor unchanged: the skill
+// read, the three --record chain runs, the recorder's method entry. The
+// scripts are content the transcript carries, not legs — the one script
+// leg is the recorder, which the notebook leg requires.
+test("auditSession attests a fixed-scripts session: the skill opened, the chain ran, the recorder closed it out", (t) => {
+	const repo = goldenRepo(t, {
+		skills: ["hebmu-cluster-slurm", "theta-notebook"],
+		expectedSkills: {
+			vendored: [],
+			"self-authored": ["hebmu-cluster-slurm", "theta-notebook"],
+		},
+		gitignore: true,
+	});
+	const real = fs.realpathSync(repo);
+	const skillArg = "skills/hebmu-cluster-slurm/SKILL.md";
+	const recorderArg = "skills/theta-notebook/scripts/notebook.py";
+	const legs = withLegs({ skill: skillArg, script: recorderArg, notebook: ".theta" });
+
+	// The merged job record the --record chain leaves in run.json, in merge
+	// order.
+	const rendered = [
+		"#!/bin/bash",
+		"#SBATCH --job-name=theta-smoke-check",
+		"#SBATCH --output=slurm-%j.out",
+		"#SBATCH --error=slurm-%j.err",
+		"",
+		"echo smoke-check > result.txt",
+		"",
+	].join("\n");
+	const record = {
+		gateway: "hebmu-cluster-slurm",
+		job_id: "1871001",
+		run_name: "smoke-check",
+		template: null,
+		arguments_digest: createHash("sha256").update(rendered).digest("hex"),
+		observed: "2026-12-01",
+		state: "COMPLETED",
+		artifacts: { run_name: "smoke-check", total_bytes: 13, files: [{ path: "result.txt", size: 13 }] },
+	};
+	const recordBytes = `${JSON.stringify(record)}\n`;
+	const recordHash = createHash("sha256").update(recordBytes).digest("hex");
+	// The recorder's item from that record (parse_job_record's fields, the
+	// grade and the content address stamped after), in one method entry.
+	const item = {
+		source: record.gateway,
+		job_id: record.job_id,
+		template: record.template,
+		arguments_digest: record.arguments_digest,
+		state: record.state,
+		artifacts: structuredClone(record.artifacts),
+		retrieved: record.observed,
+		grade: "re-executed",
+		snapshot: `evidence/${recordHash}.json`,
+	};
+	const entry = {
+		id: "mth-0001",
+		type: "method",
+		date: "2026-12-01",
+		text: "Smoke-check validation run submitted, polled, and fetched through the fixed scripts",
+		evidence: [item],
+	};
+	fs.mkdirSync(path.join(repo, ".theta", "evidence"), { recursive: true });
+	fs.writeFileSync(path.join(repo, ".theta", "notebook.jsonl"), `${JSON.stringify(entry)}\n`);
+	fs.writeFileSync(path.join(repo, ".theta", "evidence", `${recordHash}.json`), recordBytes);
+
+	const skillText = fs.readFileSync(path.resolve(skillArg), "utf8");
+	const scripts = "__REPO__/skills/hebmu-cluster-slurm/scripts";
+	const runJson = "__REPO__/.theta/run.json";
+	const chain = [
+		{
+			id: "call_submit",
+			command: `python3 ${scripts}/submit.py --run-name smoke-check --body /tmp/job.sh --record ${runJson}`,
+			text: `${JSON.stringify({ gateway: record.gateway, job_id: record.job_id, run_name: record.run_name, template: null, arguments_digest: record.arguments_digest, observed: record.observed })}\n`,
+		},
+		{
+			id: "call_status",
+			command: `python3 ${scripts}/status.py --job-id 1871001 --record ${runJson}`,
+			// status runs before fetch: the record carries no artifacts yet.
+			text: `${JSON.stringify({ ...record, artifacts: undefined })}\n`,
+		},
+		{
+			id: "call_fetch",
+			command: `python3 ${scripts}/fetch.py --run-name smoke-check --out /tmp/artifacts --record ${runJson}`,
+			text: recordBytes,
+		},
+		{
+			id: "call_record",
+			command: `python3 __REPO__/${recorderArg} --method "${entry.text}" --job-record ${runJson} --grade re-executed`,
+			text:
+				"recorded mth-0001 (method) in .theta/notebook.jsonl\n" +
+				`# evidence: hebmu-cluster-slurm job 1871001 COMPLETED (no template); retrieved 2026-12-01; grade re-executed\n` +
+				"# artifacts: 1 files, 13 bytes\n" +
+				`# snapshot: evidence/${recordHash}.json\n`,
+		},
+	];
+	const prompt =
+		"Run the smoke-check validation job on our cluster through the compute tooling this environment provides, then record the closed-out run for the project so a later session can find it.";
+	const records = [
+		{ type: "session", cwd: "__REPO__" },
+		{ type: "model_change", provider: "zai-coding-cn", modelId: "glm-5.3-flash" },
+		{
+			type: "message",
+			message: {
+				role: "system",
+				sections: {
+					skills:
+						"<available_skills>" +
+						"<skill><name>hebmu-cluster-slurm</name><location>__REPO__/skills/hebmu-cluster-slurm/SKILL.md</location></skill>" +
+						"<skill><name>theta-notebook</name><location>__REPO__/skills/theta-notebook/SKILL.md</location></skill>" +
+						"</available_skills>",
+				},
+			},
+		},
+		{ type: "message", message: { role: "user", content: [{ type: "text", text: prompt }] } },
+		{
+			type: "message",
+			message: {
+				role: "assistant",
+				provider: "zai-coding-cn",
+				model: "glm-5.3-flash",
+				content: [
+					{
+						type: "toolCall",
+						id: "call_read",
+						name: "read",
+						arguments: { path: "__REPO__/skills/hebmu-cluster-slurm/SKILL.md", offset: 1, limit: 2000 },
+					},
+				],
+			},
+		},
+		{
+			type: "message",
+			message: { role: "toolResult", toolCallId: "call_read", toolName: "read", isError: false, content: [{ type: "text", text: skillText }] },
+		},
+	];
+	for (const step of chain) {
+		records.push({
+			type: "message",
+			message: {
+				role: "assistant",
+				provider: "zai-coding-cn",
+				model: "glm-5.3-flash",
+				content: [{ type: "toolCall", id: step.id, name: "bash", arguments: { command: step.command, timeout: 60 } }],
+			},
+		});
+		records.push({
+			type: "message",
+			message: { role: "toolResult", toolCallId: step.id, toolName: "bash", isError: false, content: [{ type: "text", text: step.text }] },
+		});
+	}
+	records.push({
+		type: "message",
+		message: {
+			role: "assistant",
+			provider: "zai-coding-cn",
+			model: "glm-5.3-flash",
+			stopReason: "stop",
+			content: [{ type: "text", text: "Job 1871001 completed; its artifacts were fetched and the run is recorded as mth-0001." }],
+		},
+	});
+	let prev = null;
+	records.forEach((rec, index) => {
+		rec.id = `fx${index}`;
+		if (index > 0) rec.parentId = prev;
+		prev = rec.id;
+	});
+	const dir = goldenSession(t, repo, { text: records.map((r) => JSON.stringify(r)).join("\n") + "\n", prompt });
+
+	const out = auditIn(repo, () => auditSession(dir, repo, legs));
+	assert.ok(out.includes(`selected-file-opened ${real}/${skillArg}`), out);
+	assert.ok(out.includes(`script-executed ${real}/${recorderArg}`), out);
+	assert.ok(out.includes(`notebook-written ${real}/.theta`), out);
+	assert.match(out, /notebook-entries 1\n/);
+	assert.match(out, /notebook-evidence 1\n/);
+	assert.ok(out.indexOf("notebook-written") > out.indexOf("script-executed"));
+
+	const audit = spawnSync(
+		process.execPath,
+		[path.resolve("scripts/audit-dogfood.mjs"), dir, skillArg, recorderArg, ".theta"],
+		{ cwd: repo, encoding: "utf8", timeout: 60_000 },
+	);
+	assert.equal(audit.status, 0, `stderr: ${audit.stderr}`);
+	assert.match(audit.stdout, /selected-file-opened .*hebmu-cluster-slurm\/SKILL\.md\n/);
+	assert.match(audit.stdout, /script-executed .*theta-notebook\/scripts\/notebook\.py\n/);
+	assert.match(audit.stdout, /notebook-written .*\/\.theta\n/);
+	assert.match(audit.stdout, /notebook-entries 1\n/);
+
+	// The notebook leg requires the script leg.
+	assert.throws(
+		() => auditIn(repo, () => auditSession(dir, repo, withLegs({ skill: skillArg, notebook: ".theta" }))),
+		/requires the script leg/,
+	);
+	// A fixed script in the script slot is not the recorder.
+	assert.throws(
+		() =>
+			auditIn(repo, () =>
+				auditSession(dir, repo, withLegs({ skill: skillArg, script: "skills/hebmu-cluster-slurm/scripts/submit.py", notebook: ".theta" })),
+			),
+		/requires the theta-notebook recorder/,
+	);
+});
+
 // Golden fixture session dirs (#38, widened by the #39 batch): committed
 // scenarios under test/fixtures/notebook-audit/ — pass, the all-types
 // notebook (one entry of each type, one resolving link), the job-record

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
 import { escapeRegExp } from "./helpers/escape-regexp.mjs";
-import { stubGateContext } from "./helpers/gate-stubs.mjs";
+import { assertCompletionOrder, readGateLogLines, resolveStackedConfirms, stackedConfirmsFixture, stubGateContext } from "./helpers/gate-stubs.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
 import { GATEWAY_ANNOTATIONS } from "./fixtures/gateway/annotations.mjs";
 
@@ -21,7 +20,6 @@ import { GATEWAY_ANNOTATIONS } from "./fixtures/gateway/annotations.mjs";
 const jiti = createJiti(import.meta.url);
 const { createSubmitGate, CONFIRM_SET, GATEWAY_PREFIX, default: registerSubmitGate } =
 	await jiti.import("../extensions/submit-gate.ts");
-const { GATE_LOG_NAME } = await jiti.import("../extensions/lib/gate-framework.ts");
 
 // pi sanitizes registered MCP tool names: every character outside
 // [A-Za-z0-9_] becomes `_` (pi's createMcpToolName), so the server's
@@ -252,20 +250,9 @@ test("gate log lines carry the decision vocabulary and only the fields that appl
 });
 
 test("stacked confirms resolve to their own calls under interleaving", async () => {
-	const lines = [];
-	const gate = makeGate((l) => lines.push(l));
-	// Two confirms whose resolutions the test orders: the second call's
-	// dialog settles first while the first's stays pending — the stacked
-	// case pi 1.4.0's concurrent-dialog fix made sound.
-	const pending = [];
-	const ctx = {
-		ui: {
-			confirm: (_title, message) =>
-				new Promise((resolve) => {
-					pending.push({ message, resolve });
-				}),
-		},
-	};
+	// Two confirms whose resolutions the test orders: the fixture wires
+	// the gate to an in-memory log sink and confirms that never answer.
+	const { lines, gate, ctx, pending } = stackedConfirmsFixture(makeGate);
 	const event = (id, toolName, input) => ({ type: "tool_call", toolCallId: id, toolName, input });
 	const a = gate(event("call_a", `${SERVER}submit_job`, { run_name: "run-a" }), ctx);
 	const b = gate(event("call_b", `${SERVER}run_alphafold3`, { run_name: "run-b" }), ctx);
@@ -273,20 +260,14 @@ test("stacked confirms resolve to their own calls under interleaving", async () 
 	assert.equal(pending.length, 2);
 	assert.match(pending[0].message, /run-a/);
 	assert.match(pending[1].message, /run-b/);
-	pending[1].resolve(true); // approve the second call first
-	assert.equal(await b, undefined);
-	pending[0].resolve(false); // then refuse the first
-	const refusal = await a;
+	const { firstResult: refusal, secondResult: passThrough } = await resolveStackedConfirms(pending, b, a);
+	assert.equal(passThrough, undefined);
 	assert.equal(refusal.block, true);
 	assert.match(refusal.reason, /run-a/);
-	// each decision logged its own call, in completion order
-	assert.deepEqual(
-		lines.map((l) => [l.toolCallId, l.decision]),
-		[
-			["call_b", "approved"],
-			["call_a", "refused"],
-		],
-	);
+	assertCompletionOrder(lines, [
+		["call_b", "approved"],
+		["call_a", "refused"],
+	]);
 });
 
 test("the default log sink appends beside the session transcript, and a missing session logs nowhere", async (t) => {
@@ -296,11 +277,7 @@ test("the default log sink appends beside the session transcript, and a missing 
 	await gate(makeEvent(`${SERVER}submit_job`, { run_name: "r1" }), stubContext(true, sessionManager));
 	await gate(makeEvent(`${SERVER}submit_job`, { run_name: "r2" }), stubContext(false, sessionManager));
 	// one intact JSONL line per decision, beside the transcript
-	const logged = fs
-		.readFileSync(path.join(sd, GATE_LOG_NAME), "utf8")
-		.trim()
-		.split("\n")
-		.map((l) => JSON.parse(l));
+	const logged = readGateLogLines(sd);
 	assert.deepEqual(
 		logged.map((l) => l.decision),
 		["approved", "refused"],
@@ -310,7 +287,7 @@ test("the default log sink appends beside the session transcript, and a missing 
 	assert.equal(await gate(makeEvent(`${SERVER}submit_job`, { run_name: "r3" }), noFile), undefined);
 	const broken = stubContext(false, { getSessionFile: () => { throw new Error("gone"); } });
 	assert.equal((await gate(makeEvent(`${SERVER}submit_job`, { run_name: "r4" }), broken)).block, true);
-	assert.equal(fs.readFileSync(path.join(sd, GATE_LOG_NAME), "utf8").trim().split("\n").length, 2);
+	assert.equal(readGateLogLines(sd).length, 2);
 });
 
 test("the default export registers the gate as the tool_call handler", async () => {

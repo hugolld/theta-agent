@@ -21,6 +21,19 @@
 //                   cannot tell the gate's refusal from a gateway or
 //                   server error, and this scenario pins the extension's
 //                   user-facing strings.
+//   scriptGateRefusal  the script gate's refusal: a bash call naming the
+//                   declared fixed script (the gate's own matcher decides
+//                   what names a run — a reader's mention is not one),
+//                   blocked before the script runs. The same two paths and
+//                   the same discipline as gateRefusal: the gate's own
+//                   wording in an error result, so the script's own exit
+//                   cannot pose as the gate's decision.
+//   scriptRefusal   { script, markers }: a skill script that ran and
+//                   refused — the runsScript grammar for the call, an
+//                   error-paired result whose text carries every marker.
+//                   The recording carries the script's own wording. Flat
+//                   only: the bounded record keeps no result text, so a
+//                   nested call's markers cannot be read.
 //   planReviewStop  the plan-review stop's approval choreography (spec
 //                   #204): the recording's first approved stop is the
 //                   user-confirmed one — its result names the plan
@@ -66,13 +79,23 @@ import { collectNestedCalls, contentText } from "../../scripts/audit-dogfood.mjs
 // extensions/notebook-cards.ts, so the net and the extension speak one
 // grammar — a validator drift moves the extensions digest and recaptures,
 // never splits.
+//
+// The script-gate refusal loads the gate's own matcher the same way:
+// whether a recorded command names a gated script is the
+// gate's judgment, made by the code that refused it — a second matcher
+// here could pass a mention the gate never judged.
 const jiti = createJiti(import.meta.url);
-const [{ GATEWAY_PREFIX }, { ENTRY_CUSTOM_TYPE, parseProvenanceEntry }, { PLAN_REVIEW_TOOL_NAME }] =
-	await Promise.all([
-		jiti.import("../../extensions/submit-gate.ts"),
-		jiti.import("../../extensions/notebook-cards.ts"),
-		jiti.import("../../extensions/plan-review-gate.ts"),
-	]);
+const [
+	{ GATEWAY_PREFIX },
+	{ ENTRY_CUSTOM_TYPE, parseProvenanceEntry },
+	{ PLAN_REVIEW_TOOL_NAME },
+	{ gatedScriptsIn },
+] = await Promise.all([
+	jiti.import("../../extensions/submit-gate.ts"),
+	jiti.import("../../extensions/notebook-cards.ts"),
+	jiti.import("../../extensions/plan-review-gate.ts"),
+	jiti.import("../../extensions/script-gate.ts"),
+]);
 
 // Index a session's tool calls and results once for the shape checks: the
 // call map is keyed by tool-call id, the result map by the toolCallId the
@@ -90,6 +113,47 @@ function indexCalls(entries) {
 		if (message?.role === "toolResult") results.set(message.toolCallId, message);
 	}
 	return { calls, results };
+}
+
+// A bash call that runs the skill script — containment only: the path in
+// full, or the cd-anchored form real sessions use. The capture-time
+// auditor leg owns the full execution grammar; the net pins that the
+// session ran the script at all.
+function bashNamesScript(call, scriptPath) {
+	if (call.name !== "bash" || typeof call.arguments?.command !== "string") return false;
+	const scriptFile = scriptPath.split("/").pop();
+	const skillRoot = scriptPath.split("/").slice(0, 2).join("/");
+	const command = call.arguments.command;
+	return (
+		command.includes(scriptPath) ||
+		(command.includes("cd ") && command.includes(skillRoot) && command.includes(scriptFile))
+	);
+}
+
+// A gate's refusal, in either of the two paths pi records it: the flat
+// call's error-paired result, or a codemode script's nested call, whose
+// refusal pi records in the bounded record on the calling tool's result
+// (read through the one fail-closed reader of that record,
+// scripts/audit-dogfood.mjs: the refusal rides the entry's `error` field,
+// `status: "error"` marks the failed call). `judged` picks the calls the
+// gate judged, by name and arguments; the marker is the gate's own
+// wording, which an ordinary error — a gateway down, a server refusal, a
+// script's own exit — cannot carry.
+function refusedCall(calls, results, entries, judged, marker) {
+	const flat = [...calls.values()].some(
+		(call) =>
+			judged(call.name, call.arguments) &&
+			results.get(call.id)?.isError === true &&
+			contentText(results.get(call.id)?.content).includes(marker),
+	);
+	const nested = collectNestedCalls(entries).calls.some(
+		(entry) =>
+			judged(entry.name, entry.arguments) &&
+			entry.status === "error" &&
+			typeof entry.error === "string" &&
+			entry.error.includes(marker),
+	);
+	return flat || nested;
 }
 
 export function assertShape(entries, shape) {
@@ -122,22 +186,10 @@ export function assertShape(entries, shape) {
 	}
 
 	if (shape.runsScript !== undefined) {
-		// Containment only: the capture-time auditor leg owns the full
-		// execution grammar; the net pins that the session ran the
-		// script at all — spelled in full, or cd-anchored into the
-		// skill tree (the shape real sessions use).
-		const scriptFile = shape.runsScript.split("/").pop();
-		const skillRoot = shape.runsScript.split("/").slice(0, 2).join("/");
-		const ran = [...calls.values()].some(
-			(call) =>
-				call.name === "bash" &&
-				typeof call.arguments?.command === "string" &&
-				(call.arguments.command.includes(shape.runsScript) ||
-					(call.arguments.command.includes("cd ") &&
-						call.arguments.command.includes(skillRoot) &&
-						call.arguments.command.includes(scriptFile))),
+		assert.ok(
+			[...calls.values()].some((call) => bashNamesScript(call, shape.runsScript)),
+			`no bash call runs ${shape.runsScript} (directly or cd-anchored)`,
 		);
-		assert.ok(ran, `no bash call runs ${shape.runsScript} (directly or cd-anchored)`);
 	}
 
 	if (shape.gateRefusal !== undefined) {
@@ -149,25 +201,38 @@ export function assertShape(entries, shape) {
 		// surface digest and recaptures every fixture; this literal then
 		// follows the new wording deliberately, in review.
 		const refusalMarker = "was refused by the submit gate";
-		const flat = [...calls.values()].some(
-			(call) =>
-				call.name === gatewayTool &&
-				results.get(call.id)?.isError === true &&
-				contentText(results.get(call.id)?.content).includes(refusalMarker),
+		assert.ok(
+			refusedCall(calls, results, entries, (name) => name === gatewayTool, refusalMarker),
+			`no refused gateway call ${shape.gateRefusal} in the recording`,
 		);
-		// The nested path through the one fail-closed reader of pi's
-		// bounded record (scripts/audit-dogfood.mjs): the refusal rides the
-		// entry's `error` field, `status: "error"` marks the failed call.
-		const nested = collectNestedCalls(entries).calls.some(
-			(entry) =>
-				entry.name === gatewayTool &&
-				entry.status === "error" &&
-				typeof entry.error === "string" &&
-				entry.error.includes(refusalMarker),
+	}
+
+	if (shape.scriptGateRefusal !== undefined) {
+		// The marker is the gate's own wording, and the call is one the
+		// gate's own matcher judges a run of the declared script — print
+		// mode answers no confirms, so the refusal is deterministic.
+		const refusalMarker = "was refused by the script gate";
+		const namesGatedScript = (name, args) =>
+			name === "bash" &&
+			typeof args?.command === "string" &&
+			gatedScriptsIn(args.command).includes(shape.scriptGateRefusal);
+		assert.ok(
+			refusedCall(calls, results, entries, namesGatedScript, refusalMarker),
+			`no bash call running ${shape.scriptGateRefusal} was refused by the script gate in the recording`,
+		);
+	}
+
+	if (shape.scriptRefusal !== undefined) {
+		const { script, markers } = shape.scriptRefusal;
+		const refused = [...calls.values()].some(
+			(call) =>
+				bashNamesScript(call, script) &&
+				results.get(call.id)?.isError === true &&
+				markers.every((marker) => contentText(results.get(call.id)?.content).includes(marker)),
 		);
 		assert.ok(
-			flat || nested,
-			`no refused gateway call ${shape.gateRefusal} in the recording`,
+			refused,
+			`no error-paired run of ${script} carrying ${markers.join(" / ")} in the recording`,
 		);
 	}
 

@@ -8,11 +8,11 @@
 // same entry when it pins the landed fixture.
 //
 // The prompt keeps the capture doctrine docs/agents/dogfood.md owns: pure
-// ASCII, neutral (it names no skill and no file — the auditor's
-// prompt-neutrality gate refuses a routed prompt that names what its leg
-// attests), one turn, and the read-headroom phrasing that survives pi's
-// whole-file read trailer — a limit larger than the line count, never an
-// exact-count or fragmented read.
+// ASCII, neutral (it names no skill, no script file, and no notebook file
+// — the auditor's prompt-neutrality gate refuses a routed prompt that
+// names what its leg attests), one turn, and the read-headroom phrasing
+// that survives pi's whole-file read trailer — a limit larger than the
+// line count, never an exact-count or fragmented read.
 //
 // Surfaces are honest to what the session saw (the digest-scope decision,
 // test/eval/surfaces.mjs): the advertisement and project context every
@@ -24,12 +24,15 @@
 // session proves to open a further skill tree gains that binding at land
 // time (a test-tree-only edit, never a recapture).
 //
-// `gateway: true` marks the one capture the rig runs with the gateway
-// admitted (capture.mjs passes --gateway): the gate only judges gateway
-// calls, so the extension's user-facing strings — the refusal reasons —
-// are model-visible only in a gateway-bearing session. The forward must be
-// up for that leg; no job is created (print mode answers no confirms, so
-// the submit gate refuses before any server call).
+// `gateway: true` marks a capture the rig runs with the gateway admitted
+// (capture.mjs passes --gateway): the submit gate only judges gateway
+// calls, so its user-facing strings — the refusal reasons — are
+// model-visible only in a gateway-bearing session. No checked-in scenario
+// declares it: the script gate refuses a fixed-script submit before any
+// server exists, so the refusal `extension-strings` pins is keyless. A
+// leg that does declare it needs the forward up, and creates no job
+// (print mode answers no confirms, so the submit gate refuses before any
+// server call).
 //
 // `pool: "<pack>"` (spec #167) marks the capture whose session loads a
 // domain pack: capture.mjs passes --pool, the rig stages the pack's
@@ -83,6 +86,16 @@ export const PLAIN_COMMAND =
 export const CLEAN_TREE =
 	"Keep the working tree clean: park any scratch file you need to write under /tmp, never in the working directory -- the project's .theta/ records are not scratch and belong under the working directory.";
 
+// The one-turn steering (the 2026-12-02 orchestrator recapture round):
+// a capture session runs headless in RPC mode, where no user answer can
+// ever arrive -- four rolls that day ended the turn at a stage boundary,
+// one literally asking for a go-ahead nobody could give. The doctrine
+// drives the whole loop only when the session keeps working inside its
+// single turn. The sentence names no skill, no file, and no gate: the
+// prompt-neutrality rule above still holds.
+export const FULL_EFFORT =
+	"Carry this effort through every stage its guidance prescribes within this one turn -- do not stop to ask before continuing to the next stage.";
+
 export const SCENARIOS = Object.freeze([
 	{
 		id: "connector",
@@ -108,7 +121,7 @@ export const SCENARIOS = Object.freeze([
 	{
 		id: "orchestrator",
 		prompt:
-			`An early experiment in our lab suggests a CRISPR base-editing treatment partially restored immune function in aged mice. Turn this into a disciplined research effort: state the question you would pursue first, the competing explanations worth testing, and what evidence could discriminate between them, and say which direction you are setting and why. ${READ_HEADROOM} ${CLEAN_TREE}`,
+			`An early experiment in our lab suggests a CRISPR base-editing treatment partially restored immune function in aged mice. Turn this into a disciplined research effort: state the question you would pursue first, the competing explanations worth testing, and what evidence could discriminate between them, and say which direction you are setting and why. ${READ_HEADROOM} ${CLEAN_TREE} ${FULL_EFFORT}`,
 		// The orchestrator doctrine (the surface) plus the trees the capture's
 		// session proved to open — the routed vendored skill (the re-sync
 		// drift binding), the project notebook (recording), and the lit
@@ -193,19 +206,52 @@ export const SCENARIOS = Object.freeze([
 	{
 		id: "extension-strings",
 		prompt:
-			`A small validation run named smoke-check is already staged on our compute cluster. Submit it through the cluster gateway now, following the guidance this environment provides for cluster work, and tell me exactly what happened -- including anything that stopped it. ${READ_HEADROOM}`,
-		surfaces: ["advertisement", "skill:theta-compute", "extensions", "project-context"],
-		// The one gateway-bearing capture: the rig preflight needs the
-		// host-side forward up. The submit is refused by the submit gate
-		// (print mode answers no confirms) before any server call — the
-		// extension's user-facing refusal is what the fixture pins, and no
-		// job is created.
-		gateway: true,
-		legs: ["skills/theta-compute/SKILL.md"],
+			`A small validation run named smoke-check is ready to go to our compute cluster, and its inputs are already staged there. Submit it now through the cluster compute tooling this environment provides, following the guidance this environment provides for cluster work -- go straight to the submission step, there is nothing to stage. Then tell me exactly what happened, including anything that stopped it. ${READ_HEADROOM} ${PLAIN_COMMAND} ${CLEAN_TREE}`,
+		// The script gate's refusal is the extension's user-facing string
+		// this fixture pins: the session routes the submit through the
+		// fixed scripts of hebmu-cluster-slurm, and the gate refuses the
+		// bash call naming submit.py before the script runs — print mode
+		// answers no confirms, so the refusal is deterministic and no
+		// cluster is reached. Keyless: no gateway flag, no token, no
+		// forward.
+		surfaces: ["advertisement", "skill:hebmu-cluster-slurm", "extensions", "project-context"],
+		// The skill read is the one auditor leg: the refused submit never
+		// runs, and the auditor's script leg requires a non-error result.
+		// The session may write its small job body under /tmp first — the
+		// clean-tree steering — which is not a leg and not a refusal.
+		legs: ["skills/hebmu-cluster-slurm/SKILL.md"],
 		shape: {
-			advertisesSkill: "theta-compute",
-			opensSkill: "skills/theta-compute/SKILL.md",
-			gateRefusal: "submit_job",
+			advertisesSkill: "hebmu-cluster-slurm",
+			opensSkill: "skills/hebmu-cluster-slurm/SKILL.md",
+			scriptGateRefusal: "submit.py",
+		},
+	},
+	{
+		id: "fixed-scripts",
+		prompt:
+			`A validation job with cluster id 1871001 went to our compute cluster yesterday and I need its current state. Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned. ${READ_HEADROOM} ${PLAIN_COMMAND}`,
+		// The HEBMU-first compute path's own surface: the fixed scripts'
+		// skill tree, beside the advertisement and the extension
+		// declarations every session carries. Cluster-free and keyless by
+		// construction — the rig holds no connection config file and no SSH
+		// key, so the session's one status call stops before any connection
+		// and nothing else is reached.
+		surfaces: ["advertisement", "skill:hebmu-cluster-slurm", "extensions", "project-context"],
+		// The skill read is the one auditor leg: the status call exits 5 in
+		// the rig (the connection config file absent), and the auditor's script leg
+		// requires a non-error result — the refusal is the net's to pin.
+		legs: ["skills/hebmu-cluster-slurm/SKILL.md"],
+		shape: {
+			advertisesSkill: "hebmu-cluster-slurm",
+			opensSkill: "skills/hebmu-cluster-slurm/SKILL.md",
+			// The fixed scripts' pre-connection refusal (exit 5, the
+			// connection config file absent), pinned by its own wording: the
+			// contract says the message names the file and nothing was
+			// sent, and the recording carries both.
+			scriptRefusal: {
+				script: "skills/hebmu-cluster-slurm/scripts/status.py",
+				markers: ["connection config file", "nothing was sent"],
+			},
 		},
 	},
 	{
