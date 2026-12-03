@@ -1,5 +1,10 @@
 # theta-compute — the Theta compute gateway
 
+> **Frozen mirror.** This tree is a frozen mirror of the compute gateway.
+> Its home is `hugolld/theta-compute` at `ab8dbfa`,
+> extracted from this repository at `2dacfe18`. Make gateway changes
+> there. Spec #222 removes this mirror and its tests.
+
 The M4 compute gateway (ADR 0004): a FastMCP server that wraps the Slurm
 CLI on the cluster's login node and speaks MCP over streamable HTTP. The
 research agent calls its tools directly through pi's built-in MCP client;
