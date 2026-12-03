@@ -8,7 +8,7 @@
 
 ## Status
 
-**Very early development (0.6.0).** The architecture, skill-selection plan, and
+**Very early development (0.7.0).** The architecture, skill-selection plan, and
 milestones are being designed in the open. M1 through M6 are built: the `theta`
 launcher plus the Tier-1 research-loop skill library — K-Dense skills vendored
 verbatim plus the self-authored `theta-research-loop` orchestrator (see
@@ -35,8 +35,10 @@ benchmark layer's tasks graded workspace-as-oracle in the rig
 `docs/agents/eval.md`). Past M6, the skill pool landed in steps
 ([ADR 0008](docs/adr/0008-the-skill-pool-is-a-vendored-project-scoped-library.md)):
 Tier-3 domain packs at `pool/`, vendored verbatim and loaded per research
-project through a keyed, gated loader. The milestones below continue from
-there.
+project through a keyed, gated loader, and the M7a demo slice shipped the
+demo surfaces — the notebook entry cards, the `/notebook` and `/roadmap`
+commands, the `/demo-lit-triage` prompt template, and the Theta theme.
+The milestones below continue from there.
 
 ## What Theta will be
 
@@ -73,14 +75,14 @@ engine — macOS and Linux first, Windows later.
 ## Install
 
 ```sh
-pi install npm:theta-agent@0.6.0
+pi install npm:theta-agent@0.7.0
 ```
 
-Requires theta-agent ≥ 0.6.0 on the registry — 0.3.0 and earlier predate the
+Requires theta-agent ≥ 0.7.0 on the registry — 0.3.0 and earlier predate the
 compute gateway, 0.4.0 predates the M5 safety gates, 0.5.0 predates the eval
-suite, and a version-pinned install fails loudly until 0.6.0 is visible. If
-the registry is not there yet, run Theta from a checkout instead — see
-[Try it](#try-it).
+suite, 0.6.0 predates the HEBMU-first compute path, and a version-pinned
+install fails loudly until 0.7.0 is visible. If the registry is not there
+yet, run Theta from a checkout instead — see [Try it](#try-it).
 
 ## Try it
 
@@ -100,13 +102,14 @@ from a checkout you can also name another directory with
 this way). Theta targets pi ≥ 1.4.0; if the launcher reports
 `pi not found`, install pi with the command above and retry.
 
-Once theta-agent ≥ 0.6.0 is on the registry (0.3.0 and earlier predate
-the compute gateway, 0.4.0 predates the M5 safety gates, and 0.5.0
-predates the eval suite — until 0.6.0 is visible, stay on the checkout
-path above), the installed form is:
+Once theta-agent ≥ 0.7.0 is on the registry (0.3.0 and earlier predate
+the compute gateway, 0.4.0 predates the M5 safety gates, 0.5.0
+predates the eval suite, and 0.6.0 predates the HEBMU-first compute
+path — until 0.7.0 is visible, stay on the checkout path above), the
+installed form is:
 
 ```sh
-npm i -g theta-agent@0.6.0
+npm i -g theta-agent@0.7.0
 theta
 ```
 
