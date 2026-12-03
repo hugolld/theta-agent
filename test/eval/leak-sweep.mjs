@@ -1,5 +1,4 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { clusterConfigFile } from "../helpers/cluster-config.mjs";
@@ -24,10 +23,9 @@ import { sortedTreeFiles } from "../helpers/tree-walk.mjs";
  * `THETA_CLUSTER_CONFIG` names, else `~/.config/theta/cluster.json` — as
  * two per-run classes: `ssh-alias` from the file's ssh_host and
  * `account-path` from its runs_root. A host without the file skips both,
- * reported, the way the token-bytes class tolerates a missing token file —
- * keyless CI hosts and the rig have no config, and the sweep must still
- * pass there. Learned bytes never print: the report names classes, files,
- * and counts only.
+ * reported — keyless CI hosts and the rig have no config, and the sweep
+ * must still pass there. Learned bytes never print: the report names
+ * classes, files, and counts only.
  *
  * Consumers: `capture.mjs land` runs the sweep over the landed fixture
  * and its snapshot and fails the land on any hit (redo the sanitize,
@@ -79,18 +77,17 @@ export function readLearnedClasses(configFile) {
 /**
  * The sweep's whole result: which banned classes hit, and the approved
  * placeholder count. The failure message's contract is the class name
- * only — token bytes ride the boolean, never a string. `learned` splices
+ * only, never a string of the swept bytes. `learned` splices
  * the per-run classes in (readLearnedClasses' result); the callers read
  * the config, the sweep stays pure over its arguments.
  */
-export function sweepBytes({ transcript, snapshot, tokenBytes, learned = [] }) {
+export function sweepBytes({ transcript, snapshot, learned = [] }) {
 	const hits = new Set();
 	for (const text of [transcript, snapshot]) {
 		if (text === undefined) continue;
 		for (const { name, pattern } of [...LEAK_CLASSES, ...learned]) {
 			if (pattern.test(text)) hits.add(name);
 		}
-		if (tokenBytes !== undefined && text.includes(tokenBytes)) hits.add("token-bytes");
 	}
 	const placeholderCount =
 		(`${transcript ?? ""}${snapshot ?? ""}`.match(PLACEHOLDER_PATTERN) ?? []).length;
@@ -101,30 +98,13 @@ export function sweepBytes({ transcript, snapshot, tokenBytes, learned = [] }) {
 }
 
 /**
- * The configured gateway token's bytes, or undefined — a fresh host
- * without the token file skips the token-bytes class (reported, never
- * silently).
- */
-export function readTokenBytes(tokenFile) {
-	try {
-		return readFileSync(tokenFile, "utf8").trim();
-	} catch {
-		return undefined;
-	}
-}
-
-/**
- * One sweep run's inputs, read once and passed through: the token file's
- * path and bytes, the connection config file's path, and the classes
- * learned from it. `capture.mjs land` and both CLI forms read them here,
- * so the three cannot drift apart.
+ * One sweep run's inputs, read once and passed through: the connection
+ * config file's path, and the classes learned from it. `capture.mjs land`
+ * and both CLI forms read them here, so the three cannot drift apart.
  */
 export function readSweepInputs() {
-	const tokenFile = path.join(homedir(), ".theta-compute-token");
 	const configFile = clusterConfigFile();
 	return {
-		tokenFile,
-		tokenBytes: readTokenBytes(tokenFile),
 		configFile,
 		learned: readLearnedClasses(configFile),
 	};
@@ -132,13 +112,11 @@ export function readSweepInputs() {
 
 /**
  * One report line, both CLI forms — the grammar the evidence quotes.
- * Class names, counts, and token state only; never any swept bytes.
+ * Class names and counts only; never any swept bytes.
  */
-function reportLine(label, sweep, tokenBytes) {
+function reportLine(label, sweep) {
 	const classes = sweep.hits.length > 0 ? sweep.hits.join(",") : "none";
-	const tokenState =
-		tokenBytes === undefined ? "skipped" : sweep.hits.includes("token-bytes") ? "HIT" : "absent";
-	return `${label}: leak-classes=${classes} placeholders=${sweep.placeholderCount} token-bytes=${tokenState}`;
+	return `${label}: leak-classes=${classes} placeholders=${sweep.placeholderCount}`;
 }
 
 /**
@@ -146,10 +124,7 @@ function reportLine(label, sweep, tokenBytes) {
  * skipped. The paths say where the sweep looked — the learned values
  * themselves never print.
  */
-function reportNotices({ tokenFile, tokenBytes, configFile, learned }) {
-	if (tokenBytes === undefined) {
-		console.log(`token-bytes check skipped — no token file at ${tokenFile} on this host`);
-	}
+function reportNotices({ configFile, learned }) {
 	if (learned === undefined) {
 		console.log(`learned classes skipped — no readable connection config file at ${configFile}`);
 	} else {
@@ -180,7 +155,7 @@ function sweepDirectory(root) {
 		return;
 	}
 	const inputs = readSweepInputs();
-	const { tokenBytes, learned } = inputs;
+	const { learned } = inputs;
 	const files = sortedTreeFiles(root, { skipSymlinks: true });
 	let failures = 0;
 	const offenders = [];
@@ -194,8 +169,8 @@ function sweepDirectory(root) {
 			failures += 1;
 			continue;
 		}
-		const sweep = sweepBytes({ transcript, tokenBytes, learned });
-		console.log(reportLine(label, sweep, tokenBytes));
+		const sweep = sweepBytes({ transcript, learned });
+		console.log(reportLine(label, sweep));
 		if (sweep.hits.length > 0) {
 			failures += 1;
 			offenders.push(`${label}: ${sweep.hits.join(",")}`);
@@ -237,14 +212,14 @@ function main() {
 	);
 	const targets = ids.length > 0 ? ids : landed;
 	const inputs = readSweepInputs();
-	const { tokenBytes, learned } = inputs;
+	const { learned } = inputs;
 	let failures = 0;
 	for (const id of targets) {
 		const transcript = readFileSync(new URL(`./fixtures/${id}/session.jsonl`, import.meta.url), "utf8");
 		const snapshotPath = new URL(`./snapshots/${id}.json`, import.meta.url);
 		const snapshot = existsSync(snapshotPath) ? readFileSync(snapshotPath, "utf8") : undefined;
-		const sweep = sweepBytes({ transcript, snapshot, tokenBytes, learned });
-		console.log(reportLine(id, sweep, tokenBytes));
+		const sweep = sweepBytes({ transcript, snapshot, learned });
+		console.log(reportLine(id, sweep));
 		if (sweep.hits.length > 0) failures += 1;
 	}
 	reportNotices(inputs);

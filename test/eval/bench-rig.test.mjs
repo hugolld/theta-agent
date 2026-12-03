@@ -23,15 +23,7 @@ function flagsFor(argv) {
 	return flags;
 }
 
-test("a benchmark leg refuses --gateway and --rpc before Docker is needed", () => {
-	assert.throws(
-		() => assertBenchmarkFlags(flagsFor(["--gateway"])),
-		/--gateway is a dogfood-leg flag/,
-	);
-	assert.throws(
-		() => assertBenchmarkFlags(flagsFor(["--gateway", "--rpc"])),
-		/--gateway is a dogfood-leg flag/,
-	);
+test("a benchmark leg refuses --rpc before Docker is needed", () => {
 	assert.throws(
 		() => assertBenchmarkFlags(flagsFor(["--rpc"])),
 		/--rpc is a dogfood-leg flag/,

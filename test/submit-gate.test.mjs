@@ -6,7 +6,7 @@ import { createJiti } from "jiti";
 import { escapeRegExp } from "./helpers/escape-regexp.mjs";
 import { assertCompletionOrder, readGateLogLines, resolveStackedConfirms, stackedConfirmsFixture, stubGateContext } from "./helpers/gate-stubs.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
-import { GATEWAY_ANNOTATIONS } from "./fixtures/gateway/annotations.mjs";
+import { GATEWAY_ANNOTATIONS } from "./helpers/annotation-oracle.mjs";
 
 // The submit gate is the package's tool-call-pipeline permission extension
 // (spec #54, ADR 0004), grown into the stacked gate framework by spec #95
@@ -28,9 +28,9 @@ const { createSubmitGate, CONFIRM_SET, GATEWAY_PREFIX, default: registerSubmitGa
 const SERVER = "mcp__theta_compute__";
 
 // The stub's annotations are the annotation oracle's rows
-// (test/fixtures/gateway/annotations.mjs, spec #120) — the one copy the
-// test trees hold, wire-pinned by the registry-boot fold in
-// gateway-mcp.test.mjs: the four read-only tools, the one transfer tool
+// (test/helpers/annotation-oracle.mjs, spec #120) — the one copy the
+// test trees hold, wire-pinned by the registry-boot fold in the
+// gateway's own repository: the four read-only tools, the one transfer tool
 // that is neither (stage_files), and the three destructive ones the gate
 // confirms. The stub adds only pi's registered prefix here — still pinned
 // by the createMcpToolName test below.

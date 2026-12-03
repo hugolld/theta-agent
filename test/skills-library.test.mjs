@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 import { YAMLParseError } from "yaml";
-import { GATEWAY_ANNOTATIONS } from "./fixtures/gateway/annotations.mjs";
+import { GATEWAY_ANNOTATIONS } from "./helpers/annotation-oracle.mjs";
 import { childDirs } from "./helpers/child-dirs.mjs";
 import { assertDescriptionBar } from "./helpers/description-bar.mjs";
 import { escapeRegExp } from "./helpers/escape-regexp.mjs";
@@ -730,9 +730,6 @@ const scanSurfaces = [
 	// pool/index.md is the pool's self-authored face — the class column's
 	// working vocabulary and the headwords above.
 	"pool/index.md",
-	// The gateway README carries the compute headwords' working vocabulary
-	// (compute gateway, audit line) through the M4 strikes.
-	"gateway/README.md",
 	// connector-scripts.md carries the connector headwords' working
 	// vocabulary, extended by the M4 job-record strike to the evidence-item
 	// and gateway vocabulary.
@@ -975,8 +972,8 @@ test("a grandfathered headword stays sentence-free until it leaves the list", ()
 // The list verifies itself (the S2 retro, #105): prose that carries
 // glossary vocabulary joins the scan in the same strike that lands it.
 // The rule lived as CLAUDE.md prose since the S1 retro and the omission
-// struck anyway — gateway/README.md first, pi-transcript-schema.md next —
-// and both times a review round caught what no check did. This is the
+// struck twice before the check existed — both times a review round
+// caught what no check did. This is the
 // converse direction: every self-authored prose file that uses a headword
 // PHRASE must be a scan surface. The walk is prose only — markdown docs,
 // the extension sources (their user-facing strings are the theta.ts
@@ -996,9 +993,9 @@ const proseFiles = await (async () => {
 	const root = new URL("../", import.meta.url);
 	const files = [];
 	// Environment trees are not self-authored prose — the dogfood runs
-	// leave .venv* and __pycache__ inside skill trees, and gateway/ carries
-	// its own virtualenv; skipping them is the walk's own rule, not a
-	// per-call workaround (the ban's first run caught a fastmcp README).
+	// leave .venv* and __pycache__ inside skill trees; skipping them is
+	// the walk's own rule, not a per-call workaround (the ban's first run
+	// caught a fastmcp README).
 	const skipDir = (name) =>
 		name === ".git" || name === "node_modules" || name === "__pycache__" ||
 		name === "audit" || name.startsWith(".venv");
@@ -1021,7 +1018,7 @@ const proseFiles = await (async () => {
 	for (const skill of expectedSelfAuthored) {
 		await addTree(new URL(`../skills/${skill}/`, import.meta.url), (n) => n.endsWith(".md"));
 	}
-	files.push("gateway/README.md", "README.md", "CLAUDE.md", "pool/index.md");
+	files.push("README.md", "CLAUDE.md", "pool/index.md");
 	return files;
 })();
 

@@ -10,16 +10,10 @@ import { pathToFileURL } from "node:url";
 
 // Argued exceptions (the PROSE_EXCEPTIONS pattern in the glossary tests):
 // each names why the unpiped arm of the exit-status rule applies instead.
-// - gateway/deploy.sh: the one real pipeline's gated command (ssh) is its
-//   tail, so its status already propagates; and the cluster login node's
-//   /bin/sh is unprobed for pipefail (SSH down, 2026-11-04) — a loud
-//   `set: Illegal option` there breaks every deploy. One probe confirming
-//   pipefail on the cluster retires this exception.
-// - scripts/gateway-probe.sh: its one real pipeline (req's `printf | curl`)
-//   has a failure-free builtin head; curl, the tail, is the exit observed.
-//   Its multi-step extractions run unpiped one step at a time — the
-//   portable arm (the cluster's /bin/sh is unprobed).
-const SHELL_EXCEPTIONS = new Set(["gateway/deploy.sh", "scripts/gateway-probe.sh"]);
+// Empty since spec #222 retired the gateway tree — the deploy script and
+// the probe script were the two entries; an exception argues its place
+// here, beside the list that names it.
+const SHELL_EXCEPTIONS = new Set();
 
 // The textual approximation: a code line carrying `|` (outside the `||`
 // operator) reads as a pipeline, and the pipefail scan below reads those
@@ -49,7 +43,7 @@ export function pipefailOffenders(sources) {
 	return offenders;
 }
 
-// Walked surfaces: every .sh under scripts/ and gateway/ — the walk, not a
+// Walked surfaces: every .sh under scripts/ — the walk, not a
 // hand list, so a future script cannot join the tree silently unscanned.
 // The hook rides its name: extension-less, a fixed git filename.
 export async function shellSurfaces() {
@@ -59,7 +53,6 @@ export async function shellSurfaces() {
 			.map((name) => `${prefix}${name}`);
 	return [
 		...(await shUnder("../scripts/", "scripts/")),
-		...(await shUnder("../gateway/", "gateway/")),
 		".githooks/pre-commit",
 	];
 }

@@ -1,8 +1,5 @@
 // Pins the rig invocation a scenario drives (spec #134): the prompt comes
-// from the checked-in list, the legs ride in order, and exactly the
-// scenarios that declare `gateway: true` carry the rig's --gateway flag —
-// the one credential-bearing extension an eval capture can make, spent
-// only where the surface demands the gateway (the gate refusal).
+// from the checked-in list and the legs ride in order.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -31,13 +28,13 @@ test("the rig invocation runs the scenario's prompt with a bound, dir, and legs"
 	assert.deepEqual(legsOf(args), connector.legs);
 });
 
-test("exactly the gateway scenarios pass --gateway, and every leg rides in order", () => {
+test("no rig invocation carries a --gateway flag, and every leg rides in order", () => {
 	for (const scenario of SCENARIOS) {
 		const args = rigArgs(scenario, "/tmp/ev");
 		assert.equal(
-			args.filter((arg) => arg === "--gateway").length,
-			scenario.gateway === true ? 1 : 0,
-			`${scenario.id}: --gateway must ride exactly when the scenario declares it`,
+			args.includes("--gateway"),
+			false,
+			`${scenario.id}: the gateway flag left the rig at spec #222`,
 		);
 		assert.deepEqual(legsOf(args), scenario.legs, `${scenario.id}: leg order drifted`);
 	}

@@ -21,8 +21,6 @@ import { clusterConfigFile } from "./helpers/cluster-config.mjs";
 const scriptsRoot = fileURLToPath(new URL("../skills/hebmu-cluster-slurm/scripts/", import.meta.url));
 const fixtureRoot = fileURLToPath(new URL("fixtures/hebmu-cluster-slurm/", import.meta.url));
 const notebookPath = fileURLToPath(new URL("../skills/theta-notebook/scripts/notebook.py", import.meta.url));
-const guardPath = fileURLToPath(new URL("../gateway/theta_compute/guard.py", import.meta.url));
-const gatewayConfigPath = fileURLToPath(new URL("../gateway/theta_compute/config.py", import.meta.url));
 
 const python = findPython();
 const skipReason = python ? false : PYTHON_SKIP_REASON;
@@ -908,88 +906,6 @@ test("the record chain: submit -> status -> fetch share one --record file, and t
 	assert.equal(line.evidence[0].source, "hebmu-cluster-slurm");
 	assert.equal(line.evidence[0].state, "COMPLETED");
 	assert.ok(line.evidence[0].artifacts.files.length > 0);
-});
-
-test("the fixed scripts' ported guard tables stay equal to the gateway's (skills/hebmu-cluster-slurm/scripts/_common.py vs gateway/theta_compute/guard.py + gateway/theta_compute/config.py)", { skip: skipReason }, () => {
-	// The allow-list and ceilings have two homes -- the gateway's deploy-time
-	// defaults and this skill's checkout copies. Both sides are read from
-	// source (the skill side by importing _common, the gateway side by parsing
-	// its source with ast, never importing the gateway package), so a drift on
-	// either side reds.
-	const skillCode = `
-import json, sys
-sys.dont_write_bytecode = True  # keep the checkout pure: no __pycache__ in the skill tree
-sys.path.insert(0, sys.argv[1])
-import _common
-print(json.dumps({
-    "SBATCH_KEYS": sorted(_common.SBATCH_KEYS),
-    "DEFAULT_PARTITIONS": list(_common.DEFAULT_PARTITIONS),
-    "MAX_WALLTIME_SECONDS": _common.MAX_WALLTIME_SECONDS,
-    "MAX_MEM_MB": _common.MAX_MEM_MB,
-    "MAX_NTASKS": _common.MAX_NTASKS,
-    "MAX_CPUS_PER_TASK": _common.MAX_CPUS_PER_TASK,
-    "MAX_GPUS": _common.MAX_GPUS,
-}))
-`;
-	const gatewayCode = `
-import ast, json, pathlib, sys
-
-WANTED = {
-    "SBATCH_KEYS",
-    "DEFAULT_PARTITIONS",
-    "DEFAULT_MAX_WALLTIME",
-    "DEFAULT_MAX_MEM_MB",
-    "DEFAULT_MAX_NTASKS",
-    "DEFAULT_MAX_CPUS_PER_TASK",
-    "DEFAULT_MAX_GPUS",
-}
-
-def literal(node):
-    if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "frozenset":
-        return sorted(ast.literal_eval(node.args[0]))
-    value = ast.literal_eval(node)
-    if isinstance(value, (set, frozenset)):
-        return sorted(value)
-    if isinstance(value, tuple):
-        return list(value)
-    return value
-
-out = {}
-for path in sys.argv[1:]:
-    tree = ast.parse(pathlib.Path(path).read_text(encoding="utf-8"))
-    for node in tree.body:
-        if (
-            isinstance(node, ast.Assign)
-            and len(node.targets) == 1
-            and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id in WANTED
-        ):
-            out[node.targets[0].id] = literal(node.value)
-missing = sorted(WANTED - set(out))
-if missing:
-    raise SystemExit(f"gateway source stopped naming {missing}")
-print(json.dumps(out))
-`;
-	const skill = spawnSync(python, ["-c", skillCode, scriptsRoot], { encoding: "utf8", timeout: 30_000 });
-	assert.equal(skill.status, 0, `stderr: ${skill.stderr}`);
-	const gateway = spawnSync(python, ["-c", gatewayCode, guardPath, gatewayConfigPath], { encoding: "utf8", timeout: 30_000 });
-	assert.equal(gateway.status, 0, `stderr: ${gateway.stderr}`);
-	const mine = JSON.parse(skill.stdout);
-	const theirs = JSON.parse(gateway.stdout);
-
-	const where = "skills/hebmu-cluster-slurm/scripts/_common.py vs gateway/theta_compute/guard.py + gateway/theta_compute/config.py";
-	assert.deepEqual(mine.SBATCH_KEYS, theirs.SBATCH_KEYS, `the allow-list drifted -- ${where}`);
-	assert.deepEqual(mine.DEFAULT_PARTITIONS, theirs.DEFAULT_PARTITIONS, `the partition default drifted -- ${where}`);
-	const [hours, minutes, seconds] = theirs.DEFAULT_MAX_WALLTIME.split(":").map(Number);
-	assert.equal(
-		mine.MAX_WALLTIME_SECONDS,
-		hours * 3600 + minutes * 60 + seconds,
-		`the walltime ceiling drifted -- ${where} (${theirs.DEFAULT_MAX_WALLTIME})`,
-	);
-	assert.equal(mine.MAX_MEM_MB, theirs.DEFAULT_MAX_MEM_MB, `the mem ceiling drifted -- ${where}`);
-	assert.equal(mine.MAX_NTASKS, theirs.DEFAULT_MAX_NTASKS, `the ntasks ceiling drifted -- ${where}`);
-	assert.equal(mine.MAX_CPUS_PER_TASK, theirs.DEFAULT_MAX_CPUS_PER_TASK, `the cpus-per-task ceiling drifted -- ${where}`);
-	assert.equal(mine.MAX_GPUS, theirs.DEFAULT_MAX_GPUS, `the gpu ceiling drifted -- ${where}`);
 });
 
 test("redact: a node-shaped token inside the alias or the runs root is replaced whole, never half-scrubbed", {

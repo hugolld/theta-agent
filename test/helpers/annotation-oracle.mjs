@@ -1,15 +1,14 @@
 // The annotation oracle — the one test-side copy of the gateway's tool
-// annotations (spec #120). The source of truth is server.py's tool_policies
-// registry (spec #116); every fact here is pinned against the live wire by
-// the registry-boot fold in test/gateway-mcp.test.mjs, so a flip in the
-// server crosses that fold, the fix lands in exactly one row here, and the
-// consumers follow the row without a mirror of their own: the
-// seven-tool listing projection, run_alphafold3's typed-tool asserts, the
-// submit gate's TOOL_INFOS stub (whose pin test then holds the literal
-// CONFIRM_SET to the rows), and the prose agreement check in
-// test/skills-library.test.mjs — the skill, README, and glossary
-// name-claims follow the rows too (spec #122). "Annotation oracle" is
-// test-infra vocabulary —
+// annotations (spec #120). The source of truth is theta-compute's
+// server.py tool_policies registry (spec #116; the gateway's home is
+// hugolld/theta-compute since #218); every fact here is pinned against
+// the live wire by the registry-boot fold in the gateway's own
+// repository, and the theta-side consumers read the rows without a
+// mirror of their own: the submit gate's TOOL_INFOS stub (whose pin
+// test then holds the literal CONFIRM_SET to the rows), and the prose
+// agreement check in test/skills-library.test.mjs — the skill and
+// glossary name-claims follow the rows too (spec #122). "Annotation
+// oracle" is test-infra vocabulary —
 // this module's own word, deliberately not a GLOSSARY headword.
 //
 // Each row holds the wire's camelCase bits with every hint explicit: the
@@ -21,10 +20,12 @@
 // registry is configured: the baseline seven-tool boot cannot wire-pin
 // those rows by construction — the registry-boot fold does.
 //
-// A module under fixtures, deliberately: fixtures are expected data, this
-// file imports nothing, and helpers/gateway.mjs — the alternative home —
-// spawnSyncs its uv probe at import time, a side effect no consumer of
-// plain annotation facts should inherit.
+// Relocated verbatim from test/fixtures/gateway/annotations.mjs at spec
+// #222 (the frozen mirror went away; #218 moved the tree to
+// hugolld/theta-compute). It keeps a helpers home, imports nothing, and
+// no consumer of plain annotation facts inherits an import-time side
+// effect. Spec #221 retires the consumers; that strike deletes this
+// file with them.
 
 export const GATEWAY_ANNOTATIONS = [
 	{ name: "list_environments", registryGated: false, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },

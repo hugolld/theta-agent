@@ -14,16 +14,13 @@
 // on the host, the auditor executed in-container where every path it binds
 // is self-consistent. `--leg` passes spot-check leg arguments (skill,
 // script, notebook) to that in-container auditor, so the attestation is
-// captured clean-room too. Two credentials, and only these, enter the rig:
-// the provider key always, and — on a `--gateway` leg — the gateway token,
-// each extracted to a temp dir from the host pi config, mounted read-only,
-// copied into the container's ephemeral home, never printed. The cluster
-// SSH key never enters: the gateway is reached through the host-side
-// port-forward, which the preflight verifies from inside the container
-// before the session launches. `--rpc` runs the confirm-answering driver
-// (test/rig/rpc-driver.mjs) instead of `--print`, so a gate's confirm can
-// be answered in a headless run — the submit gate's on a `--gateway` leg,
-// the plan-review gate's on a keyless one (spec #204). `--pool <pack>` (spec #167)
+// captured clean-room too. One credential, and only this one, enters the
+// rig: the provider key, extracted to a temp dir from the host pi config,
+// mounted read-only, copied into the container's ephemeral home, never
+// printed. The cluster SSH key never enters. `--rpc` runs the
+// confirm-answering driver (test/rig/rpc-driver.mjs) instead of `--print`,
+// so a gate's confirm can be answered in a headless run — the plan-review
+// gate's on a keyless leg (spec #204). `--pool <pack>` (spec #167)
 // stages a per-project skills.json into the clone before the session, so
 // the session loads that domain pack through the skill pool loader's
 // deterministic scan — a state file, never a credential: the pool leg
@@ -33,8 +30,7 @@
 // shape): one task from the checked-in list (test/eval/bench-tasks.mjs)
 // runs end-to-end and grades from one command — or `--suite` runs the
 // whole checked-in list in one container, one clone, one report. Either
-// way it refuses `--gateway` and `--rpc`: no gateway token path exists
-// on a benchmark leg, and a benchmark measures print mode with confirms
+// way it refuses `--rpc`: a benchmark measures print mode with confirms
 // unanswered; the provider key is the only credential that enters. Each
 // session runs print-mode in a fresh task workspace (`$HOME/task`), so
 // exit codes carry truncation failures the way the dogfood leg's do; the
@@ -96,7 +92,7 @@ function waitForDaemon() {
 }
 
 export function parseFlags(argv) {
-	const flags = { timeout: 300, provider: defaultProvider, model: defaultModel, legs: [], gateway: false, rpc: false, suite: false, pool: undefined };
+	const flags = { timeout: 300, provider: defaultProvider, model: defaultModel, legs: [], rpc: false, suite: false, pool: undefined };
 	const rest = [];
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
@@ -104,7 +100,7 @@ export function parseFlags(argv) {
 			const value = argv[++i];
 			if (value === undefined) fail(`${arg} needs a value`);
 			flags[arg.slice(2)] = value;
-		} else if (arg === "--gateway" || arg === "--rpc" || arg === "--suite") {
+		} else if (arg === "--rpc" || arg === "--suite") {
 			flags[arg.slice(2)] = true;
 		} else if (arg === "--timeout") {
 			const value = argv[++i];
@@ -243,12 +239,9 @@ export function prepareGatewayConfig(providerDir, configPath = path.join(process
 
 function execIn(command, opts = {}) {
 	const env = Object.entries(opts.env ?? {}).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
-	// A secret rides the env-file, never an argv element: docker reads the
-	// 0600 file host-side, and the process table never sees its value.
-	const envFile = opts.envFile ? ["--env-file", opts.envFile] : [];
 	const result = run(
 		"docker",
-		["exec", ...envFile, ...env, ...(opts.tty ? ["-it"] : []), container, "bash", "-c", command],
+		["exec", ...env, ...(opts.tty ? ["-it"] : []), container, "bash", "-c", command],
 		opts,
 	);
 	if (result.status !== 0) {
@@ -268,62 +261,13 @@ function stageCloneSource() {
 	return dir;
 }
 
-// Docker Desktop resolves the host alias for the container built-in; a
-// native-Linux daemon needs the explicit host-gateway mapping (and its
-// forward bound to the bridge gateway — the Linux variant dogfood.md
-// documents). The flag would override Desktop's own alias with the bridge
-// IP, so it is added only where the alias does not resolve already.
-function dockerHostNeedsAddHost() {
-	const os = run("docker", ["info", "--format", "{{.OperatingSystem}}"]).stdout.trim();
-	return !/Docker Desktop/i.test(os);
-}
-
-function startContainer(providerDir, withGateway) {
+function startContainer(providerDir) {
 	docker("rm", "-f", container); // a leftover from a killed run
 	const mounts = ["-v", `${sourceDir}:/pkg-src:ro`, "-v", `${providerDir}:/pi-ro:ro`];
 	if (sessionDir) mounts.push("-v", `${sessionDir}:/session`);
-	const addHost = withGateway && dockerHostNeedsAddHost() ? ["--add-host=host.docker.internal:host-gateway"] : [];
-	docker("run", "-d", "--name", container, ...addHost, ...mounts, image, "sleep", "infinity");
+	docker("run", "-d", "--name", container, ...mounts, image, "sleep", "infinity");
 	execIn(`git clone --quiet /pkg-src "$HOME/theta" && git -C "$HOME/theta" checkout --quiet --detach ${headSha}`);
 	execIn("mkdir -p ~/.pi/agent && cp /pi-ro/agent/models.json ~/.pi/agent/models.json && chmod 600 ~/.pi/agent/models.json");
-	if (withGateway) execIn("cp /pi-ro/agent/mcp.json ~/.pi/agent/mcp.json && chmod 600 ~/.pi/agent/mcp.json");
-}
-
-// The probe script itself, exported for the offline test: it must parse and
-// fail loudly with no server behind the URL. It rides an env var into the
-// container — never the bash command line — so no shell ever parses it.
-export function gatewayPreflightScript() {
-	return [
-		"const u=process.env.GATEWAY_URL,h=process.env.GATEWAY_AUTH;",
-		"Promise.all([fetch(u).then(r=>r.status),fetch(u,{headers:{Authorization:h}}).then(r=>r.status)])",
-		".then(([anon,auth])=>{",
-		'  if(anon!==401){console.error("gateway preflight: "+u+" answered HTTP "+anon+" without a token, expected 401 — is the host-side forward up?");process.exit(1)}',
-		'  if(auth===401){console.error("gateway preflight: the admitted token was refused, 401 — re-register before the run");process.exit(1)}',
-		'  if(auth>=500){console.error("gateway preflight: an authorized request answered HTTP "+auth+" — the gateway is unhealthy");process.exit(1)}',
-		'  console.log("gateway preflight ok: "+u+" answers 401 without a token and the admitted token is accepted")',
-		"})",
-		'.catch(e=>{console.error("gateway preflight failed: "+(e.cause?.code??e.message)+" — is the host-side forward up?");process.exit(1)})',
-	].join("\n");
-}
-
-// The gateway-bearing preflight, run from inside the container against the
-// admitted URL: without the token the endpoint must answer 401 (forward up,
-// server listening), and with the Authorization header it must answer
-// neither 401 (the admitted token still opens the door) nor a 5xx (the
-// gateway is in no state to serve a session). A session launched past a
-// failed preflight starts without the gateway's tools and improvises
-// around the submit gate — so this gate fails the run first. The bash the
-// container runs is only `node -e "$RIG_PREFLIGHT"`; the script's content
-// is expanded verbatim and never re-parsed, so it carries no shell-quoting
-// surface at all, and the token arrives through the 0600 env file.
-function preflightGateway(admitted, providerDir) {
-	execIn('node -e "$RIG_PREFLIGHT"', {
-		env: {
-			GATEWAY_URL: admitted.url,
-			RIG_PREFLIGHT: gatewayPreflightScript(),
-		},
-		envFile: path.join(providerDir, "agent/gateway.env"),
-	});
 }
 
 // The run's teardown, on every exit path. A fail() call mid-run runs
@@ -361,16 +305,14 @@ function audit(legs) {
 }
 
 // A benchmark leg refuses every rig extension a dogfood leg can carry:
-// no gateway token path exists on a benchmark leg (spec #135), the RPC
-// driver answers gates' confirms on the session's behalf — a benchmark
-// measures the session as print mode runs it, confirms unanswered — and a
-// staged pool state is a dogfood-leg concern: a benchmark session
-// runs in a bare task workspace, so a --pool value on an eval command
-// line is a flag confusion, refused before it is spent. Throws (the CLI
-// maps the message to its refusal), so the offline test can pin it
-// without exiting the runner. Pinned by bench-rig.test.mjs.
+// the RPC driver answers gates' confirms on the session's behalf — a
+// benchmark measures the session as print mode runs it, confirms
+// unanswered — and a staged pool state is a dogfood-leg concern: a
+// benchmark session runs in a bare task workspace, so a --pool value on
+// an eval command line is a flag confusion, refused before it is spent.
+// Throws (the CLI maps the message to its refusal), so the offline test
+// can pin it without exiting the runner. Pinned by bench-rig.test.mjs.
 export function assertBenchmarkFlags(flags) {
-	if (flags.gateway) throw new Error("--gateway is a dogfood-leg flag — a benchmark leg carries only the provider key");
 	if (flags.rpc) throw new Error("--rpc is a dogfood-leg flag — a benchmark leg measures print mode, confirms unanswered");
 	if (flags.pool !== undefined) throw new Error("--pool is a dogfood-leg flag — a benchmark session runs in a bare task workspace");
 }
@@ -628,9 +570,7 @@ async function runEval(task, flags) {
 
 	sessionDir = flags.sessionDir ?? defaultEvidenceDir(`bench-${task.id}`);
 
-	// The gateway flag was refused at parse; the container starts
-	// gateway-free by construction here.
-	startContainer(providerDir, false);
+	startContainer(providerDir);
 	recordRuntimeVersions();
 	const report = await runBenchTask(task, {
 		taskDir: sessionDir,
@@ -657,7 +597,7 @@ async function runSuite(tasks, flags) {
 	sessionDir = flags.sessionDir ?? defaultEvidenceDir("bench-suite");
 	writeEvidenceBasics(sessionDir, { expectedModel: `${flags.provider} ${flags.model}`, prompts: [] });
 
-	startContainer(providerDir, false);
+	startContainer(providerDir);
 	recordRuntimeVersions();
 
 	const reports = [];
@@ -690,15 +630,13 @@ async function runSuite(tasks, flags) {
 function main() {
 	const [subcommand, ...argv] = process.argv.slice(2);
 	if (subcommand === undefined || subcommand === "help" || subcommand === "--help") {
-		console.log("usage: run.mjs build | run [--provider P] [--model M] [--timeout S] [--session-dir D] [--leg ARG]... [--gateway] [--rpc] [--pool <pack>] <prompt> | eval [--provider P] [--model M] [--timeout S] [--session-dir D] (--suite | <task-id>) | shell [--gateway] [--pool <pack>]");
+		console.log("usage: run.mjs build | run [--provider P] [--model M] [--timeout S] [--session-dir D] [--leg ARG]... [--rpc] [--pool <pack>] <prompt> | eval [--provider P] [--model M] [--timeout S] [--session-dir D] (--suite | <task-id>) | shell [--pool <pack>]");
 		return;
 	}
 	const { flags, rest } = parseFlags(argv);
 	// Before the daemon wait, so a flag-only refusal never needs Docker.
 	// `--rpc` stands alone since spec #204: the confirm driver answers the
-	// plan-review gate's confirm on a keyless leg the same as the submit
-	// gate's on a gateway leg — no gateway is connected unless --gateway
-	// says so, so the driver's allow never reaches a submit there.
+	// plan-review gate's confirm on a keyless leg.
 	if (flags.pool !== undefined) {
 		try {
 			assertPoolPack(flags.pool);
@@ -736,14 +674,12 @@ function main() {
 	headSha = run("git", ["-C", repoRoot, "rev-parse", "HEAD"]).stdout.trim();
 
 	let providerDir;
-	let gatewayEntry;
 	try {
 		providerDir = prepareProviderConfig(flags.provider);
 		// From the first disposable artifact on, the exit hook owns
 		// teardown — the finally it replaces could not run under fail()'s
 		// process.exit (#110).
 		process.on("exit", () => runTeardown({ containerName: container, sourceDir, providerDir }));
-		if (flags.gateway) gatewayEntry = prepareGatewayConfig(providerDir);
 		sourceDir = stageCloneSource();
 
 		if (subcommand === "run") {
@@ -757,12 +693,11 @@ function main() {
 			});
 		}
 
-		startContainer(providerDir, flags.gateway);
+		startContainer(providerDir);
 		// The staged pool state lands after the clone exists and before any
 		// session or shell sees the tree — the deterministic loader path the
 		// pool scenario captures (spec #167).
 		if (flags.pool !== undefined) stagePoolState(flags.pool);
-		if (gatewayEntry) preflightGateway(gatewayEntry, providerDir);
 
 		if (subcommand === "shell") {
 			run("docker", ["exec", "-it", container, "bash"], { stdio: "inherit" });
@@ -777,10 +712,8 @@ function main() {
 		// The exit status lands as a file, exactly as the host recipe writes
 		// it — stdout belongs to the model's reply, and nothing glues onto
 		// it. Print mode answers no confirms (the no-op UI denies them); the
-		// `--rpc` leg runs the driver instead, which answers the gates'
-		// confirms headlessly — the submit gate's on a gateway leg, the
-		// plan-review gate's on a keyless one — evidence tooling, never a
-		// user path.
+		// `--rpc` leg runs the driver instead, which answers the plan-review
+		// gate's confirm headlessly — evidence tooling, never a user path.
 		const sessionPrefix = `cd "$HOME/theta" && timeout --signal=TERM --kill-after=15 ${flags.timeout} `;
 		const sessionCommand = flags.rpc
 			? sessionPrefix +

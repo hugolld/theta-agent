@@ -1,6 +1,6 @@
 #!/bin/bash
-# Local guardrail mirroring the verify workflow: block commits on a stale
-# gateway lock, a red suite, or red lint (JS via eslint, self-authored
+# Local guardrail mirroring the verify workflow: block commits on a red
+# suite or red lint (JS via eslint, self-authored
 # Python via ruff — vendored skill trees stay verbatim and out of scope).
 # Unset the env git exports to hooks — fixture repos in the suite must not
 # commit into this repository. The suite's full TAP output runs long; keep
@@ -15,9 +15,6 @@ set -o pipefail
 # staged snapshot predates its working-tree content. Warning only: a
 # git add -p partial-hunk commit leaves this state on purpose.
 node scripts/stale-stage.mjs
-# A stale gateway lock fails the suite as nine servers that never listen —
-# name the cause first (S1's version bump staled it exactly that way).
-(cd gateway && uv lock --check) || exit 1
 npm run lint:py --silent
 out=$(npm test --silent)
 status=$?

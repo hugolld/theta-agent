@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { clusterConfigFile } from "../helpers/cluster-config.mjs";
-import { LEAK_CLASSES, readLearnedClasses, readTokenBytes, sweepBytes } from "./leak-sweep.mjs";
+import { LEAK_CLASSES, readLearnedClasses, sweepBytes } from "./leak-sweep.mjs";
 
 // The per-capture leak sweep (issue #188, the B4 retro): the
 // institutional-fact classes the land step guards mechanically, one
@@ -15,9 +15,8 @@ import { LEAK_CLASSES, readLearnedClasses, readTokenBytes, sweepBytes } from "./
 // /hebmu/ pattern was case-sensitive — the registry encodes the house
 // distinction exactly: cluster ACCOUNTS, the SSH ALIAS token, and NODE
 // NAMES are banned; the cluster's bare name is public (ADR 0004 names
-// it). The token-bytes comparison is boolean and never prints. The
-// learned classes — the connection config file's ssh_host and runs_root,
-// armed per sweep run from the file the fixed scripts read — and the
+// it). The learned classes — the connection config file's ssh_host and
+// runs_root, armed per sweep run from the file the fixed scripts read — and the
 // --dir form for a live leg's evidence tree join here. Nothing learned
 // ever reaches the report: the tests below pin it to class names.
 
@@ -54,22 +53,6 @@ test("the registry names every class it guards — a new class is a decision, no
 		LEAK_CLASSES.map((entry) => entry.name),
 		["cluster-account", "ssh-alias", "node-name"],
 	);
-});
-
-test("token bytes hit by inclusion, boolean only, never printed", (t) => {
-	const dir = mkdtempSync(path.join(tmpdir(), "leak-sweep-"));
-	t.after(() => rmSync(dir, { recursive: true, force: true }));
-	const tokenFile = path.join(dir, "token");
-	writeFileSync(tokenFile, "s3cr3t-token-value\n");
-	const bytes = readTokenBytes(tokenFile);
-	assert.ok(bytes.includes("s3cr3t-token-value"));
-	const { hits } = sweepBytes({ transcript: "header --header Authorization=Bearer s3cr3t-token-value", tokenBytes: bytes });
-	assert.ok(hits.includes("token-bytes"));
-	const clean = sweepBytes({ transcript: "no token here", tokenBytes: bytes });
-	assert.ok(!clean.hits.includes("token-bytes"));
-	// The token's bytes must not survive into any failure message shape:
-	// the sweep's contract is the class name, nothing else.
-	assert.ok(!JSON.stringify(clean).includes("s3cr3t-token-value"));
 });
 
 test("the snapshot rides the same sweep as the transcript", () => {
@@ -153,7 +136,7 @@ test("the learned classes hit only when the config is supplied", (t) => {
 });
 
 test("the learned classes skip a missing or unparsable config, and ignore empty values", (t) => {
-	// absent file: undefined — readTokenBytes' tolerance for a missing file
+	// absent file: undefined
 	const absent = path.join(tmpdir(), `leak-sweep-absent-${process.pid}-${Date.now()}.json`);
 	assert.equal(readLearnedClasses(absent), undefined);
 	// unparsable file, and a parsed non-object: nothing to learn either way
@@ -190,7 +173,7 @@ test("the --dir form sweeps an evidence tree and exits non-zero naming class and
 	writeFileSync(path.join(root, "notes.txt"), "nothing sensitive here\n");
 	const run = runCli(["--dir", root], { THETA_CLUSTER_CONFIG: config });
 	assert.notEqual(run.status, 0, "a planted leak must exit non-zero");
-	assert.match(run.stdout, /^session\.jsonl: leak-classes=ssh-alias placeholders=\d+ token-bytes=(absent|skipped)$/m);
+	assert.match(run.stdout, /^session\.jsonl: leak-classes=ssh-alias placeholders=\d+$/m);
 	assert.match(run.stdout, /^nested\/gate\.jsonl: leak-classes=node-name /m);
 	assert.match(run.stdout, /^notes\.txt: leak-classes=none /m);
 	// the failure names class and file on the error channel too — never the bytes
@@ -224,6 +207,5 @@ test("the fixture form keeps its grammar and reports the learned classes' state"
 	const run = runCli([], { THETA_CLUSTER_CONFIG: absent });
 	assert.equal(run.status, 0, `landed fixtures must sweep clean — got: ${run.stderr}`);
 	assert.match(run.stdout, /leak-classes=none/);
-	assert.match(run.stdout, /token-bytes=(absent|skipped)/);
 	assert.match(run.stdout, /learned classes skipped — no readable connection config file/);
 });
