@@ -9,7 +9,7 @@
 // Execute cannot cross unconfirmed there. Ported from the M5 S0 live
 // leg's driver (the pattern docs/agents/dogfood.md records).
 //
-// Usage: node rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> "<prompt>" [allow|deny]
+// Usage: node rpc-driver.mjs [--cwd <dir>] [--no-sandbox] [--no-mcp] <checkout> <sessionDir> "<prompt>" [allow|deny]
 // Environment: RIG_PROVIDER, RIG_MODEL (the session's provider and model —
 // the rig runner passes what it launched with), RIG_TIMEOUT (the outer GNU
 // timeout bound; the inner backstop fires only past it, so the outer 124
@@ -28,6 +28,10 @@
 // the operator-vouched checkout). The project-cwd dogfood leg passes it;
 // the rig's Docker legs never do — there is no OS sandbox in the container,
 // and the checkout is the session cwd there by construction.
+//
+// --no-mcp (spec #221) takes no pairing — it does not depend on the spawn
+// shape the way --no-sandbox does. It is pi's one-run MCP disable, for a
+// keyed host leg whose evidence must show no MCP registrations.
 //
 // The wrapper that launches this driver owns the exit-status file: this
 // driver's own exit code mirrors pi's, and on SIGTERM (GNU timeout's first

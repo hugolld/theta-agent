@@ -510,7 +510,7 @@ test("a .theta that is a regular file exits 2", { skip: skipReason }, async (t) 
 	assert.ok(run.stderr.includes(".theta"));
 });
 
-// --- The job-record path (M4 S5, ADR 0004): a gateway job record is the
+// --- The job-record path (M4 S5, ADR 0004): a compute job record is the
 // --- evidence item of the method entry that records a compute run.
 
 test("job record rides a method entry: graded item, content-addressed snapshot", { skip: skipReason }, async (t) => {
