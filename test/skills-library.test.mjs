@@ -6,7 +6,6 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
 import { YAMLParseError } from "yaml";
-import { GATEWAY_ANNOTATIONS } from "./helpers/annotation-oracle.mjs";
 import { childDirs } from "./helpers/child-dirs.mjs";
 import { assertDescriptionBar } from "./helpers/description-bar.mjs";
 import { escapeRegExp } from "./helpers/escape-regexp.mjs";
@@ -506,158 +505,34 @@ test("the hebmu-cluster-slurm skill is self-authored and carries the fixed-scrip
 	);
 });
 
-// The gateway tool names in prose follow the annotation oracle (spec
-// #122, #120's candidate 2): the oracle's fourth consumer. #121 closed
-// the machine chain — wire, listing, typed-tool asserts, stub, pin; this
-// is the prose half. The skill, the README, and the glossary name the
-// gateway's tools inside claims (which calls prompt, which never do),
-// and a flipped or renamed row must reach those sentences the way it
-// already reaches the stub. Pinned: extracted name and classification
-// sets. Not pinned: claim semantics — a passage can name the right tools
-// and lie about them (#122's recorded residual). The anchors are the
-// claim-shaped enumerations, not line numbers; a reworded enumeration
-// fails until its anchor is re-pinned deliberately — the exit-code
-// table's strictness class. Prose naming gateway tools joins here in the
-// same strike that lands it.
-
-// One spelling of a backticked snake_case name — gateway tool names are
-// snake_case — shared by every extractor below; camelCase
-// (`parentToolCallId`) and hyphenated (`theta-notebook`) tokens stay
-// outside the extracts on purpose.
-const SNAKE_NAME = "[a-z][a-z0-9_]*";
-// One backticked token — the whole-token extracts below share this
-// spelling; the call-shaped scan (`name(`) keeps its own, no closing
-// backtick.
-const SNAKE_TOKEN = "`" + SNAKE_NAME + "`";
-// An enumeration's run must open the claim's remainder (leading
-// whitespace only), so an emptied passage cannot borrow a later
-// enumeration — it fails loudly instead (the review round's fix).
-const SNAKE_ENUMERATION = new RegExp(
-	"^(?:" + SNAKE_TOKEN + "(?:,\\s+(?:and\\s+)?" + SNAKE_TOKEN + ")*)",
-);
-// Sorted: every comparison below is a deepEqual against a sorted oracle
-// set.
-const snakeBackticked = (text) =>
-	[...text.matchAll(new RegExp(SNAKE_TOKEN, "g"))].map((match) => match[0].slice(1, -1)).sort();
-
-// An anchor's loss is a re-pin, never a silent pass — the shared tail of
-// every anchor-gone failure below.
-const ANCHOR_CHANGED = " — the anchor wording changed; re-pin it deliberately";
-
-// The enumeration a claim introduces ("every destructive gateway call —
-// `a`, `b`, and `c`"): the claim text first, then the run it opens.
-const claimEnumeration = (text, claim, surface) => {
-	const at = text.indexOf(claim);
-	assert.ok(at !== -1, `${surface}: the claim "${claim.trim()}" is gone${ANCHOR_CHANGED}`);
-	const run = text.slice(at + claim.length).replace(/^\s+/, "").match(SNAKE_ENUMERATION);
-	assert.ok(run, `${surface}: no backticked enumeration opens "${claim.trim()}"${ANCHOR_CHANGED}`);
-	return snakeBackticked(run[0]);
-};
-
-// The parenthetical that hands a claim its names ("Read-only calls
-// (`a`, `b`) run without prompts"): the anchor is the phrase after the
-// closing paren.
-const parentheticalBefore = (text, after, surface) => {
-	const match = text.match(new RegExp(`\\(([^)]*)\\) ${escapeRegExp(after)}`));
-	assert.ok(match, `${surface}: the parenthetical before "${after}" is gone${ANCHOR_CHANGED}`);
-	return snakeBackticked(match[1]);
-};
-
-// The oracle's classified name sets, sorted — the equality targets.
-const namesWhere = (owns) =>
-	GATEWAY_ANNOTATIONS.filter(owns).map((row) => row.name).sort();
-
-// Nothing may survive the predicate: offenders fail loudly, comma-joined
-// — the shared shape of every empty-filter assert below (call-shaped
-// existence, the subset claims, composition, Tier-2). The predicate
-// rides the call site, so the membership polarity stays visible there.
-const assertEmptyWhere = (names, where, message) => {
-	const offenders = names.filter(where);
-	assert.deepEqual(offenders, [], `${message}: ${offenders.join(", ")}`);
-};
-
-test("the gateway tool names in prose agree with the annotation oracle", async () => {
-	const destructive = namesWhere((row) => row.annotations.destructiveHint);
-	const readOnly = namesWhere((row) => row.annotations.readOnlyHint);
-	const known = new Set(GATEWAY_ANNOTATIONS.map((row) => row.name));
-
-	const { markdown: skill } = await loadSkill("theta-compute");
-
-	// Call-shaped existence, whole file: every `tool(` instruction names
-	// a tool the oracle knows, so a rename or removal stops teaching
-	// stale calls (six today).
-	const callShaped = [...skill.matchAll(new RegExp("`(" + SNAKE_NAME + ")\\(", "g"))].map(
-		(match) => match[1],
-	);
-	assertEmptyWhere(
-		callShaped,
-		(name) => !known.has(name),
-		"theta-compute: call-shaped names no oracle tool knows",
-	);
-
-	// Completeness claims: the enumeration that claims to name the whole
-	// set equals the oracle set — a fourth destructive tool or a fifth
-	// read-only one crosses here the same way a rename does.
-	const gateSet = claimEnumeration(skill, "destructive gateway call — ", "theta-compute gate section");
-	assert.deepEqual(
-		gateSet,
-		destructive,
-		`theta-compute: the destructive enumeration is not the oracle's destructive set (${destructive.join(", ")})`,
-	);
-
-	const monitoringSet = parentheticalBefore(skill, "and staging run without", "theta-compute gate section");
-	assert.deepEqual(
-		monitoringSet,
-		readOnly,
-		`theta-compute: the read-only enumeration is not the oracle's readOnly set (${readOnly.join(", ")})`,
-	);
-
-	const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
-	assert.deepEqual(
-		parentheticalBefore(readme, "prompt you for confirmation", "README gateway setup"),
-		destructive,
-		`README: the confirmation parenthetical is not the oracle's destructive set (${destructive.join(", ")})`,
-	);
-
+// The confirm set in prose follows the script gate's own file (spec
+// #221): the gate exports SCRIPT_CONFIRM_SET, and the prose that names
+// the confirmed pair must agree with it, the way the fixed-scripts
+// skill's pins above already cross-check the same set. The surviving
+// gate-level prose is the GLOSSARY's Script gate entry. The anchor is
+// the claim's opening, not a line number: a reworded claim fails until
+// it is re-pinned deliberately, the exit-code table's strictness class.
+// Prose naming the confirmed pair joins here in the same strike that
+// lands it.
+test("the script gate's confirmed pair in prose agrees with SCRIPT_CONFIRM_SET", async () => {
 	const glossary = await readFile(new URL("../GLOSSARY.md", import.meta.url), "utf8");
-	const submitGateEntry = glossaryEntry(glossary, "Submit gate");
-	assert.ok(submitGateEntry, "GLOSSARY: the Submit gate entry is gone");
-	assert.deepEqual(
-		claimEnumeration(submitGateEntry, "destructive calls — ", "GLOSSARY Submit gate entry"),
-		destructive,
-		`GLOSSARY: the confirm-set enumeration is not the oracle's destructive set (${destructive.join(", ")})`,
-	);
-
-	// Example claims: passages that name some destructive tools without
-	// claiming the whole set — every name they carry must still be one.
-	// (An emptied claim fails loudly in claimEnumeration; an emptied
-	// bounds section still passes here vacuously — #122's residual.)
-	const cancelBullet = claimEnumeration(skill, "Never call ", "theta-compute poll discipline");
-	const boundsSection = /## The server-side bounds\n([\s\S]*?)(?=\n## )/.exec(skill)?.[1];
+	const entry = glossaryEntry(glossary, "Script gate");
+	assert.ok(entry, "GLOSSARY: the Script gate entry is gone");
+	const claim = "confirms the ";
+	const at = entry.indexOf(claim);
 	assert.ok(
-		boundsSection,
-		"theta-compute: the server-side bounds section is gone — the anchor heading changed",
+		at !== -1,
+		`GLOSSARY Script gate: the claim "${claim.trim()}…" is gone — the anchor wording changed; re-pin it deliberately`,
 	);
-	const boundsNames = snakeBackticked(boundsSection);
-	for (const [surface, names] of [
-		["theta-compute poll discipline", cancelBullet],
-		["theta-compute server-side bounds", boundsNames],
-	]) {
-		assertEmptyWhere(
-			names,
-			(name) => !destructive.includes(name),
-			`${surface}: names tools the oracle does not mark destructive`,
-		);
-	}
-
-	// Composition, pinned: the call-shaped mentions plus the anchored
-	// passages name every oracle row — a new tool reaches the prose in
-	// the same strike it reaches the oracle, or this names it.
-	const named = new Set([...callShaped, ...gateSet, ...monitoringSet, ...cancelBullet, ...boundsNames]);
-	assertEmptyWhere(
-		GATEWAY_ANNOTATIONS.map((row) => row.name),
-		(name) => !named.has(name),
-		"theta-compute: oracle rows no enrolled prose names — a new tool joins the prose in the same strike",
+	const pair = /^\s*`([a-z_]+)` and `([a-z_]+)` fixed scripts/.exec(entry.slice(at + claim.length));
+	assert.ok(
+		pair,
+		"GLOSSARY Script gate: no backticked confirmed-pair enumeration opens the claim — re-pin it deliberately",
+	);
+	assert.deepEqual(
+		[pair[1], pair[2]].map((name) => `${name}.py`).sort(),
+		[...SCRIPT_CONFIRM_SET].sort(),
+		"GLOSSARY Script gate: the confirmed pair the prose names is not the script gate's confirm set",
 	);
 });
 
@@ -678,7 +553,8 @@ const TIER2_INFRA_NAMES = [
 ];
 
 test("no Tier-2 infra skills ship", () => {
-	assertEmptyWhere(shipped, (name) => TIER2_INFRA_NAMES.includes(name), "Tier-2 infra skills must not ship");
+	const offenders = shipped.filter((name) => TIER2_INFRA_NAMES.includes(name));
+	assert.deepEqual(offenders, [], `Tier-2 infra skills must not ship: ${offenders.join(", ")}`);
 });
 
 // Glossary discipline, with GLOSSARY.md as the single source of truth: the
@@ -700,8 +576,6 @@ const scanSurfaces = [
 	"skills/theta-lit-search/references/arxiv.md",
 	"skills/theta-lit-search/references/semantic-scholar.md",
 	"skills/theta-notebook/SKILL.md",
-	// The gateway skill carries the compute doctrine and its headwords.
-	"skills/theta-compute/SKILL.md",
 	// The HEBMU-first compute path's skill carries the fixed-script and
 	// script-gate headwords' working vocabulary.
 	"skills/hebmu-cluster-slurm/SKILL.md",
@@ -750,9 +624,6 @@ const scanSurfaces = [
 	// resync.md carries the vendoring headwords' working vocabulary
 	// (Vendored skill, Provenance header, Re-sync).
 	"docs/agents/resync.md",
-	// extensions/submit-gate.ts carries the Submit gate headword's working
-	// vocabulary — the confirm dialog's title and the refusal/drift reasons.
-	"extensions/submit-gate.ts",
 	// extensions/plan-review-gate.ts carries the Plan-review gate headword's
 	// working vocabulary — the dialog title, the durable-approval rule, and
 	// the refusal reasons (spec #203).

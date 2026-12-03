@@ -1,13 +1,13 @@
 {
 	"scenario": "notebook",
-	"sessionPreHead": "3cf3e82bc326d6dba795f58188372716b02dc616",
-	"landedHead": "3cf3e82bc326d6dba795f58188372716b02dc616",
+	"sessionPreHead": "0b4f1fb09751f243e42f4d01f6a671852e20fd5c",
+	"landedHead": "0b4f1fb09751f243e42f4d01f6a671852e20fd5c",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
-		"advertisement": "adaee78758f749d8754406d402511a7dba0c597b13efe1298f02de9d025c9a2f",
-		"skill:theta-notebook": "b124dfd690e3c58c95bf8a8be7a291abd4a62ce27b9a57156093601baa55af3e",
-		"extensions": "06363f7b344180b3897bed9f0801e791925d8df3cfec625d1e47d8494f710a92",
-		"project-context": "acd6756fa207f503825cdb4a059eb0df328bd0ab1396c6e1a4b236b62f07fd3e"
+		"advertisement": "13799397fd050f7b1d07e64ddeff5b1c6e741280adfa16143ed9003166ce78d6",
+		"skill:theta-notebook": "7a5f9429745bd529aa4cab6b3e4865c9dd4194ea2d0d2e5bb41b84b2d7c3373f",
+		"extensions": "aafbccab63e047779fad33761e668a29d1d4dd4a3f593ec120f6ac4ff66c84c4",
+		"project-context": "d1438362a3716bc4bffc66329adbc83f006583626fe883fa711c406e1bf372cc"
 	}
 }

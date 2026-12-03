@@ -9,7 +9,7 @@
 // Execute cannot cross unconfirmed there. Ported from the M5 S0 live
 // leg's driver (the pattern docs/agents/dogfood.md records).
 //
-// Usage: node rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> "<prompt>" [allow|deny]
+// Usage: node rpc-driver.mjs [--cwd <dir>] [--no-sandbox] [--no-mcp] <checkout> <sessionDir> "<prompt>" [allow|deny]
 // Environment: RIG_PROVIDER, RIG_MODEL (the session's provider and model —
 // the rig runner passes what it launched with), RIG_TIMEOUT (the outer GNU
 // timeout bound; the inner backstop fires only past it, so the outer 124
@@ -29,6 +29,10 @@
 // the rig's Docker legs never do — there is no OS sandbox in the container,
 // and the checkout is the session cwd there by construction.
 //
+// --no-mcp (spec #221) takes no pairing — it does not depend on the spawn
+// shape the way --no-sandbox does. It is pi's one-run MCP disable, for a
+// keyed host leg whose evidence must show no MCP registrations.
+//
 // The wrapper that launches this driver owns the exit-status file: this
 // driver's own exit code mirrors pi's, and on SIGTERM (GNU timeout's first
 // signal) it exits 124 so the wrapper records the timeout sentinel.
@@ -44,17 +48,25 @@ import { SESSION_FILES } from "../../scripts/session-evidence.mjs";
 // must pass that discovery the way run.mjs's help path does.
 const argv = process.argv.slice(2);
 if (argv.length === 0) {
-	console.log("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> <prompt> [allow|deny]");
+	console.log("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] [--no-mcp] <checkout> <sessionDir> <prompt> [allow|deny]");
 	process.exit(0);
 }
 // --cwd <dir> follows the rig runner's own flag convention and may sit
 // anywhere in argv; everything else stays positional.
 let sessionCwd;
 let noSandbox = false;
+let noMcp = false;
 const positional = [];
 for (let i = 0; i < argv.length; i++) {
 	if (argv[i] === "--no-sandbox") {
 		noSandbox = true;
+		continue;
+	}
+	if (argv[i] === "--no-mcp") {
+		// pi's one-run MCP disable: a keyed host leg whose evidence must
+		// show no MCP registrations (spec #221's live criterion) without
+		// touching the operator's user-level mcp.json.
+		noMcp = true;
 		continue;
 	}
 	if (argv[i] !== "--cwd") {
@@ -70,7 +82,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 const [checkout, sessionDir, prompt, gateAnswer = "allow"] = positional;
 if (!checkout || !sessionDir || !prompt) {
-	console.error("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> <prompt> [allow|deny]");
+	console.error("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] [--no-mcp] <checkout> <sessionDir> <prompt> [allow|deny]");
 	process.exit(2);
 }
 // The flag modifies only the direct `pi -e` spawn, so a bare checkout-cwd
@@ -99,7 +111,17 @@ for (const key of Object.keys(childEnv)) {
 	if (key.startsWith("ANTHROPIC_") || key.startsWith("PI_")) delete childEnv[key];
 }
 
-const sessionArgs = ["--mode", "rpc", "--provider", provider, "--model", model, "--session-dir", sessionDir];
+const sessionArgs = [
+	"--mode",
+	"rpc",
+	...(noMcp ? ["--no-mcp"] : []),
+	"--provider",
+	provider,
+	"--model",
+	model,
+	"--session-dir",
+	sessionDir,
+];
 const spawnOpts = { stdio: ["pipe", "pipe", "pipe"], env: childEnv };
 // The spawn shape follows the cwd (spec #164): from the checkout, the
 // launcher's own `--dev` anchor vouches for it; in an arbitrary project
@@ -170,7 +192,7 @@ child.stdout.on("data", (chunk) => {
 });
 
 function handle(record) {
-	// A gate's confirm — the submit gate's or the plan-review gate's:
+	// A gate's confirm — the script gate's or the plan-review gate's:
 	// answer with the configured verdict. The stacked gates may ask from
 	// interleaved calls; each request carries its own id, and each answer
 	// matches it.

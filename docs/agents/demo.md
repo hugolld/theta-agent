@@ -14,9 +14,10 @@ note (D1–D6); this doc is the repo's build and runbook surface.
 - **English throughout** — output, notebook text, code. Slides and
   narration may be Chinese; the product surface stays English.
 - **The cluster leg is optional.** The demo script runs complete without
-  it. Enabling the leg requires the deployed compute gateway on the login
-  node — owner-run verification, the gateway README's phase-0 recipe; the
-  leg adds the submit-gate confirm, poll, fetch, and job-record path —
+  it. Enabling the leg needs the researcher's own SSH access — the
+  `hebmu-cluster-slurm` fixed scripts, the default compute route
+  (ADR 0010), driven through the connection config file's two facts; the
+  leg adds the script-gate confirm, poll, fetch, and job-record path —
   and, when it rides the research loop, the plan-review confirm first
   (spec #204: the loop's stop between Design and Execute).
 - **The demo runs in tmux on the login node, in the standing allocation's
@@ -28,10 +29,11 @@ note (D1–D6); this doc is the repo's build and runbook surface.
   every allocation fails under the cap). The session's environment is
   prepared once: a uv-managed Python 3.12 venv in the checkout, first on
   PATH (the compute node's system python predates the connector scripts'
-  3.11 floor), and a loopback forward from the compute node to the
-  login-node gateway, raised before the session boots — pi registers MCP
-  servers at session start only. No laptop or VPN dependency for the live
-  run.
+  3.11 floor). No laptop or VPN dependency for the live run. (The
+  2026-11-19 rehearsal additionally raised a loopback forward to the
+  then-deployed gateway before the session booted — pi registers MCP
+  servers at session start only; that route retired at spec #221, and the
+  fixed-script leg needs no forward.)
 - **The recording is part of the demo.** Rehearse in the clean-room rig;
   carry an asciinema capture and an exported-HTML session as the fallback
   for any live-run failure.
@@ -106,11 +108,11 @@ live run is the same script on the standing allocation's compute node
     2026-11-19 rehearsal predates this beat, so a re-rehearsal on the
     deployed checkout owes the script its timing.
  3. /notebook — the provenance trail: entries, grades, dates
- 4. OPTIONAL cluster leg — theta-compute: stage → submit (the submit
-    gate confirms) → poll → fetch → the job record lands in the notebook
-    (graded re-executed). SKIP PATH: if the gateway is down or the queue
-    is hostile, narrate from the roadmap card and move on — the script
-    is complete without it.
+ 4. OPTIONAL cluster leg — hebmu-cluster-slurm: stage → submit (the
+    script gate confirms) → poll → fetch → the job record lands in the
+    notebook (graded re-executed). SKIP PATH: if the cluster is
+    unreachable or the queue is hostile, narrate from the roadmap card
+    and move on — the script is complete without it.
  5. /roadmap — the web workbench (M7b), the cloud deployment study,
     M8 packaging
  6. /export <path> — the self-contained HTML transcript, sent to the

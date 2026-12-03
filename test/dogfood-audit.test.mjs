@@ -1571,17 +1571,38 @@ function invNamesToLocs(names, hostDir) {
 // test/expected-skills.json so the two cannot drift — the auditor requires
 // every shipped skill to be advertised, so each new skill extends each
 // fixture's skills section (the event structure stays the real capture's).
+// The golden transcripts are real captures from when the gateway skill
+// shipped; their staged repo is the checkout state those sessions ran
+// against, not this one. The audit checks advertisement identity — name
+// plus on-disk location — and never advertised bytes, so the retired
+// skill (theta-compute, spec #221) stages as a committed identity stub
+// beside the historical inventory entry.
+const GOLDEN_RETIRED_SKILL = "theta-compute";
+
 function goldenInventoryRepo(t) {
 	const realExpected = JSON.parse(
 		fs.readFileSync(path.resolve("test", "expected-skills.json")),
 	);
-	return goldenRepo(t, {
+	const expectedSkills = {
+		vendored: realExpected.vendored,
+		"self-authored": [...realExpected["self-authored"], GOLDEN_RETIRED_SKILL],
+	};
+	const repo = goldenRepo(t, {
 		skills: [
 			...realExpected.vendored.map((s) => s.name),
 			...realExpected["self-authored"],
 		],
-		expectedSkills: realExpected,
+		expectedSkills,
 	});
+	const stubDir = path.join(repo, "skills", GOLDEN_RETIRED_SKILL);
+	fs.mkdirSync(stubDir, { recursive: true });
+	fs.writeFileSync(
+		path.join(stubDir, "SKILL.md"),
+		"retired at spec #221 — identity stub for historical captures\n",
+	);
+	execSync("git add -A", { cwd: repo });
+	execSync("git commit -qm retired-skill-identity-stub", { cwd: repo });
+	return fs.realpathSync(repo);
 }
 
 // Golden transcript substitution, shared by the real-capture fixtures:

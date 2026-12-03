@@ -9,7 +9,7 @@ with ids sequenced per type so later entries can link to them. An entry that
 carries evidence stores the evidence source's structured output verbatim as
 its content-addressed snapshot -- a theta-lit-search `--json` output (the
 connector's final output: already redacted, already dated; raw HTTP bodies
-are never kept) or an assembled theta-compute job record (M4, ADR 0004). A
+are never kept) or an assembled compute job record (M4, ADR 0004). A
 grade is required exactly when evidence is recorded, and the observation
 entry carries it as its own field: a grade rates the source, never the
 researcher's judgment -- that judgment is the confidence entry type, and the
@@ -52,7 +52,7 @@ source claim). `--on` and `--supports` must name a hypothesis entry already
 in the notebook.
 
 `--job-record` records a compute run: the evidence item is the job record
-the session assembles from the theta-compute answers -- job ID, gateway,
+the session assembles from the compute backend's answers -- job ID, gateway,
 run name, template (null for a raw submit), argument digest, final state,
 observed date, and the artifact manifest when the artifacts were fetched
 (paths and sizes, never file contents). It is mutually exclusive with
@@ -290,7 +290,7 @@ def build_parser() -> Parser:
 	parser.add_argument(
 		"--job-record",
 		metavar="PATH|-",
-		help="path to an assembled theta-compute job record (one run's "
+		help="path to an assembled compute job record (one run's "
 		"answers: job ID, gateway, template, argument digest, artifact "
 		"manifest, final state), or - to read it from stdin; the evidence "
 		"item recording a compute run; mutually exclusive with --evidence",
@@ -519,9 +519,9 @@ def refuse_manifest_contents(where: str) -> NoReturn:
 def validate_manifest(artifacts: object, run_name: str) -> dict:
 	"""The fetched-artifact manifest of a job record, validated.
 
-	The gateway's fetch answer carries each file's bytes base64-encoded; the
-	job record keeps the manifest shape only -- paths and sizes -- so a
-	snapshot never re-stores payloads the cluster already holds. The
+	A fetch answer can carry each file's bytes base64-encoded or a streamed
+	archive; the job record keeps the manifest shape only -- paths and sizes
+	-- so a snapshot never re-stores payloads the cluster already holds. The
 	manifest's run, when named, must be the record's own run.
 	"""
 	if not isinstance(artifacts, dict):
@@ -571,10 +571,10 @@ def validate_manifest(artifacts: object, run_name: str) -> dict:
 
 
 def parse_job_record(text: str) -> dict:
-	"""Validate the assembled gateway job record and extract the item fields.
+	"""Validate the assembled compute job record and extract the item fields.
 
 	The mirror of parse_evidence for the compute path (ADR 0004): the record
-	the session assembles from the theta-compute answers must carry the job's
+	the session assembles from the compute backend's answers must carry the job's
 	identity in full -- job ID, gateway, run name, template (null for a raw
 	submit), argument digest, final state -- and the day the state was
 	observed, which rides through as the item's retrieval date. Typed shape
@@ -582,7 +582,7 @@ def parse_job_record(text: str) -> dict:
 	validated by validate_manifest.
 	"""
 	payload = read_payload(
-		text, "--job-record", "an assembled theta-compute job record"
+		text, "--job-record", "an assembled compute job record"
 	)
 	source = field_str(
 		payload, "gateway", "--job-record lacks a non-empty string 'gateway'"

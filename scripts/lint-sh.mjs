@@ -10,9 +10,8 @@ import { pathToFileURL } from "node:url";
 
 // Argued exceptions (the PROSE_EXCEPTIONS pattern in the glossary tests):
 // each names why the unpiped arm of the exit-status rule applies instead.
-// Empty since spec #222 retired the gateway tree — the deploy script and
-// the probe script were the two entries; an exception argues its place
-// here, beside the list that names it.
+// The set is empty today; an exception argues its place here, beside the
+// list that names it.
 const SHELL_EXCEPTIONS = new Set();
 
 // The textual approximation: a code line carrying `|` (outside the `||`

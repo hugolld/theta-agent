@@ -5,15 +5,18 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 /**
  * The gate framework (spec #95 → #203): the shared pieces of the package's
  * tool-gating extensions — the decision vocabulary, the check stack, the
- * verdict type, the gate log's line shape and sink — extracted from
- * submit-gate.ts on its second use, the plan-review gate. This module is a
- * library, not an extension: it lives under `extensions/lib/`, a directory
- * pi's extension discovery skips (no index file, no pi manifest), so no
- * session loads it as an extension. Each gate keeps its own specifics (its
- * trigger surface, its checks, its result mapping) and takes the
- * framework's two disciplines: a verdict ends the stack and every refusal
- * carries a reason, and the log is the audit trail, never the gate — a
- * log-write failure never changes the decision.
+ * verdict type, the gate log's line shape and sink — extracted from the
+ * original submit gate on its second use, the plan-review gate. (The
+ * submit gate itself retired at spec #221 with the cluster-side gateway;
+ * the script gate and the plan-review gate are the framework's
+ * instances.) This module is a library, not an extension: it lives under
+ * `extensions/lib/`, a directory pi's extension discovery skips (no index
+ * file, no pi manifest), so no session loads it as an extension. Each
+ * gate keeps its own specifics (its trigger surface, its checks, its
+ * result mapping) and takes the framework's two disciplines: a verdict
+ * ends the stack and every refusal carries a reason, and the log is the
+ * audit trail, never the gate — a log-write failure never changes the
+ * decision.
  */
 
 /**

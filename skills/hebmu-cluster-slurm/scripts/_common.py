@@ -3,8 +3,9 @@
 
 The directive allow-list, the ceilings, and the regexes are ported from the
 compute gateway's command guard and Slurm wrappers
-(gateway/theta_compute/guard.py, slurm.py) rather than imported: the skill
-ships as its own tree, without the gateway. Every shape check is a
+(github.com/hugolld/theta-compute, theta_compute/guard.py and slurm.py)
+rather than imported: the skill ships as its own tree, without the
+gateway. Every shape check is a
 fullmatch -- under `match`, a `$` anchor also sits before a trailing newline.
 
 Exit codes -- the documented contract (see each script's docstring and SKILL.md):
@@ -120,9 +121,9 @@ _MEM_TO_MB = {"": 1.0, "K": 1 / 1024, "M": 1.0, "G": 1024.0, "T": 1024.0**2, "P"
 #: hours:minutes:seconds, each optionally under a days- prefix.
 _WALLTIME = re.compile(r"(?:(\d+)-)?(\d+)(?::(\d+))?(?::(\d+))?")
 
-#: The gateway's deploy-time ceilings, as constants: gateway/theta_compute/
-#: config.py carries the same defaults, and the suite's drift pin holds the
-#: two homes equal.
+#: The gateway's deploy-time ceilings, as constants, ported from its
+#: config.py (github.com/hugolld/theta-compute); parity is an owner check
+#: at re-port time -- no test reads both sources.
 DEFAULT_PARTITIONS = ("cpu",)
 MAX_WALLTIME_SECONDS = 86400
 MAX_MEM_MB = 65536

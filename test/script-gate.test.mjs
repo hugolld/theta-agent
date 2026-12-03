@@ -9,7 +9,7 @@ import { tempDir } from "./helpers/temp-dir.mjs";
 // The script gate's suite. The test drives the extension's real handler —
 // loaded through jiti, the loader pi runs extensions with — with a stub
 // confirm on the handler context and an injectable gate-log sink, exactly
-// as the submit gate's suite does. The matcher is a pure function over the
+// as the plan-review gate's suite does. The matcher is a pure function over the
 // command text, so it gets its own table of pins: the runs that flag under
 // every interpreter and path form, the mentions that pass, the near-misses
 // the name regex refuses, and the recall-first bias pinned honestly where
@@ -330,7 +330,7 @@ test("every non-bash call passes through ungated", async () => {
 	for (const [toolName, input] of [
 		["read", { path: "scripts/submit.py" }],
 		["write", { path: "scripts/submit.py", content: "#!/usr/bin/env python3\n" }],
-		["mcp__theta_compute__submit_job", { run_name: "af3" }],
+		["mcp__some_server__some_tool", {}],
 		["theta_plan_review", { planPath: ".theta/plans/2026-12-02-af3.md" }],
 		// the nested caller itself: the gate judges the bash call it issues
 		["codemode", { script: 'tools.bash({ command: "python3 scripts/submit.py" })' }],

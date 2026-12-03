@@ -4,7 +4,7 @@ description: Theta's HEBMU-first compute path - five fixed scripts (stage, submi
 allowed-tools: Read Bash
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   authorship: self-authored
 ---
 
@@ -17,9 +17,11 @@ shell sits between the script and SSH; the model shapes the arguments, the
 scripts shape everything the cluster sees. Jobs live in Slurm, and the job
 record in the project notebook is the handle a later session resumes from.
 
-The compute gateway (`theta-compute`) stays the route for a deployment that
-needs its server-side bounds and audit line. When that gateway is registered
-in a session, use its skill instead — never mix the two paths for one run.
+The compute gateway (`theta-compute`, hosted separately at
+github.com/hugolld/theta-compute) stays the route for a deployment that
+needs its server-side bounds and audit line. When that gateway is
+registered in a session, follow the deployment's own documentation
+instead — never mix the two paths for one run.
 
 ## Before the first call
 

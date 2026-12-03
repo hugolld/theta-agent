@@ -19,7 +19,9 @@ import { isPlanPath, planRevisionOf } from "./lib/plan-object.ts";
  * The plan-review gate (spec #203): the research loop's stop between
  * Design and Execute, enforced as the second instance of the M5 gate
  * framework — fail-closed, revision-bound, and logged in the same session
- * dir `gate.jsonl` as the submit gate, one ledger rendering both. The
+ * dir `gate.jsonl` as the script gate, one ledger rendering both. (The
+ * submit gate, the framework's original instance, retired at spec #221
+ * with the cluster-side gateway.) The
  * loop's doctrine calls this tool (`theta_plan_review`) at the stop,
  * passing the plan object's recorded path; the pipeline-predicate
  * alternative was considered and set aside (no predicate catches inline

@@ -19,10 +19,10 @@ test("the witness passes on the stop approved through its confirm", () => {
 });
 
 test("the witness reads only the stop tool's lines", () => {
-	// A gateway-bearing capture's log carries the submit gate's lines too;
-	// a refused submit there is that gate's record, not the stop's.
+	// A capture's log carries the script gate's lines too; a refused
+	// submit there is that gate's record, not the stop's.
 	assert.equal(
-		stopWitnessFailure(log(line("confirm", "refused", "mcp__theta_compute__submit_job"), line("confirm", "approved"))),
+		stopWitnessFailure(log(line("confirm", "refused", "bash"), line("confirm", "approved"))),
 		undefined,
 	);
 });
@@ -57,7 +57,7 @@ test("the witness reds on a drift line for the stop", () => {
 
 test("the witness reds when no stop was decided", () => {
 	assert.match(stopWitnessFailure(""), /does not carry the stop's approval through its dialog/);
-	assert.match(stopWitnessFailure(log(line("confirm", "refused", "mcp__theta_compute__submit_job"))), /does not carry/);
+	assert.match(stopWitnessFailure(log(line("confirm", "refused", "bash"))), /does not carry/);
 });
 
 test("the witness reds on a log that is not valid JSONL", () => {

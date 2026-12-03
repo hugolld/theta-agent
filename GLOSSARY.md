@@ -41,7 +41,7 @@ One dated append to the project notebook; one of five types — hypothesis, meth
 _Avoid_: provenance record, run receipt
 
 **Evidence item**:
-A recorded source with its retrieval details and content-addressed snapshot; the snapshot is the connector's structured output or, since M4, the compute gateway's assembled job record.
+A recorded source with its retrieval details and content-addressed snapshot; the snapshot is the connector's structured output or, since M4, a compute run's assembled job record.
 _Avoid_: evidence package, citation record
 
 **Evidence grade**:
@@ -57,7 +57,7 @@ The artifact bundle a dogfood or adversarial run leaves in its session dir — t
 _Avoid_: evidence folder, session bundle
 
 **Compute gateway**:
-The MCP server (theta-compute) on the cluster's login node wrapping the Slurm CLI; enforcement — path sandbox, command guard, audit line — stays server-side. M4 ships it.
+The MCP server (theta-compute) deployed cluster-side, wrapping the Slurm CLI; enforcement — path sandbox, command guard, audit line — stays server-side. ADR 0004 ships it; the gateway lives in its own repository, github.com/hugolld/theta-compute, since spec #222, and since spec #221 the theta side's default compute route is the fixed scripts (ADR 0010).
 _Avoid_: compute daemon, job server
 
 **Command guard**:
@@ -73,23 +73,23 @@ The deploy-time directory the compute gateway loads its typed tools' job templat
 _Avoid_: template cache, template store
 
 **Gateway skill**:
-The Theta-owned skill carrying the compute doctrine for the gateway route — when to stage, submit, poll, fetch, and record — while the model calls the compute gateway's tools directly; no wrapper scripts. The HEBMU-first compute path carries the same doctrine in the fixed scripts' own skill.
+The skill that carried the compute doctrine for the gateway route — when to stage, submit, poll, fetch, and record — while the model called the compute gateway's tools directly; no wrapper scripts. It retired at spec #221 with the gateway's client surface — no skill ships for the gateway route — and the HEBMU-first compute path carries the same lifecycle in the fixed scripts' own skill.
 _Avoid_: compute connector, wrapper skill
 
 **Job record**:
-The evidence item a compute job appends to the project notebook as a method entry: job ID, gateway, template, argument digest, artifact manifest, final state. The `gateway` field names the backend that ran the job — the compute gateway, or the fixed scripts' skill since ADR 0010 — so one recorder and one auditor serve both routes.
+The evidence item a compute job appends to the project notebook as a method entry: job ID, gateway, template, argument digest, artifact manifest, final state. The `gateway` field names the backend that ran the job — the compute gateway, or the fixed scripts' skill (`hebmu-cluster-slurm`) since ADR 0010 — so one recorder and one auditor serve both routes.
 _Avoid_: run receipt, job receipt
 
 **Submit gate**:
-The permission extension that confirms the compute gateway's destructive calls — `submit_job`, `cancel_job`, and `run_alphafold3`, the confirm set the gateway's own MCP annotations must agree with (a disagreement is drift and refuses loudly) — before they reach the gateway; read-only gateway tools run ungated. A stacked gate framework since M5 S2: confirms from interleaved calls stay safe (pi 1.4.0's concurrent-dialog fix is the floor), and a nested (codemode) call carries its `parentToolCallId` into the prompt, the refusal, and the gate log — one JSONL line per gated decision, written beside the session transcript.
+The permission extension (retired at spec #221 with the compute gateway's client surface) that confirmed the gateway's destructive calls — `submit_job`, `cancel_job`, and `run_alphafold3`, the confirm set the gateway's own MCP annotations had to agree with (a disagreement was drift and refused loudly) — before they reached the gateway. Its machinery lives on in the stacked gate framework (M5 S2): confirms from interleaved calls stay safe (pi 1.4.0's concurrent-dialog fix is the floor), and a nested (codemode) call carries its `parentToolCallId` into the prompt, the refusal, and the gate log — one JSONL line per gated decision, written beside the session transcript. The script gate and the plan-review gate are the framework's instances now.
 _Avoid_: approval gate, consent prompt
 
 **Submit capability**:
-The compute gateway's deploy-time hold on job creation — `on` by default; while `off`, `submit_job` and `run_alphafold3` answer a hard refusal (a HOLD audit line) and `cancel_job` with the read-only tools stay in service. The state rides the deploy env (`theta-compute.env` on the cluster), so restarts keep it by construction. ADR 0006 ships it.
+The compute gateway's deploy-time hold on job creation — `on` by default; while `off`, `submit_job` and `run_alphafold3` answer a hard refusal (a HOLD audit line) and `cancel_job` with the read-only tools stay in service. The state rides the deploy env (`theta-compute.env` on the cluster), so restarts keep it by construction. ADR 0006 ships it; the gateway lives in its own repository since spec #222.
 _Avoid_: kill switch, maintenance mode, feature flag
 
 **Submit ceiling**:
-The compute gateway's per-principal rolling bound on job creation — the deploy env names how many submits (`submit_job`, `run_alphafold3`) one principal may spend per rolling window (20 an hour by default); the count derives from the audit log itself, and past the bound the call answers a throttled refusal (a THROTTLE audit line) naming principal, count, and window. M5 ships it.
+The compute gateway's per-principal rolling bound on job creation — the deploy env names how many submits (`submit_job`, `run_alphafold3`) one principal may spend per rolling window (20 an hour by default); the count derives from the audit log itself, and past the bound the call answers a throttled refusal (a THROTTLE audit line) naming principal, count, and window. M5 ships it; the gateway lives in its own repository since spec #222.
 _Avoid_: quota, spend cap
 
 **Clean-room rig**:
@@ -105,7 +105,7 @@ A run that outlives its process — turns committed to storage before they are s
 _Avoid_: persistent session, background run
 
 **Tool policy**:
-The compute gateway's per-tool enforcement record — annotations, job-creating, guard — co-located with each tool's definition and read by the audit middleware, the hold and throttle bounds, and the boundary tests; a mismatch between policy and registered surface refuses at boot. Spec #116 ships it.
+The compute gateway's per-tool enforcement record — annotations, job-creating, guard — co-located with each tool's definition and read by the audit middleware, the hold and throttle bounds, and the boundary tests; a mismatch between policy and registered surface refuses at boot. Spec #116 ships it; the gateway lives in its own repository since spec #222.
 _Avoid_: tool set, policy table, tool registry
 
 **Eval suite**:

@@ -398,7 +398,7 @@ test("rpc driver refuses --cwd misuse cleanly", async (t) => {
 	const usage = spawnSync(process.execPath, [driverPath, "--cwd", checkout], { encoding: "utf8" });
 	assert.equal(usage.status, 2);
 	assert.ok(
-		usage.stderr.includes("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] <checkout> <sessionDir> <prompt> [allow|deny]"),
+		usage.stderr.includes("usage: rpc-driver.mjs [--cwd <dir>] [--no-sandbox] [--no-mcp] <checkout> <sessionDir> <prompt> [allow|deny]"),
 		`usage line must name --cwd: ${usage.stderr}`,
 	);
 

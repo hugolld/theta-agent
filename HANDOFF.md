@@ -134,7 +134,6 @@ the same strike that lands the new path.
   HEBMU-first)
 - ADR 0006 — server-held submit capability (stays with the MCP repo)
 - `hugolld/theta-compute` — the MCP gateway's repository (its README owns
-  the deploy surface)
-- `skills/theta-compute/SKILL.md` — current MCP gateway doctrine
+  the deploy surface; the theta-side gateway skill retired at spec #221)
 - `docs/agents/connector-scripts.md` — invariants the SSH scripts must
   meet
