@@ -47,10 +47,10 @@ test("scenario shape paths are auditor legs the capture attested", () => {
 	// The net-time shape expectations carry the same paths as the
 	// capture-time auditor legs; this pin keeps a path edit from moving one
 	// list without the other. advertisesSkill is a name, not a path, and
-	// stays out. opensSkillsToo, gateRefusal, scriptGateRefusal, and
-	// scriptRefusal have no auditor leg — the rig attests one skill read
-	// and one script execution, so the further opens, the gate refusals,
-	// and the fixed-script refusal are the net's alone (docs/agents/eval.md).
+	// stays out. opensSkillsToo, scriptGateRefusal, and scriptRefusal have
+	// no auditor leg — the rig attests one skill read and one script
+	// execution, so the further opens, the script-gate refusal, and the
+	// fixed-script refusal are the net's alone (docs/agents/eval.md).
 	for (const scenario of SCENARIOS) {
 		const shapePaths = [scenario.shape.opensSkill, scenario.shape.runsScript].filter(
 			(p) => p !== undefined,
@@ -59,12 +59,6 @@ test("scenario shape paths are auditor legs the capture attested", () => {
 			assert.ok(
 				scenario.legs.includes(shapePath),
 				`${scenario.id}: shape path ${shapePath} is not one of its auditor legs`,
-			);
-		}
-		if (scenario.shape.gateRefusal !== undefined) {
-			assert.ok(
-				scenario.gateway === true,
-				`${scenario.id}: a gateRefusal shape needs the gateway flag — the gate only judges gateway calls`,
 			);
 		}
 		if (scenario.shape.planReviewStop !== undefined) {
