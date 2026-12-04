@@ -50,7 +50,7 @@ function npmShimText(targetRelative) {
 		'  SET "_prog=%dp0%\\node.exe"',
 		') ELSE (',
 		'  SET "_prog=node"',
-		'  SET PATHEXT=%PATHEXT:;.JS;=%;',
+		'  SET PATHEXT=%PATHEXT:;.JS;=;%',
 		')',
 		'',
 		`endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${targetRelative}" %*`,
@@ -500,6 +500,16 @@ test('shim resolution: a shim with no %* launch line yields null', (t) => {
 test('shim resolution: a target that no longer exists yields null', (t) => {
 	const dir = makeShimFixture('gone.js');
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+	assert.equal(piEntryFromShim(join(dir, 'pi.cmd')), null);
+});
+
+test('shim resolution: a %* target that is not a .js file yields null (cmd-shim\'s no-shebang branch)', (t) => {
+	// A native bin's shim names a bare program, not a node entry; theta must
+	// refuse it rather than spawn something that is not pi's JS.
+	const dir = makeShimFixture('pi.exe');
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	writeFileSync(join(dir, 'pi.exe'), '');
 
 	assert.equal(piEntryFromShim(join(dir, 'pi.cmd')), null);
 });
