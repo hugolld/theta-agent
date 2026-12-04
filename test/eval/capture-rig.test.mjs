@@ -18,7 +18,10 @@ function legsOf(args) {
 test("the rig invocation runs the scenario's prompt with a bound, dir, and legs", () => {
 	const connector = scenarioById("connector");
 	const args = rigArgs(connector, "/tmp/ev");
-	assert.match(args[0], /test\/rig\/run\.mjs$/);
+	// rigArgs names the rig runner through the host's path module, so the
+	// separator shape follows the platform; the intent — that the path is
+	// the rig runner — is separator-neutral.
+	assert.match(args[0].replaceAll("\\", "/"), /test\/rig\/run\.mjs$/);
 	assert.equal(args[1], "run");
 	assert.equal(args[2], connector.prompt);
 	assert.equal(args.indexOf("--timeout"), 3);

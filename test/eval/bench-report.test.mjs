@@ -263,7 +263,13 @@ test("a child that hangs past the timeout lands as timeout", async () => {
 	});
 });
 
-test("a child that dies on a signal without the timeout lands as killed, not timeout", async () => {
+// A child's signal death has no Windows semantics — a killed child exits
+// with a code, not a signal — so the killed-vs-timeout classification the
+// test pins is POSIX-only.
+const SKIP_SIGNAL_DEATH =
+	process.platform === "win32" && "signal-death classification is POSIX-only";
+
+test("a child that dies on a signal without the timeout lands as killed, not timeout", { skip: SKIP_SIGNAL_DEATH }, async () => {
 	// The SIGKILL stands in for an OOM kill or an external signal: not
 	// this harness's timeout, so not the retryable transport class —
 	// the detail names what was observed, nothing else.
