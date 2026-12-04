@@ -1,7 +1,9 @@
 // Tests for bin/theta.mjs — the theta launcher.
 // Seams under test (agreed up front): launch, --dev, exit-code propagation,
-// help, pi-missing (ENOENT), and the pi version guard.
-// The "pi" binary is stubbed with a /bin/sh script on a controlled PATH.
+// help, pi-missing (ENOENT), the pi version guard, the Windows pi.cmd
+// resolution (bin/lib/pi-entry.mjs), and the POSIX signal seams.
+// pi is stubbed on a controlled PATH: a /bin/sh script on POSIX, and an
+// npm-shaped pi.cmd plus a node script on Windows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
@@ -19,13 +21,58 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { piEntryFromShim, resolvePiEntry } from '../bin/lib/pi-entry.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const launcher = join(root, 'bin', 'theta.mjs');
-const skipOnWindows = process.platform === 'win32';
+const isWindows = process.platform === 'win32';
+// Tests that skip on Windows exercise POSIX mechanisms: the exec bit, POSIX
+// signal delivery, and the signal-death exit convention.
+const skipOnWindows = isWindows;
+// The Windows shim refusal is a Windows-mechanism seam.
+const skipOnPosix = !isWindows;
+
+// The exact .cmd template npm's cmd-shim emits for a bin whose target has a
+// `node` shebang (cmd-shim/lib/index.js, the longProg branch) — CRLF line
+// endings included.
+function npmShimText(targetRelative) {
+	return [
+		'@ECHO off',
+		'GOTO start',
+		':find_dp0',
+		'SET dp0=%~dp0',
+		'EXIT /b',
+		':start',
+		'SETLOCAL',
+		'CALL :find_dp0',
+		'',
+		'IF EXIST "%dp0%\\node.exe" (',
+		'  SET "_prog=%dp0%\\node.exe"',
+		') ELSE (',
+		'  SET "_prog=node"',
+		'  SET PATHEXT=%PATHEXT:;.JS;=%;',
+		')',
+		'',
+		`endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${targetRelative}" %*`,
+	].join('\r\n');
+}
 
 function makeStubPiDir(version, exitCode = 0) {
 	const dir = mkdtempSync(join(tmpdir(), 'theta-test-bin-'));
+	if (isWindows) {
+		// npm-shaped: pi.cmd resolves to a JS entry the launcher spawns with node.
+		writeFileSync(
+			join(dir, 'pi-stub.js'),
+			[
+				"const { writeFileSync } = require('node:fs');",
+				"if (process.argv[2] === '--version') { console.log('" + version + "'); process.exit(0); }",
+				"if (process.env.PI_STUB_RECORD) writeFileSync(process.env.PI_STUB_RECORD, process.argv.slice(2).join('\\n') + '\\n');",
+				`process.exit(${exitCode});`,
+			].join('\n'),
+		);
+		writeFileSync(join(dir, 'pi.cmd'), npmShimText('pi-stub.js'));
+		return dir;
+	}
 	const script = [
 		'#!/bin/sh',
 		'if [ "$1" = "--version" ]; then',
@@ -69,15 +116,22 @@ function normalizeArg(arg) {
 	return arg;
 }
 
-test('launch seam: runs pi -e <pkgRoot> and passes remaining args through untouched', { skip: skipOnWindows }, (t) => {
+// Arguments that a shell round-trip would corrupt: spaces, % expansion, and a
+// cmd.exe metacharacter. The P0 launch shape must deliver them byte-identical.
+const TRICKY_ARGS = ['5% agarose', 'a & b', 'has space'];
+
+test('launch seam: runs pi -e <pkgRoot> and passes remaining args through untouched', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
 
-	const result = runTheta(['hello.txt', '--flag', 'x'], { pathDir: binDir, record });
+	const result = runTheta(['hello.txt', '--flag', 'x', ...TRICKY_ARGS], { pathDir: binDir, record });
 
 	assert.equal(result.status, 0, `stderr: ${result.stderr}`);
-	assert.deepEqual(recordedArgs(record).map(normalizeArg), ['-e', root, 'hello.txt', '--flag', 'x'].map(normalizeArg));
+	assert.deepEqual(
+		recordedArgs(record).map(normalizeArg),
+		['-e', root, 'hello.txt', '--flag', 'x', ...TRICKY_ARGS].map(normalizeArg),
+	);
 });
 
 // A minimal theta-agent checkout fixture for --dev tests.
@@ -90,7 +144,7 @@ function makeDevCheckout() {
 	return dir;
 }
 
-test('launch seam: --dev from the launcher\'s own checkout uses the cwd as the -e source', { skip: skipOnWindows }, (t) => {
+test('launch seam: --dev from the launcher\'s own checkout uses the cwd as the -e source', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
@@ -102,7 +156,7 @@ test('launch seam: --dev from the launcher\'s own checkout uses the cwd as the -
 	assert.deepEqual(recordedArgs(record).map(normalizeArg), ['-e', root, 'find me a paper'].map(normalizeArg));
 });
 
-test('launch seam: --dev in a directory matching $THETA_DEV_ROOT is allowed', { skip: skipOnWindows }, (t) => {
+test('launch seam: --dev in a directory matching $THETA_DEV_ROOT is allowed', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
@@ -115,7 +169,7 @@ test('launch seam: --dev in a directory matching $THETA_DEV_ROOT is allowed', { 
 	assert.deepEqual(recordedArgs(record).map(normalizeArg), ['-e', devCwd, 'find me a paper'].map(normalizeArg));
 });
 
-test('launch seam: exits with the exit code of the spawned pi', { skip: skipOnWindows }, (t) => {
+test('launch seam: exits with the exit code of the spawned pi', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2', 3);
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 
@@ -124,7 +178,7 @@ test('launch seam: exits with the exit code of the spawned pi', { skip: skipOnWi
 	assert.equal(result.status, 3);
 });
 
-test('help seam: --help prints usage, exits 0, and never spawns pi', { skip: skipOnWindows }, (t) => {
+test('help seam: --help prints usage, exits 0, and never spawns pi', (t) => {
 	const emptyDir = makeEmptyDir();
 	t.after(() => rmSync(emptyDir, { recursive: true, force: true }));
 
@@ -136,7 +190,7 @@ test('help seam: --help prints usage, exits 0, and never spawns pi', { skip: ski
 	}
 });
 
-test('ENOENT seam: with no pi on PATH, prints the exact install message and exits 1', { skip: skipOnWindows }, (t) => {
+test('ENOENT seam: with no pi on PATH, prints the exact install message and exits 1', (t) => {
 	const emptyDir = makeEmptyDir();
 	t.after(() => rmSync(emptyDir, { recursive: true, force: true }));
 
@@ -147,6 +201,19 @@ test('ENOENT seam: with no pi on PATH, prints the exact install message and exit
 		result.stderr.trim(),
 		'pi not found. Install it with: npm install -g @earendil-works/pi-coding-agent',
 	);
+});
+
+test('ENOENT seam: a .cmd on PATH theta cannot parse refuses with the npm-shim message', { skip: skipOnPosix }, (t) => {
+	const binDir = makeEmptyDir();
+	t.after(() => rmSync(binDir, { recursive: true, force: true }));
+	// A shim from another generator: exists, but names no %* target.
+	writeFileSync(join(binDir, 'pi.cmd'), '@ECHO off\r\nnode "%~dp0\\no-target-here"\r\n');
+
+	const result = runTheta(['anything'], { pathDir: binDir });
+
+	assert.equal(result.status, 1);
+	assert.match(result.stderr, /could not resolve pi's JS entry/);
+	assert.match(result.stderr, /npm install -g @earendil-works\/pi-coding-agent/);
 });
 
 test('ENOENT seam: a non-executable pi on PATH reports the spawn error, not "not found"', { skip: skipOnWindows }, (t) => {
@@ -162,7 +229,7 @@ test('ENOENT seam: a non-executable pi on PATH reports the spawn error, not "not
 	assert.doesNotMatch(result.stderr, /pi not found/);
 });
 
-test('version-guard seam: pi below 1.4.0 warns on stderr but still launches', { skip: skipOnWindows }, (t) => {
+test('version-guard seam: pi below 1.4.0 warns on stderr but still launches', (t) => {
 	const binDir = makeStubPiDir('pi 1.3.4');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
@@ -175,7 +242,7 @@ test('version-guard seam: pi below 1.4.0 warns on stderr but still launches', { 
 	assert.deepEqual(recordedArgs(record).map(normalizeArg), ['-e', root, 'task'].map(normalizeArg));
 });
 
-test('version-guard seam: pi at or above 1.4.0 launches with no warning', { skip: skipOnWindows }, (t) => {
+test('version-guard seam: pi at or above 1.4.0 launches with no warning', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
@@ -187,7 +254,7 @@ test('version-guard seam: pi at or above 1.4.0 launches with no warning', { skip
 	assert.deepEqual(recordedArgs(record).map(normalizeArg), ['-e', root, 'task'].map(normalizeArg));
 });
 
-test('version-guard seam: a 1.4.0 prerelease (e.g. 1.4.0-rc.1) warns — SemVer places it below 1.4.0', { skip: skipOnWindows }, (t) => {
+test('version-guard seam: a 1.4.0 prerelease (e.g. 1.4.0-rc.1) warns — SemVer places it below 1.4.0', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.0-rc.1');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
@@ -199,7 +266,7 @@ test('version-guard seam: a 1.4.0 prerelease (e.g. 1.4.0-rc.1) warns — SemVer 
 	assert.match(result.stderr, /1\.4\.0-rc\.1/);
 });
 
-test('management-command seam: pi management commands run without the -e preload', { skip: skipOnWindows }, (t) => {
+test('management-command seam: pi management commands run without the -e preload', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
@@ -210,7 +277,7 @@ test('management-command seam: pi management commands run without the -e preload
 	assert.deepEqual(recordedArgs(record), ['list']);
 });
 
-test('management-command seam: every documented pi management command is passed through', { skip: skipOnWindows }, (t) => {
+test('management-command seam: every documented pi management command is passed through', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 
@@ -222,7 +289,7 @@ test('management-command seam: every documented pi management command is passed 
 	}
 });
 
-test('management-command seam: --dev before a management command still drops --dev and passes the command through', { skip: skipOnWindows }, (t) => {
+test('management-command seam: --dev before a management command still drops --dev and passes the command through', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const record = join(binDir, 'record.txt');
@@ -336,7 +403,7 @@ function closeOf(child) {
 	return new Promise((resolve) => child.on('close', (status, signal) => resolve({ status, signal })));
 }
 
-test('--dev validation seam: --dev in a foreign directory is rejected even when its manifest spoofs the theta-agent name', { skip: skipOnWindows }, (t) => {
+test('--dev validation seam: --dev in a foreign directory is rejected even when its manifest spoofs the theta-agent name', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const foreignDir = mkdtempSync(join(tmpdir(), 'theta-test-spoof-'));
@@ -355,7 +422,7 @@ test('--dev validation seam: --dev in a foreign directory is rejected even when 
 	assert.ok(!existsSync(join(binDir, 'record.txt')), 'pi must not be launched for a spoofed --dev cwd');
 });
 
-test('--dev validation seam: --dev in an unrelated directory without THETA_DEV_ROOT fails with a clear error', { skip: skipOnWindows }, (t) => {
+test('--dev validation seam: --dev in an unrelated directory without THETA_DEV_ROOT fails with a clear error', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const emptyDir = makeEmptyDir();
@@ -367,7 +434,7 @@ test('--dev validation seam: --dev in an unrelated directory without THETA_DEV_R
 	assert.match(result.stderr, /THETA_DEV_ROOT/);
 });
 
-test('--dev validation seam: THETA_DEV_ROOT pointing elsewhere does not unlock the current directory', { skip: skipOnWindows }, (t) => {
+test('--dev validation seam: THETA_DEV_ROOT pointing elsewhere does not unlock the current directory', (t) => {
 	const binDir = makeStubPiDir('pi 1.4.2');
 	t.after(() => rmSync(binDir, { recursive: true, force: true }));
 	const elsewhere = makeDevCheckout();
@@ -400,4 +467,70 @@ test('launch-failure seam: pi disappearing between probe and launch reports the 
 
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /pi not found|failed to run pi/);
+});
+
+// --- pi.cmd resolution (bin/lib/pi-entry.mjs) -------------------------------
+// The parser runs on every platform: the npm template's backslashes normalize
+// to the host separator, so these pins hold on the POSIX and Windows legs.
+
+function makeShimFixture(target, shimText = npmShimText(target)) {
+	const dir = mkdtempSync(join(tmpdir(), 'theta-test-shim-'));
+	writeFileSync(join(dir, 'pi.cmd'), shimText);
+	return dir;
+}
+
+test('shim resolution: the npm longProg template parses to the JS entry beside the shim', (t) => {
+	const dir = makeShimFixture('pi-stub.js');
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	writeFileSync(join(dir, 'pi-stub.js'), '');
+
+	assert.equal(piEntryFromShim(join(dir, 'pi.cmd')), join(dir, 'pi-stub.js'));
+});
+
+test('shim resolution: a shim with no %* launch line yields null', (t) => {
+	const dir = makeShimFixture('pi-stub.js', '@ECHO off\r\nnode "%~dp0\\pi-stub.js"\r\n');
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	writeFileSync(join(dir, 'pi-stub.js'), '');
+
+	assert.equal(piEntryFromShim(join(dir, 'pi.cmd')), null);
+});
+
+test('shim resolution: a target that no longer exists yields null', (t) => {
+	const dir = makeShimFixture('gone.js');
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+	assert.equal(piEntryFromShim(join(dir, 'pi.cmd')), null);
+});
+
+test('shim resolution: the first pi.cmd on PATH wins — an unparseable one stops the scan', (t) => {
+	const first = makeShimFixture('x.js', '@ECHO off\r\nrem generator theta does not read\r\n');
+	const second = makeShimFixture('pi-stub.js');
+	t.after(() => rmSync(first, { recursive: true, force: true }));
+	t.after(() => rmSync(second, { recursive: true, force: true }));
+	writeFileSync(join(second, 'pi-stub.js'), '');
+
+	const resolution = resolvePiEntry([first, second]);
+
+	assert.equal(resolution.status, 'unparseable');
+	assert.equal(resolution.shim, join(first, 'pi.cmd'));
+});
+
+test('shim resolution: a PATH directory without pi.cmd is skipped', (t) => {
+	const empty = makeEmptyDir();
+	const good = makeShimFixture('pi-stub.js');
+	t.after(() => rmSync(empty, { recursive: true, force: true }));
+	t.after(() => rmSync(good, { recursive: true, force: true }));
+	writeFileSync(join(good, 'pi-stub.js'), '');
+
+	const resolution = resolvePiEntry([empty, good]);
+
+	assert.equal(resolution.status, 'resolved');
+	assert.equal(resolution.entry, join(good, 'pi-stub.js'));
+});
+
+test('shim resolution: no pi.cmd anywhere reports missing', (t) => {
+	const empty = makeEmptyDir();
+	t.after(() => rmSync(empty, { recursive: true, force: true }));
+
+	assert.deepEqual(resolvePiEntry([empty]), { status: 'missing' });
 });

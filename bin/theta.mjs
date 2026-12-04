@@ -1,13 +1,20 @@
 #!/usr/bin/env node
 // theta — launch pi with the Theta package preloaded (M1 stage A, decision T9).
 // Thin wrapper: resolve the package source, find pi, exec `pi -e <source> …`.
+// On Windows pi is a .cmd shim, which Node cannot spawn without a shell — and a
+// shell would corrupt arbitrary arguments (% expansion, metacharacters). There
+// the launcher resolves the shim's JS entry and spawns node on it directly
+// (bin/lib/pi-entry.mjs); every other platform spawns `pi` by name.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { constants as osConstants } from 'node:os';
 import process from 'node:process';
 import { realpathSync } from 'node:fs';
+import { delimiter } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolvePiEntry } from './lib/pi-entry.mjs';
 
+const isWindows = process.platform === 'win32';
 const pkgRoot = fileURLToPath(new URL('..', import.meta.url));
 
 const args = process.argv.slice(2);
@@ -28,11 +35,24 @@ if (args[0] === '-h' || args[0] === '--help') {
 	process.exit(0);
 }
 
-// Windows is deferred to milestone M8. pi ships as pi.cmd there, which cannot be
-// spawned by Node without a shell; fail with guidance instead of an EINVAL crash.
-if (process.platform === 'win32') {
-	console.error('theta does not support Windows yet (planned for milestone M8).');
-	process.exit(1);
+// Windows: spawn node on pi's JS entry, never pi.cmd (see bin/lib/pi-entry.mjs
+// for why). Anywhere else `pi` resolves through the shell-free PATH lookup.
+let piCommand = 'pi';
+let piPrefix = [];
+if (isWindows) {
+	const resolution = resolvePiEntry((process.env.PATH ?? '').split(delimiter));
+	if (resolution.status === 'unparseable') {
+		console.error(
+			`found ${resolution.shim} but could not resolve pi's JS entry from it. theta supports npm-installed pi shims; reinstall pi with: npm install -g @earendil-works/pi-coding-agent`,
+		);
+		process.exit(1);
+	}
+	if (resolution.status === 'missing') {
+		reportSpawnFailure({ code: 'ENOENT' });
+		process.exit(1);
+	}
+	piCommand = process.execPath;
+	piPrefix = [resolution.entry];
 }
 
 let source = pkgRoot;
@@ -79,10 +99,9 @@ const MANAGEMENT_COMMANDS = new Set([
 ]);
 const isManagementCommand = args.length > 0 && MANAGEMENT_COMMANDS.has(args[0]);
 
-const piBin = 'pi';
 const piArgs = isManagementCommand ? args : ['-e', source, ...args];
 
-const probe = spawnSync(piBin, ['--version'], { encoding: 'utf8' });
+const probe = spawnSync(piCommand, [...piPrefix, '--version'], { encoding: 'utf8' });
 if (probe.error) {
 	reportSpawnFailure(probe.error);
 	process.exit(1);
@@ -108,25 +127,29 @@ if (versionMatch) {
 
 // Launch pi asynchronously so launcher-directed signals reach the child instead
 // of killing theta and orphaning pi.
-const child = spawn(piBin, piArgs, { stdio: 'inherit' });
+const child = spawn(piCommand, [...piPrefix, ...piArgs], { stdio: 'inherit' });
 child.on('error', (err) => {
 	reportSpawnFailure(err);
 	process.exit(1);
 });
 
-// Forward catchable termination signals aimed at theta to pi, then mirror pi's
-// own exit once it terminates.
-for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
-	process.on(signal, () => {
-		if (!child.killed) child.kill(signal);
+// Windows has no POSIX signal delivery: there is nothing to forward and no
+// signal-death exit code to mirror, so both live behind the platform guard.
+if (!isWindows) {
+	// Forward catchable termination signals aimed at theta to pi, then mirror pi's
+	// own exit once it terminates.
+	for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+		process.on(signal, () => {
+			if (!child.killed) child.kill(signal);
+		});
+	}
+	process.on('SIGPIPE', () => {
+		// theta's stdout/stderr are pi's; ignore SIGPIPE and let pi decide.
 	});
 }
-process.on('SIGPIPE', () => {
-	// theta's stdout/stderr are pi's; ignore SIGPIPE and let pi decide.
-});
 
 child.on('close', (code, signal) => {
-	if (signal) {
+	if (signal && !isWindows) {
 		// Match the shell convention: a signal death exits 128 + signal number.
 		process.exit(128 + signalNumberOf(signal));
 	}
@@ -145,6 +168,6 @@ function reportSpawnFailure(err) {
 	if (err.code === 'ENOENT') {
 		console.error('pi not found. Install it with: npm install -g @earendil-works/pi-coding-agent');
 	} else {
-		console.error(`failed to run pi (${piBin}): ${err.message}`);
+		console.error(`failed to run pi (${piCommand}): ${err.message}`);
 	}
 }
