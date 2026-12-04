@@ -187,11 +187,13 @@ test("the image input is available but not required: one committed asset, first 
 });
 
 // The figure asset's committed bytes are the oracle, and its regeneration
-// goes through a renderer whose output differs byte-wise on Windows (the
-// multibyte bytes mangle through the runner's code page). The committed
-// asset is what consumers read; only the equality check is platform-bound.
+// emits a zlib deflate stream that is not byte-identical across platforms
+// (the committed asset matches the linux renderer; the Windows renderer's
+// stream is two bytes shorter). The generator is geometry-only — no text,
+// no locale — so nothing textual can drift; the equality check itself is
+// the platform-bound part.
 const SKIP_FIGURE_REGEN =
-	process.platform === "win32" && "the regeneration renders platform-bound bytes";
+	process.platform === "win32" && "the deflate stream is not byte-identical across platforms";
 
 test("the committed figure equals a regeneration — an edit to it is deliberate, never silent", { skip: SKIP_FIGURE_REGEN }, async () => {
 	const { renderFigure } = await import("./assets/make-figure.mjs");
