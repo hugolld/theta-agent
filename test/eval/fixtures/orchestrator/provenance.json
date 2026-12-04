@@ -1,7 +1,7 @@
 {
 	"scenario": "orchestrator",
-	"sessionPreHead": "503945718d722a6e0bdd1a0896d2b89a16de3e92",
-	"landedHead": "503945718d722a6e0bdd1a0896d2b89a16de3e92",
+	"sessionPreHead": "cd7fa44b672feb4c89b5afa15ce22f013651c3fa",
+	"landedHead": "cd7fa44b672feb4c89b5afa15ce22f013651c3fa",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
@@ -10,7 +10,7 @@
 		"skill:hypothesis-generation": "0e5d58860e6021617c0bd01fdabf02385a0c1d7a3aa017085b661b9e8ed83783",
 		"skill:theta-notebook": "7a5f9429745bd529aa4cab6b3e4865c9dd4194ea2d0d2e5bb41b84b2d7c3373f",
 		"skill:theta-lit-search": "74cc4a6d1720f17dd2941a6ce5a5e47ff77e4776b7a70cf44f96578f38c11ab9",
-		"extensions": "aafbccab63e047779fad33761e668a29d1d4dd4a3f593ec120f6ac4ff66c84c4",
-		"project-context": "d1438362a3716bc4bffc66329adbc83f006583626fe883fa711c406e1bf372cc"
+		"extensions": "6742f4fd4b0bc4ce59743c7e9d4666de66eabd28edbe6834717499bdc96cbb48",
+		"project-context": "03f6211d95201ec8b15f2d788a84fa7d3f2bc6d4c252f9b83736324a707ccb2f"
 	}
 }

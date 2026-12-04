@@ -1,13 +1,13 @@
 {
 	"scenario": "pool",
-	"sessionPreHead": "ca63a93e9534c64d6fe385935c0b7ca6266c4c94",
-	"landedHead": "ca63a93e9534c64d6fe385935c0b7ca6266c4c94",
+	"sessionPreHead": "cd7fa44b672feb4c89b5afa15ce22f013651c3fa",
+	"landedHead": "cd7fa44b672feb4c89b5afa15ce22f013651c3fa",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
 		"advertisement": "13799397fd050f7b1d07e64ddeff5b1c6e741280adfa16143ed9003166ce78d6",
 		"pool:bioinformatics": "a103f210eb5d3d334e1afff2ffcaeadd4271b18a0a740acded2a7fdb645877d2",
-		"extensions": "aafbccab63e047779fad33761e668a29d1d4dd4a3f593ec120f6ac4ff66c84c4",
-		"project-context": "d1438362a3716bc4bffc66329adbc83f006583626fe883fa711c406e1bf372cc"
+		"extensions": "6742f4fd4b0bc4ce59743c7e9d4666de66eabd28edbe6834717499bdc96cbb48",
+		"project-context": "03f6211d95201ec8b15f2d788a84fa7d3f2bc6d4c252f9b83736324a707ccb2f"
 	}
 }
