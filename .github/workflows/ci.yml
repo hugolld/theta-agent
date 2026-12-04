@@ -26,3 +26,52 @@ jobs:
       - run: npm run lint:sh
       - run: npm run typecheck
       - run: npm pack --dry-run
+
+  verify-win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+      # The platform-independent subset (spec #232), enumerated explicitly:
+      # every path here is a test that runs for real on Windows — no Docker,
+      # no rig, no bash, no POSIX-only stub (the launcher's pi stub is a
+      # /bin/sh script; findPython() tries python3* names that do not exist
+      # on Windows runners, so the python-spawning tests would skip and
+      # prove nothing). A test joins this list only by naming it here, so
+      # the list diff is the proof of intent; the linux leg keeps every
+      # test it runs today.
+      - run: >
+          node --test --test-timeout=120000
+          test/check-strike.test.mjs
+          test/demo-prompts.test.mjs
+          test/dogfood-audit.test.mjs
+          test/drill-scratch.test.mjs
+          test/eslint-rules.test.mjs
+          test/lint-sh.test.mjs
+          test/manifest.test.mjs
+          test/model-routing.test.mts
+          test/notebook-cards.test.mjs
+          test/notebook-command.test.mjs
+          test/plan-review-gate.test.mjs
+          test/roadmap-command.test.mjs
+          test/script-gate.test.mjs
+          test/skill-pool.test.mjs
+          test/skills-library.test.mjs
+          test/stale-stage.test.mjs
+          test/strike-teardown.test.mjs
+          test/theta-theme.test.mjs
+          test/eval/bench-grade.test.mjs
+          test/eval/bench-report.test.mjs
+          test/eval/bench-tasks.test.mjs
+          test/eval/capture-guard.test.mjs
+          test/eval/capture-land.test.mjs
+          test/eval/capture-rig.test.mjs
+          test/eval/leak-sweep.test.mjs
+          test/eval/normalize.test.mjs
+          test/eval/replay-net.test.mjs
+          test/eval/shape.test.mjs
+          test/eval/surfaces.test.mjs
