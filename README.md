@@ -59,7 +59,7 @@ built as a [pi package](https://pi.dev) rather than a monolithic fork:
 
 Theta works today as a pi package from a checkout. The staged plan (M7–M8)
 grows it into a standalone `theta` application with pi embedded as the core
-engine — macOS and Linux first, Windows later.
+engine — on macOS, Linux, and Windows (the Windows launcher landed in M8).
 
 ## Roadmap
 
