@@ -41,14 +41,6 @@ jobs:
           node-version: 22.19.0
           cache: npm
       - run: npm ci
-      # TEMPORARY (spec #233 measurement): a real npm-installed pi so the P0
-      # integration prototype runs against npm's own pi.cmd. Removed together
-      # with test/proto-s4.test.mjs once the evidence is recorded.
-      - name: proto install real pi
-        shell: bash
-        run: |
-          npm install -g @earendil-works/pi-coding-agent
-          echo "$(npm prefix -g)" >> "$GITHUB_PATH"
       # The platform-independent subset (spec #232), enumerated explicitly:
       # every path here is a test that runs for real on Windows — no Docker,
       # no rig, no bash, no unguarded POSIX-only stub (findPython() tries
@@ -82,7 +74,6 @@ jobs:
           test/strike-teardown.test.mjs
           test/theta-launcher.test.mjs
           test/theta-theme.test.mjs
-          test/proto-s4.test.mjs
           test/eval/bench-grade.test.mjs
           test/eval/bench-report.test.mjs
           test/eval/bench-tasks.test.mjs
