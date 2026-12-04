@@ -30,6 +30,11 @@ jobs:
   verify-win:
     runs-on: windows-latest
     steps:
+      # Windows runners default to core.autocrlf=true, which converts LF to
+      # CRLF on checkout and changes the bytes every digest pin and text pin
+      # in the suite reads. The leg tests the committed bytes, not the
+      # runner's line-ending policy.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
