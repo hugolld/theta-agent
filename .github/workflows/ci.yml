@@ -43,15 +43,17 @@ jobs:
       - run: npm ci
       # The platform-independent subset (spec #232), enumerated explicitly:
       # every path here is a test that runs for real on Windows — no Docker,
-      # no rig, no bash, no POSIX-only stub (the launcher's pi stub is a
-      # /bin/sh script; findPython() tries python3* names that do not exist
-      # on Windows runners, so the python-spawning tests would skip and
-      # prove nothing). dogfood-audit is excluded: its fixtures and
-      # assertions ride the dev auditor's path shapes, which are POSIX-bound
+      # no rig, no bash, no unguarded POSIX-only stub (findPython() tries
+      # python3* names that do not exist on Windows runners, so the
+      # python-spawning tests would skip and prove nothing). dogfood-audit is excluded: its fixtures
+      # and assertions ride the dev auditor's path shapes, which are POSIX-bound
       # (short-path containment, separator printing, symlink privilege) —
       # porting that auditor is dev-side, out of this milestone. A test
       # joins this list only by naming it here, so the list diff is the
       # proof of intent; the linux leg keeps every test it runs today.
+      # theta-launcher joined at spec #233: its pi stub is platform-aware
+      # (npm-shaped pi.cmd + node script on Windows) and its POSIX-only
+      # seams (exec bit, signals, 128+n exits) skip by platform guard.
       - run: >
           node --test --test-timeout=120000
           test/check-strike.test.mjs
@@ -70,6 +72,7 @@ jobs:
           test/skills-library.test.mjs
           test/stale-stage.test.mjs
           test/strike-teardown.test.mjs
+          test/theta-launcher.test.mjs
           test/theta-theme.test.mjs
           test/eval/bench-grade.test.mjs
           test/eval/bench-report.test.mjs
