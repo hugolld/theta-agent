@@ -136,3 +136,10 @@ test("the theta.ts handover: /roadmap is the single roadmap home — no roadmap 
 		"the stale next-milestone notify line returned to /theta",
 	);
 });
+
+// S3 bite proof (spec #232): a deliberately failing assertion that runs
+// only on Windows — the linux leg skips it, the Windows leg reds. Reverted
+// in the next commit; both CI runs are the proof the leg bites.
+test("S3 bite: the Windows leg fails while linux skips this", { skip: process.platform !== "win32" }, () => {
+	assert.ok(false, "deliberate S3 bite proof — see the revert commit");
+});
