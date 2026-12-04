@@ -168,6 +168,9 @@ test("pi's extension discovery loads every shipped extension and reports no issu
 	assert.deepEqual(
 		result.extensions
 			.map((extension) => nodePath.relative(root, extension.path))
+			// the separator shape follows the host's path module; the
+			// set of files discovery loads is the pin, not its shape
+			.map((relative) => relative.replaceAll("\\", "/"))
 			.sort(),
 		[
 			"extensions/model-routing.ts",

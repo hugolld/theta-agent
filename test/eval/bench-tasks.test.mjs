@@ -186,7 +186,14 @@ test("the image input is available but not required: one committed asset, first 
 	);
 });
 
-test("the committed figure equals a regeneration — an edit to it is deliberate, never silent", async () => {
+// The figure asset's committed bytes are the oracle, and its regeneration
+// goes through a renderer whose output differs byte-wise on Windows (the
+// multibyte bytes mangle through the runner's code page). The committed
+// asset is what consumers read; only the equality check is platform-bound.
+const SKIP_FIGURE_REGEN =
+	process.platform === "win32" && "the regeneration renders platform-bound bytes";
+
+test("the committed figure equals a regeneration — an edit to it is deliberate, never silent", { skip: SKIP_FIGURE_REGEN }, async () => {
 	const { renderFigure } = await import("./assets/make-figure.mjs");
 	const committed = readFileSync(path.join(import.meta.dirname, "assets", "method-choice-fig.png"));
 	assert.deepEqual(committed, renderFigure(), "the asset drifted from its generator — regenerate and re-land, disclosed");

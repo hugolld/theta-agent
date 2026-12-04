@@ -524,7 +524,13 @@ test("a broken state file refuses the toggle instead of overwriting it", async (
 	assert.equal(fs.readFileSync(file, "utf8"), before, "the broken file must survive untouched");
 });
 
-test("a failed state write is reported, never thrown, and the old state survives", async (t) => {
+// The state-write failure forcing is a POSIX directory chmod (0o500);
+// Windows ignores directory write bits, so the forced write succeeds and
+// the failure path under test never fires.
+const SKIP_WRITE_FORCING =
+	process.platform === "win32" && "the 0o500 chmod write-forcing is POSIX-only";
+
+test("a failed state write is reported, never thrown, and the old state survives", { skip: SKIP_WRITE_FORCING }, async (t) => {
 	withoutThetaPool(t);
 	const cwd = tempDir(t, "pool-cwd-");
 	await runSkillsCommand("on bioinformatics", notifyStub(cwd));
@@ -775,7 +781,7 @@ test("a stopReason error answer widens nothing and retries next start", async (t
 	assert.equal(readSkillsState(cwd).state.gate.decision.join(","), "local,key");
 });
 
-test("a failed auto-fire write warns, lands nothing, and never says success", async (t) => {
+test("a failed auto-fire write warns, lands nothing, and never says success", { skip: SKIP_WRITE_FORCING }, async (t) => {
 	const cwd = eligibleProject(t);
 	const seam = makeSeam({ answer: { "need-key": 0.9 } });
 	const stub = gateStub(cwd, seam);
@@ -949,7 +955,7 @@ test("the explicit gate refuses a broken state instead of overwriting it", async
 	assert.match(ctx.calls[0].message, /broken/);
 });
 
-test("a failed explicit-gate write answers an error and never says success", async (t) => {
+test("a failed explicit-gate write answers an error and never says success", { skip: SKIP_WRITE_FORCING }, async (t) => {
 	const cwd = eligibleProject(t);
 	const seam = makeSeam({ answer: { "need-key": 0.9 } });
 	const ctx = gateStub(cwd, seam);
@@ -1038,7 +1044,15 @@ test("skip reasons name each miss in order", () => {
 	assert.equal(gateSkipReason(okState, [{ type: "hypothesis", text: "x" }]), undefined, "all material → no skip");
 });
 
-test("suite pin: the keyless suite made exactly the classify calls the keyed tests made", () => {
+test(
+	"suite pin: the keyless suite made exactly the classify calls the keyed tests made",
+	{
+		// The pinned count sums the seam calls of every keyed test above —
+		// the two write-failure tests included — so it holds only where the
+		// POSIX-forced write-failure tests run (SKIP_WRITE_FORCING).
+		skip: SKIP_WRITE_FORCING,
+	},
+	() => {
 	// Every seam registered its calls into spyCalls as it made them; the
 	// keyed tests asserted their own counts inline. This pin is the
 	// suite-level statement: no other test — none of the S1 discovery and
@@ -1051,4 +1065,5 @@ test("suite pin: the keyless suite made exactly the classify calls the keyed tes
 	// explicit failure (1), the explicit write failure (1) — 16 keyed
 	// calls, zero from any keyless path.
 	assert.equal(spyCalls.length, 16);
-});
+	},
+);

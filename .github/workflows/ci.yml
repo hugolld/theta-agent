@@ -46,14 +46,16 @@ jobs:
       # no rig, no bash, no POSIX-only stub (the launcher's pi stub is a
       # /bin/sh script; findPython() tries python3* names that do not exist
       # on Windows runners, so the python-spawning tests would skip and
-      # prove nothing). A test joins this list only by naming it here, so
-      # the list diff is the proof of intent; the linux leg keeps every
-      # test it runs today.
+      # prove nothing). dogfood-audit is excluded: its fixtures and
+      # assertions ride the dev auditor's path shapes, which are POSIX-bound
+      # (short-path containment, separator printing, symlink privilege) —
+      # porting that auditor is dev-side, out of this milestone. A test
+      # joins this list only by naming it here, so the list diff is the
+      # proof of intent; the linux leg keeps every test it runs today.
       - run: >
           node --test --test-timeout=120000
           test/check-strike.test.mjs
           test/demo-prompts.test.mjs
-          test/dogfood-audit.test.mjs
           test/drill-scratch.test.mjs
           test/eslint-rules.test.mjs
           test/lint-sh.test.mjs
