@@ -19,7 +19,7 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { piEntryFromShim, resolvePiEntry } from '../bin/lib/pi-entry.mjs';
 
@@ -109,10 +109,12 @@ function recordedArgs(record) {
 		.filter((line) => line.length > 0);
 }
 
-// macOS resolves /var → /private/var in the child's cwd; normalize path-like
-// args on both sides so expected and recorded values compare equal.
+// Path-like args go through realpath on every platform: macOS resolves
+// /var → /private/var in the child's cwd, and a URL-derived root keeps a
+// trailing separator that process.cwd() drops on Windows. Comparing through
+// one canonical form on both sides absorbs both.
 function normalizeArg(arg) {
-	if (arg.startsWith('/') && existsSync(arg)) return realpathSync(arg);
+	if (isAbsolute(arg) && existsSync(arg)) return realpathSync(arg).replace(/[\\/]+$/, '');
 	return arg;
 }
 

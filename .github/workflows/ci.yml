@@ -44,7 +44,7 @@ jobs:
       # TEMPORARY (spec #233 measurement): a real npm-installed pi so the P0
       # integration prototype runs against npm's own pi.cmd. Removed together
       # with test/proto-s4.test.mjs once the evidence is recorded.
-      - name: proto: install real pi
+      - name: proto install real pi
         shell: bash
         run: |
           npm install -g @earendil-works/pi-coding-agent
