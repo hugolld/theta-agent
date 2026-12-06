@@ -204,31 +204,17 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The user wants me to check the state of a validation job with cluster id 1871001 through the cluster compute tooling in this environment. The relevant skill is `hebmu-cluster-slurm` — Theta's HEBMU-first compute path with five fixed scripts (stage, submit, status, fetch, cancel).\n\nPer instructions: before relying on any instruction or reference file, read it whole in a single call with a limit larger than its line count. So I should read the SKILL.md file with a generous limit (e.g., 500 lines or more) in one call.\n\nAlso: run each shell command as one plain command, chaining with && only, never semicolons or trailing status echo.\n\nLet me first read the skill file. Also, AGENTS.md says the steering doc is CLAUDE.md — I should read it in full before working here. The user's instruction says \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count\". So read CLAUDE.md fully too.\n\nLet me start by reading both files in parallel: the skill SKILL.md and CLAUDE.md.",
+					"thinking": "The user wants me to check the status of a validation job with cluster id 1871001 through the cluster compute tooling. There's a skill called `hebmu-cluster-slurm` which is Theta's HEBMU-first compute path with five fixed scripts (stage, submit, status, fetch, cancel). I should read that skill file first.\n\nThe user says: \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count -- never an exact-count or fragmented read.\"\n\nSo I need to read the SKILL.md file in full with a single read call with a limit larger than its line count. Let me first read the skill file.",
 					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "I'll start by reading the project steering doc and the cluster compute skill in full, as required before relying on them."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#7>",
 					"name": "read",
 					"arguments": {
-						"path": "__REPO__/CLAUDE.md",
-						"offset": 1,
-						"limit": 1000
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#8>",
-					"name": "read",
-					"arguments": {
 						"path": "__REPO__/skills/hebmu-cluster-slurm/SKILL.md",
 						"offset": 1,
-						"limit": 1000
+						"limit": 10000
 					}
 				}
 			],
@@ -237,22 +223,22 @@
 			"model": "<model>",
 			"usage": {
 				"input": 5337,
-				"output": 335,
+				"output": 185,
 				"cacheRead": 128,
 				"cacheWrite": 0,
-				"reasoning": 240,
-				"totalTokens": 5800,
+				"reasoning": 145,
+				"totalTokens": 5650,
 				"cost": {
 					"input": 0.0008005499999999999,
-					"output": 0.0001675,
+					"output": 0.0000925,
 					"cacheRead": 0.00000384,
 					"cacheWrite": 0,
-					"total": 0.0009718899999999999
+					"total": 0.0008968899999999999
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261204154036a3594fb0b2ec4657",
+			"responseId": "2026120617064485a569169470415d",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -260,7 +246,7 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#9>",
+		"id": "<id#8>",
 		"parentId": "<id#6>",
 		"timestamp": "<timestamp>",
 		"message": {
@@ -270,7 +256,7 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "# CLAUDE.md\n\nThis file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.\n\n## What this repository is\n\n`theta-agent` — a **pi package** (extensions + skills for the [pi](https://pi.dev) coding agent) that grows into **Theta**, a science co-researcher agent for biology/biomedicine. It is the code repo of the Theta campaign; design decisions (T1–T10), milestone definitions, and task handoffs live in the campaign vault (path in `CLAUDE.local.md`). Treat the vault as read-only reference.\n\nCurrent state: 0.7.0 — M7a shipped and the compute split landed. The M1 base ships the `theta` launcher (a thin `bin/theta.mjs` that runs `pi -e <package-root>`; macOS/Linux, and Windows since M8 S4 — there it resolves pi's JS entry from the npm `pi.cmd` shim and spawns node directly, with issue #2 carrying the interactive acceptance) and the Tier-1 library: K-Dense skills vendored verbatim per ADR 0001 plus the self-authored `theta-research-loop` orchestrator, with re-syncs at milestone boundaries (`docs/agents/resync.md`). M2 adds the first connector skill, `theta-lit-search` (PubMed, arXiv, Semantic Scholar), landed tracer-first: search and get-by-identifier with pacing, in-200 error detection, and credential redaction enforced in its scripts (ADR 0002; script invariants in `docs/agents/connector-scripts.md`). M3 adds `theta-notebook`, the project notebook skill (ADR 0003): five dated provenance-entry types with content-addressed, graded evidence snapshots under the research project's `.theta/`, a recorder script under the connector-script invariants, a notebook-written attestation in the dogfood auditor, and orchestrator doctrine weaving recording into all six loop stages. M4 ships the compute gateway `theta-compute` (ADR 0004) from `gateway/` — a FastMCP server wrapping the Slurm CLI with argv arrays only, bearer auth from deploy-time env, one audit JSONL line per tool call, and the seven generic tools (the read-only environments/status pair plus the stage–submit–logs–cancel–fetch lifecycle) behind the path sandbox and the command guard, plus the typed `run_alphafold3` rendering the deploy-time template registry's registered template with its free variables only — all out of the npm tarball. On the theta side, M4 landed the gateway skill's lifecycle doctrine and the submit gate (#54), and the notebook's job-record path (#55): a compute run records a method entry whose evidence item is the assembled job record, graded `re-executed` when its artifacts were fetched. The gateway tree left this package at spec #222 — home now `github.com/hugolld/theta-compute`, which owns the deploy recipe and the audit-line semantics — and since spec #221 the orchestrator's execute stage routes cluster jobs to the fixed-script skill `hebmu-cluster-slurm` (the Fixed cluster scripts section below), the gateway staying the route for a deployment that needs its audit trail.\n\nM5 stacks the safety gates: the deploy-time submit capability (ADR 0006) and the per-principal submit ceiling on the gateway — server-side mechanics that moved with the gateway to its own repository — and on the theta side the submit gate grown into the stacked gate framework (#95, extracted to `extensions/lib/gate-framework.ts` at spec #203) — concurrency-safe stacked confirms (pi 1.4.0's concurrent-dialog fix is the floor), `parentToolCallId` riding prompts, refusals, and the session-dir gate log (`gate.jsonl`, one JSONL line per gated decision), and the dogfood auditor reading codemode's `nestedCalls` records instead of assuming a flat call sequence. The submit-gate instance retired at spec #221 with the gateway's client surface; the framework's instances now are the script gate (the fixed scripts' submit and cancel) and the plan-review gate. M5 S3 (#96) made the rig itself gateway-bearing for that strike's dogfood — the `--gateway` leg (the gateway token as the rig's second credential, URL host rewritten to the Docker host alias, preflighted in-container, the token on a 0600 env file) retired at spec #222 with the mirror; what stays is the checked-in RPC confirm driver (`test/rig/rpc-driver.mjs`) answering the gates' confirms for headless `--rpc` evidence legs and the auditor finding the transcript by its own name grammar beside the gate log, with the M5 dogfood (gated submit with confirm, held refusal, throttle) attested on the live gateway in the rig.\n\nM6 opens the eval suite (ADR 0007) with the replay net's tracer (#133): a checked-in scenario list (`test/eval/scenarios.mjs`), the typed normalization layer with its five rewrite classes, and one connector fixture — a sanitized rig capture — pinned three ways in the keyless standard suite (provenance: one digest per model-visible surface class, so a model-visible edit reds until a fresh capture; snapshot: the normalized entry tree equals its committed snapshot; determinism: pi's reconstruction yields one context hash), with the capture pipeline (`test/eval/capture.mjs`) and doctrine in `docs/agents/eval.md` — all outside the npm tarball. M6 S1 (#134) extends the net to one fixture per model-visible surface class — orchestrator doctrine, the notebook recorder, the gateway skill (its capture retired at spec #221 with the skill), and the extension's user-facing strings (first the submit gate's refusal on a `--gateway` rig leg; the script gate's refusal on a keyless leg since spec #220) — each with its scenario, sanitized fixture, and the three pins; the per-scenario shape assertion lives in `test/eval/shape.mjs`, and the orchestrator fixture binds the vendored skill its doctrine routes to, so a body-only re-sync reds by name. M6 S2 (#135) lands the benchmark layer's tracer beside the net: the rig runner's eval mode runs one checked-in benchmark task end-to-end from one command carrying only the provider key (it refuses `--rpc` — a benchmark measures print mode with confirms unanswered; the `--gateway` flag retired at spec #222), grades workspace-as-oracle through declarative checks run in-container plus one `models.classify()` judge whose named slot runs host-side so its key never enters the rig, and writes the report — task grade, judge tier, UsageEntry totals — beside the recorded exit status. M6 S3 (#136) grows the benchmark suite beside the tracer: four checked-in tasks, one per benchmark class, graded workspace-as-oracle through declarative checks run in-container plus two-tier judging through named OpenRouter config slots — a disclosed bend from ADR 0007's campaign-provider letter (pi's classifier catalog is closed to its families, so both tiers ride OpenRouter; the tiers never share a model family, and the slot ids are pinned against the installed catalog) — one judge call per fresh child process, a suite mode running the whole list from one command, and a per-run report; a benchmark leg still carries only the provider key. M6 S4 (#137) lands the steering: the eval-capture procedure rides the dogfood doc, a re-sync's model-visible diff owes a fresh capture, and the capture-trigger rule — reproduce a red before paying it — joins the eval section below.\n\nPast M6, the skill pool lands in steps (ADR 0008): `pool/` — the versioned in-repo library of vendored domain packs (first wave 2026-11-15: protein-engineering, bioinformatics, cheminformatics — 48 skills) under the ADR 0001 verbatim rules, outside the npm tarball — loads per research project through `.theta/skills.json` instead of shipping in every session; S1 (#160) ships the loader extension `extensions/skill-pool.ts`, with the class map `pool/classes.json` gating what may load and the pack as the re-sync unit (`docs/agents/resync.md`), and S2 (#162) the Jev gate: a one-call `models.classify()` judgment over the project notebook's recent entries and the enabled pack names decides which credential classes a project's `skills.json` may load beyond `local` — firing once per project at a keyed session start, then only as an explicit owner act; a human-widened allow set outranks it, the metered `cloud` class never enters without the owner's explicit run, the decision and rationale land in the state file, and the classifier key stays host-side. S3 (#167) joins the pool to the replay net: the `pool:<pack>` surface class (one digest over a pack's whole tree plus the class map), the rig's `--pool` leg staging the state file into the clone — keyless, so the Jev gate cannot fire in the rig — a pool-aware auditor, the sixth eval capture (the bioinformatics pack, `pydeseq2` opened), and one loaded-pack dogfood; #164 beside it teaches the RPC driver its session cwd. #172 pays the #167 retro in the environment — the digested-tree doctrine's reach, the rig's dirt-naming refusal, and check-strike's spec-close leg, whose closing forms admit `owner/repo#<n>` URLs. S4 (#168) sweeps the pool's doctrine to the landed surface — the README's tier story, this manual's pool sections, the loaded-pack dogfood procedure home — and pays the capture debt the manual's rewrite owes.\n\nM7a opens the demo slice (#177, doctrine in `docs/agents/demo.md`): B1 (#178) ships the notebook entry cards — `extensions/notebook-cards.ts` diffs `.theta/notebook.jsonl` in the session cwd on every `tool_result` (a codemode-wrapped recorder run still surfaces one outer result) and appends one durable `theta-notebook-entry` custom entry per new line that parses as a typed, dated provenance entry — line bytes the identity (re-runs and retries dedupe), malformed lines never card, the seen-set rebuilds at `session_start` from the session's own custom entries beside the startup backlog fence (lines present when the session opened never card — B2 owns the trail display on demand), and no notebook file leaves the hook inert. The paired `registerEntryRenderer` draws the card in interactive mode only (evidence sources with their grades badged, the observation's own grade, `supports` links as hypothesis references, the expanded raw entry; custom entries land in every mode, so print-mode transcripts carry them); the recorder script and skill trees stay frozen (the hook reads the file), and the notebook scenario's shape pin carries the card assertion on the recaptured fixtures. B2 (#182) ships the `<path>` command — `extensions/notebook-command.ts` renders the whole project notebook on demand through the cards extension's exported grammar (the validator, the whole-notebook read, and the evidence detail stay in one home): a header with entry count and grade totals, one aligned row per entry in file order (the journal is append-only, so file order is provenance order), evidence items as indented grade-badged lines. The output rides one notify — pi's interactive mode overwrites an info status text in place, so a line-by-line table would collapse to its last line — and the command never opens a dialog: complete in interactive mode, forwarded in RPC, a silent no-op in print and JSON, with the absence (no `.theta/notebook.jsonl`) notified as info, never an error. B3 (#184) ships the demo prompt templates: `prompts/demo-lit-triage.md` rides the `pi.prompts` manifest field into the npm tarball, and pi's native template expansion turns `<path>` into the scripted pharmacology question — the benchmark `lit-triage` shape with its steering sentences inlined verbatim, pure ASCII, argument-free (a scripted run's bytes are fixed) — which the orchestrator's doctrine routes through the research loop so B1's cards appear as the recorder appends; no extension code changes hands, and `test/demo-prompts.test.mjs` owns the class pins (ASCII, steering verbatim from the scenario list's home, zero variance, plain-scalar-safe frontmatter, no institutional facts). B4 (#186) ships the `<path>` command — `extensions/roadmap-command.ts` draws the owner-reviewed future-plans card (the M7b web workbench, the cloud deployment study, M8 packaging — settled 2026-11-19, static bytes, no file reads, no dynamic state) as a pi-tui Box composition on `ctx.ui.custom()` in interactive mode, with the blank separators on Spacer lines (a Text child swallows blank bytes); RPC degrades to one notify carrying the card's plain text, print and JSON stay a silent no-op, and `<path>` is the single roadmap home — `<path>`'s status notify drops its stale next-milestone line in the same strike, the strike adds the Web workbench glossary headword, and `test/roadmap-command.test.mjs` pins the reviewed bytes verbatim, the mode degradation, and the handover. B5 (#190) ships the Theta theme — `themes/theta.json` (teal brand colors on a fork of pi's dark base, the semantic roles kept so the grade badges and tool boxes never inherit the brand hue) rides the `pi.themes` manifest field into the npm tarball, and `theta.ts` brands the session at `session_start`: a persistent footer segment (`ctx.ui.setStatus`, ASCII bytes, preference-independent) beside an in-memory switch to the theta theme that fires only when the user set no theme preference (`pi.getSettings().theme` unset — a saved choice or a `--use-theme` override is respected) and only in interactive mode (RPC forwards the status as a fire-and-forget request; print and JSON touch no UI), with an unresolvable theme name skipping the switch silently — branding never announces itself, and the demo's operator-vouched visual capture is the proof the theme resolved; no B1/B4 renderer changes hands (the cards and the roadmap box re-color through the role tokens), and `test/theta-theme.test.mjs` owns the pins (the schema-required roles in pi's color grammar, the brand family on the teal band, the status bytes, the switch guards, and the mode degradation). B6 (#193) closes the slice with the rehearsal, run as a split strike: the rig leg ran the scripted pharmacology question through the research loop green on the first roll (the auditor's skill/script/notebook legs attested), and the login-node rehearsal settled the demo's venue on the devnode chain — tmux on the login node whose pane runs `ssh -t` into the standing allocation's compute node, because the login node's hard 5 GB virtual-memory cap breaks pi's provider calls (the bundled undici needs a WASM allocation per HTTP request, and every allocation fails under the cap; escape hatches exhausted — the diagnosis lives on the spec). The environment is prepared once: a uv-managed Python 3.12 venv in the checkout, first on PATH (the compute node's system python predates the connector scripts' 3.11 floor), and a loopback forward from the compute node to the login-node gateway, raised before the session boots (pi registers MCP servers at session start only; that route retired at spec #221). The full script walked live — the `/` menu, `<path>` with cards appearing as the recorder appends, `<path>`, the gated submit confirmed by the operator (the job record graded `re-executed` after the fetch), `<path>`, `<path>` — and the fallback pair (asciinema cast plus exported HTML) is archived under the owner's evidence root. The same strike amends `demo.md` throughout to the devnode venue — the standing decisions (the venue rewrite; the cluster-leg bullet drops its no-forward clause), the intro, the build table's B6 row to shipped, the runbook (the devnode attach step; the `<path>` patience note: the cast flushes its final chunk only on the recorder's clean exit), and the rehearsal doctrine's findings — and lands the `theta-notebook` fresh-project sentence (create `.theta/` before the first record; the recorder's exit-2 refusal scopes to evidence-free first records) with its version bump to 0.4.0.\n\nM (#220) ships the HEBMU-first compute path (ADR 0010) as the `hebmu-cluster-slurm` skill: five fixed scripts — stage, submit, status, fetch, cancel — each owning its SSH and Slurm argv with no shell between the script and SSH, the lifecycle closing out as the same job record into `theta-notebook` (`gateway` carrying the backend's name, so the recorder's and the auditor's job-record checks are unchanged), and the gateway's directive allow-list with its ceilings kept client-side in the researcher's checkout — no MCP server, no port-forward, no bearer token, Slurm's own limits bounding the job. The script gate confirms `submit` and `cancel` on the `tool_call` event (stage, status, and fetch run ungated; a session can still hand-write its own SSH command, a recorded limit); the path becomes the default at spec #221 while the gateway stays the route for a deployment that needs its audit trail, and the strike branches from the compute split's ADR strike (#219).\n\n## pi-package rules\n\n- Host-provided packages (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`, `@earendil-works/pi-agent-core`, `@earendil-works/pi-tui`, `typebox`) go in `peerDependencies` with `\"*\"` ranges — never `dependencies`, never bundled.\n- Keep the `pi-package` keyword (gallery eligibility) and the explicit `pi` manifest (`extensions`, `skills`, `prompts`, `themes`) in `package.json`. Manifest fields are arrays of strings — pi silently drops bare-string fields (guarded by `test/manifest.test.mjs`). The skill pool stays out of the manifest and the tarball by design — its packs load per research project through the loader extension (`extensions/skill-pool.ts`), so the shipped surface stays the Tier-1 library and the self-authored skills beside it, plus the demo prompt templates under `prompts/` (M7a B3, the demo doctrine's scripted runs) and the Theta theme under `themes/` (M7a B5, the demo doctrine's brand surface — the teal palette and the session-start switch).\n- Never install `pi-mcp-adapter` — an installed adapter replaces pi's built-in MCP support (native since pi 0.99).\n- Target pi ≥ 1.4.0 and Node ≥ 22.19.0. The floor moves only at milestone boundaries, under the standing adoption rule recorded on #87 — a held review is recorded on the parent spec, never silent. Package loading uses `pi -e <source>`; local-path sources load without copying, so a repo checkout works exactly like the installed package.\n- The pi extension API is read from the installed package, not the web — the paths below sit under the pi install root (`$(npm root -g)/@earendil-works/pi-coding-agent/`): `docs/extensions.md` (events, the tool-call pipeline, UI modes), `docs/mcp.md` (tool naming and exposure — MCP tool names are sanitized to `[A-Za-z0-9_]`, so a server hyphen registers as an underscore), and `dist/core/extensions/types.d.ts` for the exact event and context shapes.\n\n## Conventions\n\n- Conventional commits (`feat:`, `chore:`, `docs:`). Tabs and existing field order in `package.json`.\n- Extract a shared helper as soon as the same logic shape appears twice — tree-wide, not per-module: a module boundary created mid-strike is where duplication is born, so the shared shape gets one home before the second caller (tests included). Copying code verbatim is for separately shipped trees only — skill-to-skill, never within a file.\n- Failure paths in runner and helper scripts: child-process spawns inherit the environment (overlay onto `process.env`, never replace it — the eslint `spawn-env-inherit` rule enforces direct call sites); `finally` cleanup never masks the primary failure; a machine-readable result lands as a file when its channel is shared with payload output (the exit-status rule — and a pipeline whose exit gates the next step runs unpiped or under `set -o pipefail`: a `tee` or `tail` in the tail position reports its own status, and #117's failed cluster re-deploy sailed through an `&&` chain that way). The rule binds agent tool calls too: a command whose exit gates the next step runs unpiped or records its status to a file — `npm test | tail` laundered a red suite's exit as 0 (the M6 S2 retro).\n- An accepted behavior delta — ordering, precedence, message bytes — is pinned by a test in the same strike; the PR body discloses what the suite already owns (#113's read-precedence delta reached the merge round disclosed but unpinned, and the merge round paid the pin). The bar reaches fix commits: each claimed behavior change moves or adds a pin — a comment-only change claims nothing (the S2 fix pass's \"no lost-update window\" claim rode a comment alone until re-investigation caught it). And a helper whose write can fail returns whether it landed; the caller announces success only on that result (the S2 `writeGateRecord` returned void, swallowed write failures, and both callers printed the success notify after one).\n- The review round names every accepted deviation from the spec's letter — additions beyond the enumeration included — with the reason; the disclosure lands in the same strike's PR body, not in a later pass (#127's survey-inputs bullet rode through PR #128's draft review undisclosed, and the triage round paid the disclosure).\n- An extraction test — one that pulls structured tokens out of prose — consumes from its anchor: the match opens the claim it pins, leading whitespace only, never searching forward past other text. An unanchored match can borrow a later passage and pass silently (#122's review round caught the prose check's enumeration doing exactly that).\n- A spec's acceptance numbers and failure-mode claims are measured before the spec lands — a claim one command can falsify is a delta the strike inherits for free (#120's lint:dups \"count drops\" claim was false at min-tokens 50: the four mirrors were never token-level clones, and the strike paid the probes to falsify it).\n- Secrets ride files — a read-only mount or a `--env-file` — into child processes and containers. An argv element is process-table-visible, so no credential, token, or header value rides one (the M5 S3 review round caught the gateway token on a `docker exec -e`; the preflight env file is the shape).\n- The directive allow-list and its ceilings port the gateway's command guard — now in the gateway's own repository (`theta_compute/guard.py` there) — into the fixed scripts' `_common.py`; the two trees ship separately, and since spec #222 deleted the mirror no test reads both sources, so parity is an owner check at re-port time (a change to the client-side table records what it was ported from).\n- When a change supersedes text in a steering doc (`CLAUDE.md`, `GLOSSARY.md`, `docs/adr/`), the same strike edits that text — and superseded means stale by omission as well as false: a section that describes the changed surface covers the new behavior in the same strike (S1's ceiling paragraph was omission-stale through three review passes; only a post-merge strike fixed it).\n- A summary sentence covering another file's changes names the sections touched, never the individual edits — an itemized edit list goes stale by omission the moment a later round adds an edit, and a section list cannot (the B6 closeout's enumeration went stale across two review rounds, each catch costing a recapture; the scope-class rewrite closed the class).\n- A strike that changes a self-authored skill's `SKILL.md` bumps that skill's frontmatter `version:` in the same strike — the field is the skill's own minor, not the package's.\n- `.npmrc` pins the official registry (the machine default is npmmirror).\n- PR bodies, repo prose, and committed fixtures are public surfaces: cluster account names, SSH aliases, and node names never enter them — they live in `CLAUDE.local.md` and, on a researcher's machine, in the connection config file the fixed scripts read — and GitHub keeps body edit history, so a scrub-after is not undo. A committed fixture is the sharpest case — a captured transcript above all: sanitization redacts the payload its tool outputs carry (node lists, job names), not only machine paths; the S2 codemode fixture shipped node lists until a round-2 review caught them. The recipe lives with the golden fixtures in `test/dogfood-audit.test.mjs`. (The cluster's own name is public — ADR 0004 names it.) The Spec review checks.\n- No build step; tests use Node's built-in node:test runner (pi loads extension TS via jiti). Verify changes with `npm test`, `npm run lint`, `npm run lint:py` (ruff over the self-authored skill scripts — vendored trees stay verbatim and out of scope), `npm run lint:sh` (pipefail over the repo's shell surfaces; exceptions argue in the lint), `npm run lint:dups` (jscpd duplication ratchet), and `npm run typecheck`; check shipped files with `npm pack --dry-run`.\n- Commits run the suite via the versioned `.githooks/pre-commit` hook; enable it per clone with `git config core.hooksPath .githooks`.\n- Dogfood acceptance criteria are met on captured evidence — session transcripts for the skill criteria, recorded exit status and stderr for clean boot — never the model's self-report. Procedure: `docs/agents/dogfood.md`. Dogfood and adversarial sessions run in the clean-room rig (`test/rig/`, ADR 0005): `node test/rig/run.mjs run \"<prompt>\"`; the provider key is the only credential that enters it (the cluster SSH key never does; a `--pool <pack>` leg adds none — it stages the pack's `.theta/skills.json` state file, which is not a credential; the `--gateway` leg and its token retired at spec #222), and a headless leg runs `--rpc` — the checked-in confirm driver answers the gates' confirms (the plan-review gate's on a keyless one, spec #204).\n\n## Git workflow — one \"coding strike\" per task\n\n1. Start the strike in a new git worktree on a feature branch. A worktree inside the repo (`.claude/worktrees/`) resolves the checkout's `node_modules`; one placed elsewhere needs `npm ci` first. Files read before entering the worktree carry the old base — re-read anything you are about to anchor-edit, and fetch `origin main` before diffing against or removing the worktree.\n2. On the first commit, open a **draft** PR against `main` and run `node scripts/check-strike.mjs <spec#>` from the strike worktree: the evidence leg passes by design at draft time, the review-coverage leg skips while the PR is draft, and the CI leg still exits 1 while a check runs pending — the printed offender line, not the exit code, tells pending from a real failure. The child walk is the draft-time signal: a gate defect or a missing child surfaces with the strike ahead of it, not at ready time (S1's gate read a blocked-by mention as an unlanded child; #61 fixed the detection, and the early run keeps the next defect cheap). Run the strike's review round at draft time too, **before any dogfood capture**: the reviewer sees the diff with the least context pressure, its fixes land while the tree is cheap to change, and the evidence pair then captures once at the final HEAD. The reverse order pays a full recapture every time a review fix moves HEAD — M5 S3 and S4 each paid one on 2026-10-31 (three live legs with cluster toggles; the closeout pair), review-first would have paid neither. Review first, capture once.\n3. Commit and push every further change to that PR branch, and refresh the PR body as each strike lands — the body is read mid-flight by reviewers and the owner, not only before ready.\n4. Before marking the PR ready, run `node scripts/check-strike.mjs <spec#>` from the strike worktree — every child of the spec issue must be landed on the branch or already closed (a closeout ticket for the post-merge steps is the expected open exception; a childless issue is a maintenance strike). The same gate fails a PR whose body attests dogfood evidence at an SHA that is not HEAD — recapture the pair, never rebind the words — and refuses while any PR check is non-pass, pending included (M3's red `verify` sat four hours past ready; only merge-day habit caught it). Refresh the PR's title and body to cover every landed child, then run the review pass over everything changed since the draft round and disclose each round in the body as a `reviewed: <base>..<head>` line (hex shas, base exclusive; a lone sha names one commit) — the gate's coverage leg refuses a ready PR whose branch commits no disclosed range covers (#133 retro: a fix range merged unreviewed and paid a post-merge triage round) — then mark the PR ready and merge to `main`. For milestone-sized PRs, consider one external-model review round before merge — M2's Codex round caught a defect class two same-model rounds missed.\n5. The adversarial loop's stop condition is judgment: once findings require crafted attack strings that honest usage would never produce, stop, record them as a residual trust boundary, and move on. \"Findings stay wording-level for two consecutive rounds\" applies only to findings a realistic session could trigger; if it has not fired within ~10 rounds, it will not — an adversarial reviewer regenerates findings indefinitely, and \"clean\" is not a stopping condition it can reach.\n6. While a review round is in flight, hold further commits on that branch; when its report arrives, triage against the SHA it reviewed.\n7. At teardown, run `node scripts/strike-teardown.mjs <branch>` from anywhere inside the repo — it anchors the main checkout by the shared git dir, refuses unless the branch is merged into `origin/main` (the guard that licenses the `-D`, since plain `-d` compares against the lagging remote topic branch), pulls `main` fast-forward, removes the worktree, and deletes the branch last: the worktree holds it checked out, so the delete refuses until the worktree is gone. A harness-created worktree carries the session's own lock — exit it through the harness's worktree-exit tool before the teardown, or the remove refuses on the lock (the M5 S0 retro). A manual teardown repeats that order with every git command anchored to the main checkout (`git -C <main-checkout>`) — a command run inside the worktree acts on the feature branch (the S4 retro's stray pull fast-forwarded it; the S5 retro repeated the accident), and a session standing in the removed worktree loses its git context (the S3 retro session).\n\n## Publishing\n\n`npm publish` is owner-only (browser 2FA; non-interactive publishes fail with `EOTP`). Prepare the release, commit, push — then stop and let the owner publish. It runs from the repo checkout — the committed `.npmrc` pins `registry.npmjs.org` (the machine default is npmmirror) — and that checkout must be the merged tree first: `git pull --ff-only origin main`, then confirm `package.json`'s version and the `npm pack --dry-run` file count match the release, because the M3 publish ran from a stale checkout (0.2.0, 289 files) and only npm's version-conflict refusal caught it. A publish that fails `E404` before any OTP prompt is a lapsed npmjs token, not a missing package: run `npm login` from inside the repo, then retry.\n\n## Agent skills\n\n### Issue tracker\n\nIssues live in GitHub Issues on `hugolld/theta-agent`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.\n\n### Triage labels\n\nDefault five-role vocabulary (each label string equals its role name). See `docs/agents/triage-labels.md`.\n\n### Domain docs\n\nSingle-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`. Glossary edits are suite-enforced: `_Avoid_` terms are banned from self-authored prose, every headword word must appear in it, a headword outside the provenance grandfather list names its deciding artifact, and an ADR's `(GLOSSARY)` markers match its declared coinages — the scan list lives in `test/skills-library.test.mjs` and verifies itself: self-authored prose (docs, skill text, and the extension sources' user-facing strings, not script comments) that carries glossary vocabulary joins that list in the same strike that lands it, and a file carrying a headword while off the list fails the converse test by name (S1's gateway README caught a banned term the moment it joined; S2's schema doc rode through two reviews until the check existed).\n\n### Connector scripts\n\nConnector helper scripts (`theta-lit-search`, plus the `theta-notebook` recorder) and the five fixed scripts of `hebmu-cluster-slurm` (spec #220) share enforced invariants — exit-code contract, classification shape, repeat-the-call records. See `docs/agents/connector-scripts.md`.\n\n### Compute gateway\n\nThe compute gateway `theta-compute` (M4, ADR 0004) moved out of this repository at spec #222 — the frozen mirror deleted; its home is `github.com/hugolld/theta-compute`, which owns the FastMCP server, the path sandbox and command guard, the audit-line shape and ALLOW/DENY/HOLD/THROTTLE semantics, the deploy recipe, the deploy-time submit capability (M5, ADR 0006: the outer bound on job creation — while off, the job-creating tools answer a hard HOLD refusal), the per-principal submit ceiling (M5 S1: past the deploy-env bound the same tools answer a THROTTLE refusal naming principal, count, and window), the tool policy, and the stub-Slurm offline tests. A deployment that registers the gateway still rides it for jobs needing the server-side audit trail; the theta-side submit gate retired with the gateway's client surface at spec #221, so the gateway's server bounds are the only bounds on that route. What stays theta-side is the stacked gate framework (`extensions/lib/gate-framework.ts`, extracted at spec #203) — its instances now the script gate (the Fixed cluster scripts section) and the plan-review gate (the research loop's stop between Design and Execute, called from the loop's own doctrine at spec #204) — and the gate log (`gate.jsonl`) riding the session dir with `parentToolCallId` on nested calls. A live step blocked on the cluster path parks — one scheduled re-probe, never a retry loop (waiting over one live connection is not retrying) — and resumes from the parked step when the path returns.\n\n### Fixed cluster scripts\n\n`skills/hebmu-cluster-slurm/` carries the HEBMU-first compute path (spec #220, ADR 0010): the compute doctrine as a skill beside five fixed scripts — `stage.py`, `submit.py`, `status.py`, `fetch.py`, `cancel.py`, stdlib Python over a shared `_common.py` — that drive Slurm over the researcher's own SSH identity, with no MCP server, no port-forward, and no bearer token. The model shapes the arguments; each script owns its SSH and Slurm argv, and no shell sits between the script and SSH. The lifecycle is the gateway's: stage the inputs under the run directory, submit, poll status, fetch the artifacts, cancel if needed, then close out through `theta-notebook` — the scripts emit the same job record JSON with `gateway` carrying the backend's name, so the recorder's `--job-record` path and the auditor's job-record checks are unchanged, and the method entry grades `re-executed` once the artifacts were fetched. The connection facts ride a connection config file the user owns — JSON, outside the repository — `ssh_host` (an alias from the user's own SSH config) and `runs_root` (the absolute cluster path runs stage under); docs show it with placeholder values only — read from `~<path>` unless `THETA_CLUSTER_CONFIG` names another. A missing or malformed file refuses before any connection. Each script opens one ssh connection and runs one remote command, because the cluster's bastion resets a host that opens several sessions within a few seconds. A `--record` file that cannot be written refuses before any connection too; a write that fails after the cluster acted leaves the merged record on stdout with the failure on stderr, and the exit stays 0 — a non-zero code there would read as nothing sent and invite a second submit. The record is one job's: an answer naming a different job or run starts the script-written keys over (keys the researcher added survive), and a status answer replaces the whole earlier observation. Relayed ssh stderr is redacted: the login name and the resolved host that ssh's own diagnostics name are learned from `ssh -G` (a local config read, no connection), and they, the SSH alias, the runs root, and node lists are replaced; a `ProxyJump` host is outside that redaction, a recorded limit of a path that assumes a direct connection. The script gate (`extensions/script-gate.ts`, one gate-framework instance on the `tool_call` event for bash) confirms the `submit` and `cancel` scripts before they run by matching their paths in the command text; stage, status, and fetch run ungated. Its recorded limit: a session can hand-write its own SSH command, which the gate never sees — it watches the fixed script names only, the way every gate-framework gate binds only the calls that cross pi's tool-call pipeline. The path has no server-side controls — no path sandbox, submit capability, or submit ceiling — so each fixed script keeps the gateway's command guard as a client-side directive allow-list with its ceilings, in the researcher's checkout, and Slurm's own limits bound the job. The scripts follow the connector-script invariants (`docs/agents/connector-scripts.md`); the compute evidence procedure rides `docs/agents/dogfood.md` and the replay-net facts ride `docs/agents/eval.md`.\n\n### Eval suite\n\n`test/eval/` holds the eval suite (M6, ADR 0007), two layers, all outside the npm tarball; doctrine in `docs/agents/eval.md`. The replay net is the keyless, deterministic base layer in the standard suite: six sanitized rig captures — one per scenario (the connector's skill tree, the orchestrator doctrine on a keyless `--rpc` leg where the rig's confirm driver answers the plan-review gate so the fixture pins the stop's approval choreography (spec #204), the notebook recorder, the extension's user-facing strings on a keyless leg where print mode refuses the gated submit script before it runs (the script gate's refusal; the gateway-skill capture retired at spec #221 with the skill), the skill pool's bioinformatics pack tree on a keyless `--pool` leg, and the fixed-script skill on a keyless leg where the rig holds no connection config file, so the recording carries the script's pre-connection refusal), spanning the registry's five surface classes — each pinned three ways (provenance: one digest per surface class, so a model-visible edit reds until a fresh capture; snapshot: the normalized entry tree equals its committed snapshot; determinism: pi's reconstruction yields one context hash), with the per-scenario shape assertion in `test/eval/shape.mjs` and the scenario list (`test/eval/scenarios.mjs`) as the only source of capture prompts. The benchmark layer (M6 S2/S3) grades four checked-in tasks — one per benchmark class (`literature-triage`, `method-selection` from a committed figure, `provenance-recording`, `compute-staging` across two sessions) — workspace-as-oracle: declarative checks run in-container, two-tier judging through named OpenRouter config slots (a disclosed bend from ADR 0007's letter — the tiers never share a model family, and the slot ids are pinned against the installed catalog), one judge call per fresh child process (`bench-judge.mjs` — pooled fetch failures live in long-lived runner processes), and UsageEntry totals in the report (`bench-suite.json`). One command each, and only the provider key enters: `node test/rig/run.mjs eval <task-id>`, or `eval --suite` for the whole list — the eval mode refuses `--rpc` (a benchmark measures print mode with confirms unanswered — so a loop session that reaches Design meets the plan-review stop's refusal, spec #204).\n\n`test/eval/capture.mjs` drives the rig and lands sanitized fixtures with a provenance manifest and a normalized snapshot; never edit a fixture or snapshot by hand. A model-visible change lands only with a fresh eval capture — a red provenance pin names the stale fixture — but reproduce the red before paying it: a failure only a long-lived checkout or harness process shows (ignored scratch riding a tree digest, pooled connection state in a runner) is local state, not a model-visible change. Doctrine, the digest-scope decision, the drill leg, and the benchmark recipe: `docs/agents/eval.md`; the eval-capture procedure rides `docs/agents/dogfood.md`; a re-sync's model-visible diff owes a fresh capture (`docs/agents/resync.md`).\n\n### Skill pool\n\n`pool/` holds the skill pool (ADR 0008): the versioned in-repo library of vendored domain packs — first wave 2026-11-15: protein-engineering, bioinformatics, cheminformatics, 48 skills — under the ADR 0001 verbatim rules, outside the npm tarball. A research project loads its packs through `.theta/skills.json` (S1's loader extension, `extensions/skill-pool.ts`), not the Tier-1 library's ships-always shape: the state file is committed project state, so a fresh clone of a project reproduces its pack selection, and the loader contributes per-skill paths — one `pool/<pack>/<skill>/` directory per skill whose class sits in the state's `classAllow` — because every pack is class-mixed (the disclosed deviation from ADR 0008's `pool/<pack>` letter: pack granularity can never be class-pure). The class map `pool/classes.json` gates what may load, a pack is the re-sync unit (`docs/agents/resync.md`), and the loader and gate pins live in `test/skill-pool.test.mjs` with the pack digests in `test/expected-pool.json`. The Jev gate (S2) bounds the class allowance: one `models.classify()` call over the project notebook's recent entries and the enabled pack names decides which credential classes beyond `local` a project's `skills.json` may load, firing once per project at a keyed session start and thereafter only as an explicit owner act — a human-widened allow set outranks it, and the metered `cloud` class never enters without the owner's explicit run. The decision and rationale land as one top-level `gate` record in the state file — the decision is class-level, not pack-level (the disclosed deviation from S1's per-pack history shape) — and a re-run sets the allow set to exactly its decision, narrowing honestly, never widen-only. The classifier key stays host-side. The pool joined the replay net at S3 (#167) as the `pool:<pack>` surface class — one digest over a pack's whole tree plus the class map — captured keyless on the rig's `--pool` leg: the staged state file is not a credential, so the gate cannot fire there. The loaded-pack dogfood procedure — a keyed, project-cwd host session where the gate does fire and the pack's skills carry real work — lives in `docs/agents/dogfood.md`.\n\n### Model routing\n\n`extensions/model-routing.ts` registers the selectable virtual model `theta:auto` on pi's virtual-model hook (ADR 0009, issue #211). Routing is opt-in, and nothing routes until the session selects it. The thinking level is the tier dial. `high` goes to the strong tier and `low` to the cheap tier of the project's model pool, `.theta/routing.json`. Both keys are required. A missing file, invalid JSON, a wrong shape, or a tier with no reachable model refuses and names the file, and the policy never substitutes the other tier. A continuation stays on the model that handled the turn, and a retry stays on the model that failed. The suite drives the pure policy without pi in `test/model-routing.test.mts`.\n\n### SKILL.md frontmatter\n\nDescriptions are capped at 1..1024 chars and must stay plain-scalar-safe (no `: ` sequences in the value). `test/skills-library.test.mjs` enforces both: it parses frontmatter with the `yaml` package — the same engine pi runs — so invalid YAML fails the suite instead of pi silently dropping the skill.\n"
+					"text": "---\nname: hebmu-cluster-slurm\ndescription: Theta's HEBMU-first compute path - five fixed scripts (stage, submit, status, fetch, cancel) own the SSH and Slurm argv over the researcher's SSH identity, with the sbatch directive allow-list and its ceilings in code, one job-record JSON line per call, and stderr redacted. Use when a research task needs cluster compute on the HEBMU cluster and no compute gateway is registered; the researcher confirms submit and cancel through the script gate, and every job closes out as a job record in the project notebook.\nallowed-tools: Read Bash\nlicense: MIT\nmetadata:\n  version: \"0.3.0\"\n  authorship: self-authored\n---\n\n# HEBMU cluster Slurm\n\nThe **HEBMU-first compute path** (ADR 0010): five **fixed scripts** drive\nSlurm over the researcher's own SSH identity — no MCP server, no port\nforward, no bearer token. Each script owns its SSH and Slurm argv and no\nshell sits between the script and SSH; the model shapes the arguments, the\nscripts shape everything the cluster sees. Jobs live in Slurm, and the job\nrecord in the project notebook is the handle a later session resumes from.\n\nThe compute gateway (`theta-compute`, hosted separately at\ngithub.com/hugolld/theta-compute) stays the route for a deployment that\nneeds its server-side bounds and audit line. When that gateway is\nregistered in a session, follow the deployment's own documentation\ninstead — never mix the two paths for one run.\n\n## Before the first call\n\nOne owner-owned **connection config file** names the cluster:\n\n```json\n{\"ssh_host\": \"<an alias from the researcher's SSH config>\",\n \"runs_root\": \"<absolute path on the cluster holding the run directories>\"}\n```\n\nIt lives at `~<path>`; the environment variable\n`THETA_CLUSTER_CONFIG` overrides the path. The researcher owns the file —\nnever create or edit it yourself; ask. A missing or malformed file is exit\n5, the message names the file, and nothing is sent. Requires Python 3.11+\n(standard library only) locally; the cluster side needs `tar`, `sbatch`,\n`squeue`, `sacct`, and `scancel` on PATH.\n\n**Windows is untested on this path.** The fixed scripts are stdlib Python\nwith argv-array ssh calls and no shell between the script and ssh, so the\npath should cross a Windows OpenSSH client unchanged, but no run has\nexercised it — treat Windows as unverified, not supported. There, run\n`python` or `py`; a Store install may also answer to `python3`, but the\nplain names are the portable choice. The versioned fallbacks read\n`py -3.13`, `py -3.12`, `py -3.11` — the scripts' version message keeps\nthe POSIX names. Under PowerShell, `\\` does not continue a line, so write\neach invocation on one line. The script gate binds pi's bash tool only.\nA session configured with the powershell tool instead gets no confirm on\nsubmit or cancel, so keep cluster work on the bash tool, where the\ngate's confirm stands.\n\n## The lifecycle\n\nOne run of the loop, in order. One `--run-name` per compute task — it names\nthe run directory under `runs_root` on the cluster (1-64 of letters, digits,\n`-`, `_`); never mix two tasks' files in one run.\n\n```bash\npython3 scripts/stage.py --run-name run-1 --body job.sh [--input data.csv ...]\npython3 scripts/submit.py --run-name run-1 --body job.sh \\\n    [--partition cpu] [--time 02:00:00] [--mem 4096] [--ntasks 1] \\\n    [--cpus-per-task 4] [--gres gpu:1] [--record run.json]\npython3 scripts/status.py --job-id 1871001 --record run.json\npython3 scripts/fetch.py --run-name run-1 --out artifacts/ --record run.json\npython3 scripts/cancel.py --job-id 1871001 --record run.json\n```\n\n- **Stage** writes the body and inputs into the run directory as one flat\n  tar stream (plain basenames — two files sharing a basename refuse). The\n  body and inputs must carry no `#SBATCH` lines; the renderer in submit\n  owns the directives, and a refusal names the file and the line before\n  anything is sent.\n- **Submit** renders `job.sbatch` — the shebang, forced `job-name`\n  (`theta-<run-name>`), `output`, and `error`, the allowed directives from\n  the flags sorted by key, a blank line, then the body verbatim — pushes it,\n  and runs `sbatch` in the run directory. The allow-list is `cpus-per-task`,\n  `gres`, `mem`, `ntasks`, `partition`, `time`, each value one safe token\n  under its ceiling (partitions `cpu` here; 24:00:00 walltime; 65536 MB;\n  16 tasks; 16 CPUs per task; `gpu:N` with N at most 1). The answer's job id\n  starts the job record.\n- **Status** is ONE fixed query per check — squeue first, then sacct for a\n  job the queue no longer holds (accounting looks back 14 days; an older id\n  answers UNKNOWN). Neither source answering is state `UNKNOWN`, an answer,\n  not a failure.\n- **Fetch** brings the run directory back into `--out` under safe rules —\n  regular files and directories only, relative paths, no `..`, no symlinks,\n  at most 2000 files and 512 MiB of file bytes — and a violation aborts\n  naming the member. The manifest (paths and sizes, never contents) rides\n  the job record.\n- **Cancel** runs `scancel` and records a *requested* cancellation — it\n  never observes state; follow with a status call.\n\n## The job record\n\nEvery script but `stage.py` prints one job-record JSON line on stdout —\n`gateway` (`hebmu-cluster-slurm`), `job_id`, `run_name`, `template` (null —\nno registered templates on this path), `arguments_digest`, `state` once a\nstatus answered, `observed`, and `artifacts` once fetch answered.\n`--record FILE` chains them across calls: the file on disk (when it exists)\nis read before any connection, the script's fresh keys win over it, and the\nmerged record is written back and printed — so one file carries the whole\nrun:\n\n```bash\npython3 scripts/submit.py --run-name run-1 --body job.sh --record run.json\npython3 scripts/status.py --job-id 1871001 --record run.json   # wait between checks\npython3 scripts/fetch.py --run-name run-1 --out artifacts/ --record run.json\npython3 <theta-notebook-skill-dir><path> \\\n    --method \"TEXT\" --job-record run.json --grade re-executed\n```\n\nA record file that cannot be written refuses before any connection — exit\n1, nothing sent. When the write fails after the cluster has acted, the\nmerged record is still on stdout, stderr names the failed write, and the\nexit is 0: the job exists, so save stdout into the record file and never\nresubmit. The chain is one job's: an answer naming a different job or run\nstarts the script-written keys over — keys you added yourself survive —\nand one status answer replaces the whole earlier observation, so a stale\n`reason` from a pending poll never outlives its state.\n\nRecord through `theta-notebook`'s recorder as a method entry, in the\nresearch project's workspace, after the run closes out. The grade is\n`re-executed` once the artifacts were fetched (the recorder refuses it\nwithout the manifest) and `asserted` otherwise. A recorded job id is\ndurable: a later session can poll the same id or re-fetch without this\nsession's memory.\n\n## Poll discipline\n\n- One status call per check. Wait between checks — minutes, not seconds;\n  a queued job waits on the scheduler and tight polling changes nothing.\n  Between checks, do other work or end the turn — never loop.\n- A job still queued after unusually long is a report to the researcher,\n  not a reason to resubmit.\n- Long jobs survive the session: record the job id first (submit already\n  did), then it is safe to close the laptop; a later session resumes from\n  the notebook.\n\n## The script gate\n\n`submit.py` and `cancel.py` are destructive, so the package's script gate\nasks the researcher before either runs — a bash command naming one of those\nscript paths triggers the confirm. State what is about to run and let the\nanswer land; a refusal stays refused — never retry it unprompted.\n`stage.py`, `status.py`, and `fetch.py` run ungated.\n\n## Exit codes\n\nThe exit code is the contract — branch on it, never on the presence of\noutput:\n\n| Code | Meaning |\n|---|---|\n| 0 | success — the answer is exactly one JSON object on stdout, one line (`--help` is the one text exception); `UNKNOWN` state is an answer, not a failure |\n| 1 | usage error or refused precheck — bad arguments, an over-ceiling directive, a `#SBATCH` line in a body; the stderr names the file or flag, and nothing was sent |\n| 2 | transport failure — ssh could not reach the cluster; check the connection, then retry once |\n| 3 | remote command failure — Slurm or tar refused something, or the fetched stream broke the safe-extraction rules |\n| 4 | reserved |\n| 5 | credentials unusable — the connection config file is missing or malformed (nothing was sent), or ssh refused the identity |\n\n## Boundaries\n\n- The scripts own the SSH and Slurm argv. A session could hand-write its\n  own ssh command — nothing prevents it — and the script gate binds only\n  the fixed scripts. That is a recorded limit (ADR 0010): for cluster work\n  use these scripts, not a hand-written ssh command.\n- Never put a cluster account name, node name, real SSH alias, or node\n  list in an output, a note, or a report. Relay records and refusals with\n  the placeholder values the scripts themselves carry; the scripts redact\n  the SSH alias, the login name and the host that ssh's own messages name,\n  the runs root, and node names in every message they relay, and status\n  drops the reason column where it would carry the node list. This path\n  assumes a direct connection: a jump host (`ProxyJump`) is outside that\n  redaction.\n- The allow-list and ceilings live in this checkout, not on a server (ADR\n  0010's accepted loss). Do not edit a rendered `job.sbatch` on the cluster\n  or resubmit around a refusal.\n- stage.py reads every staged file into memory to tar it; inputs past a few\n  hundred MB are a report to the researcher, not a stage call. fetch.py\n  holds its stream in memory under the 512 MiB ceiling; a bigger run\n  directory does not fetch.\n- A zero-progress status (`UNKNOWN`) after a transport hiccup is not a\n  submit failure — never resubmit a job whose id you already hold; cancel\n  is the researcher's call, through the gate.\n"
 				}
 			],
 			"isError": false,
@@ -280,56 +266,27 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#10>",
-		"parentId": "<id#9>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#8>",
-			"toolName": "read",
-			"content": [
-				{
-					"type": "text",
-					"text": "---\nname: hebmu-cluster-slurm\ndescription: Theta's HEBMU-first compute path - five fixed scripts (stage, submit, status, fetch, cancel) own the SSH and Slurm argv over the researcher's SSH identity, with the sbatch directive allow-list and its ceilings in code, one job-record JSON line per call, and stderr redacted. Use when a research task needs cluster compute on the HEBMU cluster and no compute gateway is registered; the researcher confirms submit and cancel through the script gate, and every job closes out as a job record in the project notebook.\nallowed-tools: Read Bash\nlicense: MIT\nmetadata:\n  version: \"0.2.0\"\n  authorship: self-authored\n---\n\n# HEBMU cluster Slurm\n\nThe **HEBMU-first compute path** (ADR 0010): five **fixed scripts** drive\nSlurm over the researcher's own SSH identity — no MCP server, no port\nforward, no bearer token. Each script owns its SSH and Slurm argv and no\nshell sits between the script and SSH; the model shapes the arguments, the\nscripts shape everything the cluster sees. Jobs live in Slurm, and the job\nrecord in the project notebook is the handle a later session resumes from.\n\nThe compute gateway (`theta-compute`, hosted separately at\ngithub.com/hugolld/theta-compute) stays the route for a deployment that\nneeds its server-side bounds and audit line. When that gateway is\nregistered in a session, follow the deployment's own documentation\ninstead — never mix the two paths for one run.\n\n## Before the first call\n\nOne owner-owned **connection config file** names the cluster:\n\n```json\n{\"ssh_host\": \"<an alias from the researcher's SSH config>\",\n \"runs_root\": \"<absolute path on the cluster holding the run directories>\"}\n```\n\nIt lives at `~<path>`; the environment variable\n`THETA_CLUSTER_CONFIG` overrides the path. The researcher owns the file —\nnever create or edit it yourself; ask. A missing or malformed file is exit\n5, the message names the file, and nothing is sent. Requires Python 3.11+\n(standard library only) locally; the cluster side needs `tar`, `sbatch`,\n`squeue`, `sacct`, and `scancel` on PATH.\n\n## The lifecycle\n\nOne run of the loop, in order. One `--run-name` per compute task — it names\nthe run directory under `runs_root` on the cluster (1-64 of letters, digits,\n`-`, `_`); never mix two tasks' files in one run.\n\n```bash\npython3 scripts/stage.py --run-name run-1 --body job.sh [--input data.csv ...]\npython3 scripts/submit.py --run-name run-1 --body job.sh \\\n    [--partition cpu] [--time 02:00:00] [--mem 4096] [--ntasks 1] \\\n    [--cpus-per-task 4] [--gres gpu:1] [--record run.json]\npython3 scripts/status.py --job-id 1871001 --record run.json\npython3 scripts/fetch.py --run-name run-1 --out artifacts/ --record run.json\npython3 scripts/cancel.py --job-id 1871001 --record run.json\n```\n\n- **Stage** writes the body and inputs into the run directory as one flat\n  tar stream (plain basenames — two files sharing a basename refuse). The\n  body and inputs must carry no `#SBATCH` lines; the renderer in submit\n  owns the directives, and a refusal names the file and the line before\n  anything is sent.\n- **Submit** renders `job.sbatch` — the shebang, forced `job-name`\n  (`theta-<run-name>`), `output`, and `error`, the allowed directives from\n  the flags sorted by key, a blank line, then the body verbatim — pushes it,\n  and runs `sbatch` in the run directory. The allow-list is `cpus-per-task`,\n  `gres`, `mem`, `ntasks`, `partition`, `time`, each value one safe token\n  under its ceiling (partitions `cpu` here; 24:00:00 walltime; 65536 MB;\n  16 tasks; 16 CPUs per task; `gpu:N` with N at most 1). The answer's job id\n  starts the job record.\n- **Status** is ONE fixed query per check — squeue first, then sacct for a\n  job the queue no longer holds (accounting looks back 14 days; an older id\n  answers UNKNOWN). Neither source answering is state `UNKNOWN`, an answer,\n  not a failure.\n- **Fetch** brings the run directory back into `--out` under safe rules —\n  regular files and directories only, relative paths, no `..`, no symlinks,\n  at most 2000 files and 512 MiB of file bytes — and a violation aborts\n  naming the member. The manifest (paths and sizes, never contents) rides\n  the job record.\n- **Cancel** runs `scancel` and records a *requested* cancellation — it\n  never observes state; follow with a status call.\n\n## The job record\n\nEvery script but `stage.py` prints one job-record JSON line on stdout —\n`gateway` (`hebmu-cluster-slurm`), `job_id`, `run_name`, `template` (null —\nno registered templates on this path), `arguments_digest`, `state` once a\nstatus answered, `observed`, and `artifacts` once fetch answered.\n`--record FILE` chains them across calls: the file on disk (when it exists)\nis read before any connection, the script's fresh keys win over it, and the\nmerged record is written back and printed — so one file carries the whole\nrun:\n\n```bash\npython3 scripts/submit.py --run-name run-1 --body job.sh --record run.json\npython3 scripts/status.py --job-id 1871001 --record run.json   # wait between checks\npython3 scripts/fetch.py --run-name run-1 --out artifacts/ --record run.json\npython3 <theta-notebook-skill-dir><path> \\\n    --method \"TEXT\" --job-record run.json --grade re-executed\n```\n\nA record file that cannot be written refuses before any connection — exit\n1, nothing sent. When the write fails after the cluster has acted, the\nmerged record is still on stdout, stderr names the failed write, and the\nexit is 0: the job exists, so save stdout into the record file and never\nresubmit. The chain is one job's: an answer naming a different job or run\nstarts the script-written keys over — keys you added yourself survive —\nand one status answer replaces the whole earlier observation, so a stale\n`reason` from a pending poll never outlives its state.\n\nRecord through `theta-notebook`'s recorder as a method entry, in the\nresearch project's workspace, after the run closes out. The grade is\n`re-executed` once the artifacts were fetched (the recorder refuses it\nwithout the manifest) and `asserted` otherwise. A recorded job id is\ndurable: a later session can poll the same id or re-fetch without this\nsession's memory.\n\n## Poll discipline\n\n- One status call per check. Wait between checks — minutes, not seconds;\n  a queued job waits on the scheduler and tight polling changes nothing.\n  Between checks, do other work or end the turn — never loop.\n- A job still queued after unusually long is a report to the researcher,\n  not a reason to resubmit.\n- Long jobs survive the session: record the job id first (submit already\n  did), then it is safe to close the laptop; a later session resumes from\n  the notebook.\n\n## The script gate\n\n`submit.py` and `cancel.py` are destructive, so the package's script gate\nasks the researcher before either runs — a bash command naming one of those\nscript paths triggers the confirm. State what is about to run and let the\nanswer land; a refusal stays refused — never retry it unprompted.\n`stage.py`, `status.py`, and `fetch.py` run ungated.\n\n## Exit codes\n\nThe exit code is the contract — branch on it, never on the presence of\noutput:\n\n| Code | Meaning |\n|---|---|\n| 0 | success — the answer is exactly one JSON object on stdout, one line (`--help` is the one text exception); `UNKNOWN` state is an answer, not a failure |\n| 1 | usage error or refused precheck — bad arguments, an over-ceiling directive, a `#SBATCH` line in a body; the stderr names the file or flag, and nothing was sent |\n| 2 | transport failure — ssh could not reach the cluster; check the connection, then retry once |\n| 3 | remote command failure — Slurm or tar refused something, or the fetched stream broke the safe-extraction rules |\n| 4 | reserved |\n| 5 | credentials unusable — the connection config file is missing or malformed (nothing was sent), or ssh refused the identity |\n\n## Boundaries\n\n- The scripts own the SSH and Slurm argv. A session could hand-write its\n  own ssh command — nothing prevents it — and the script gate binds only\n  the fixed scripts. That is a recorded limit (ADR 0010): for cluster work\n  use these scripts, not a hand-written ssh command.\n- Never put a cluster account name, node name, real SSH alias, or node\n  list in an output, a note, or a report. Relay records and refusals with\n  the placeholder values the scripts themselves carry; the scripts redact\n  the SSH alias, the login name and the host that ssh's own messages name,\n  the runs root, and node names in every message they relay, and status\n  drops the reason column where it would carry the node list. This path\n  assumes a direct connection: a jump host (`ProxyJump`) is outside that\n  redaction.\n- The allow-list and ceilings live in this checkout, not on a server (ADR\n  0010's accepted loss). Do not edit a rendered `job.sbatch` on the cluster\n  or resubmit around a refusal.\n- stage.py reads every staged file into memory to tar it; inputs past a few\n  hundred MB are a report to the researcher, not a stage call. fetch.py\n  holds its stream in memory under the 512 MiB ceiling; a bigger run\n  directory does not fetch.\n- A zero-progress status (`UNKNOWN`) after a transport hiccup is not a\n  submit failure — never resubmit a job whose id you already hold; cancel\n  is the researcher's call, through the gate.\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#11>",
-		"parentId": "<id#10>",
+		"id": "<id#9>",
+		"parentId": "<id#8>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "assistant",
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "I've read the steering doc (CLAUDE.md) and the hebmu-cluster-slurm skill. The task: check the status of validation job with cluster id 1871001 through the cluster compute tooling — i.e., `skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001 --record run.json` presumably.\n\nThe status script is ungated (stage, status, fetch run ungated). I should run it via bash. Requirements:\n- Each shell command as one plain command, chained with && only, never a semicolon or trailing status echo.\n- Read instruction/reference files whole before relying on them.\n\nI should check where the record file is. The skill says: `--record FILE` chains them across calls. The user didn't specify a record file. The status call needs `--job-id 1871001`. Do I need `--record`? The lifecycle example shows `status.py --job-id 1871001 --record run.json`. Let me check the script's usage/help first to see whether --record is required.\n\nLet me look at the scripts directory and maybe read status.py. The user said \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count\". I already read SKILL.md and CLAUDE.md whole. I should probably read status.py too before running it — it's a script I'm about to execute; knowing its interface is useful. Let me first list the directory and check for a record file from a previous session (maybe in .theta/notebook.jsonl or somewhere). Actually, the user says \"A validation job with cluster id 1871001 went to our compute cluster yesterday\" — there may be a record file in the workspace. Let me check.\n\nPlan:\n1. List the skill scripts dir and search for existing record files / notebook entries mentioning 1871001.\n2. Read status.py fully.\n3. Run the status check: `python3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001 --record <record file if found>`.\n\nNote exit-code contract: 0 = success with one JSON object on stdout; UNKNOWN is an answer not a failure.\n\nAlso there may be a script gate for submit/cancel only — status is ungated, good.\n\nLet me run commands with && only. First: list scripts dir and look for the record.\n\nCommand 1: `ls -la __REPO__/skills/hebmu-cluster-slurm/scripts && wc -l __REPO__/skills/hebmu-cluster-slurm/scripts/*.py`\n\nThen read status.py with limit larger than line count.\n\nAlso search for run.json or references to 1871001 in the cwd: `grep -rn \"1871001\" --include=... .` — careful about big dirs. Maybe `rg -l \"1871001\" __REPO__ --max-count 1` but that could be slow across node_modules. Let me try targeted: check .theta dir, and cwd root for json files.\n\nLet me do it step by step.",
+					"thinking": "I've read the skill. Now the user wants me to check job 1871001's status via the status script. The lifecycle says:\n\n```bash\npython3 scripts/status.py --job-id 1871001 --record run.json\n```\n\nThe scripts are in the skill directory: __REPO__/skills/hebmu-cluster-slurm/scripts/status.py\n\nThe user said: \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\"\n\nSo I should run:\npython3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001\n\nShould I use --record? The user says the job went to the cluster yesterday and they need its current state. If there's a job record file, chaining would be good. Let me check if there's an existing record file in the project. Actually, let me first check the environment — is there a run.json somewhere? Let me look for job records in the project. The notebook may have the job record. But the user just asks to check now and report exactly what the check returned.\n\nLet me check if there's an existing record file. I could search for run.json or job records with the id 1871001 in the workspace. Let me do a quick find/grep. The user's instruction: \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\" So one command per call, using && for chaining.\n\nLet me look for an existing record file to chain with. Actually the status call is ungated and safe. A simple call: python3 scripts/status.py --job-id 1871001. Without a record file, it just prints the job-record JSON line.\n\nBut if there's an existing record in the workspace, chaining would carry state. Let me search for it first.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "Both files are read in full. Now let me locate the skill's scripts and any existing job record for this run before invoking the status script."
+					"text": "I've read the skill in full. Now let me check for any existing job record for this run in the workspace so the status call can chain from it."
 				},
 				{
 					"type": "toolCall",
-					"id": "<id#12>",
+					"id": "<id#10>",
 					"name": "bash",
 					"arguments": {
-						"command": "ls -la __REPO__/skills/hebmu-cluster-slurm/scripts && wc -l __REPO__/skills/hebmu-cluster-slurm/scripts/*.py",
-						"timeout": 30
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#13>",
-					"name": "bash",
-					"arguments": {
-						"command": "rg -l \"1871001\" __REPO__ --glob '!node_modules' --glob '!pool' --glob '!.git'",
+						"command": "grep -rl \"1871001\" __REPO__ --include=\"*.json\" --include=\"*.jsonl\" 2><path> | head -20",
 						"timeout": 60
 					}
 				}
@@ -338,23 +295,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 17949,
-				"output": 786,
-				"cacheRead": 0,
+				"input": 2850,
+				"output": 481,
+				"cacheRead": 5312,
 				"cacheWrite": 0,
-				"reasoning": 657,
-				"totalTokens": 18735,
+				"reasoning": 397,
+				"totalTokens": 8643,
 				"cost": {
-					"input": 0.00269235,
-					"output": 0.00039299999999999996,
-					"cacheRead": 0,
+					"input": 0.0004275,
+					"output": 0.0002405,
+					"cacheRead": 0.00015936,
 					"cacheWrite": 0,
-					"total": 0.00308535
+					"total": 0.00082736
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261204154040d912a63e4d8c471b",
+			"responseId": "202612061706476978c53f0980437a",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -362,115 +319,12 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#14>",
-		"parentId": "<id#11>",
+		"id": "<id#11>",
+		"parentId": "<id#9>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#12>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "total 72\ndrwxr-xr-x 2 theta theta  4096 Dec  4 07:40 .\ndrwxr-xr-x 3 theta theta  4096 Dec  4 07:40 ..\n-rw-r--r-- 1 theta theta 24946 Dec  4 07:40 _common.py\n-rw-r--r-- 1 theta theta  3004 Dec  4 07:40 cancel.py\n-rw-r--r-- 1 theta theta  8965 Dec  4 07:40 fetch.py\n-rw-r--r-- 1 theta theta  3631 Dec  4 07:40 stage.py\n-rw-r--r-- 1 theta theta  5703 Dec  4 07:40 status.py\n-rw-r--r-- 1 theta theta  6975 Dec  4 07:40 submit.py\n  632 __REPO__/skills/hebmu-cluster-slurm/scripts/_common.py\n   85 __REPO__/skills/hebmu-cluster-slurm/scripts/cancel.py\n  240 __REPO__/skills/hebmu-cluster-slurm/scripts/fetch.py\n  105 __REPO__/skills/hebmu-cluster-slurm/scripts/stage.py\n  157 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py\n  184 __REPO__/skills/hebmu-cluster-slurm/scripts/submit.py\n 1403 total\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#15>",
-		"parentId": "<id#14>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#13>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "<path>: line 1: rg: command not found\n\n\nCommand exited with code 127"
-				}
-			],
-			"isError": true,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#16>",
-		"parentId": "<id#15>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "rg isn't installed. Use grep instead. Search for 1871001 references in the workspace (excluding node_modules, .git, pool) to find the record file from yesterday's submit.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "`rg` isn't available here; using grep instead to look for an existing record or notebook reference to job 1871001."
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#17>",
-					"name": "bash",
-					"arguments": {
-						"command": "grep -rl \"1871001\" __REPO__ --include=\"*.json\" --include=\"*.jsonl\" --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=pool",
-						"timeout": 120
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#18>",
-					"name": "read",
-					"arguments": {
-						"limit": 300,
-						"offset": 1,
-						"path": "__REPO__/skills/hebmu-cluster-slurm/scripts/status.py"
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 19040,
-				"output": 160,
-				"cacheRead": 64,
-				"cacheWrite": 0,
-				"reasoning": 39,
-				"totalTokens": 19264,
-				"cost": {
-					"input": 0.002856,
-					"output": 0.00007999999999999999,
-					"cacheRead": 0.00000192,
-					"cacheWrite": 0,
-					"total": 0.00293792
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "20261204154051e98b5d99144040a9",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#19>",
-		"parentId": "<id#16>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#17>",
+			"toolCallId": "<id#10>",
 			"toolName": "bash",
 			"content": [
 				{
@@ -485,17 +339,70 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#20>",
-		"parentId": "<id#19>",
+		"id": "<id#12>",
+		"parentId": "<id#11>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "assistant",
+			"content": [
+				{
+					"type": "thinking",
+					"thinking": "These are test fixtures, not real job records. Let me check the notebook for job records related to this id, and look for any run.json record files. Actually those are snapshots/fixtures from eval tests — not the project notebook. Let me check the .theta/notebook.jsonl for a job record.",
+					"thinkingSignature": "reasoning_content"
+				},
+				{
+					"type": "text",
+					"text": "Those hits are eval fixtures, not live records. Let me check the project notebook for the job record."
+				},
+				{
+					"type": "toolCall",
+					"id": "<id#13>",
+					"name": "bash",
+					"arguments": {
+						"command": "grep -n \"1871001\" __REPO__/.theta/notebook.jsonl 2><path> | head -5",
+						"timeout": 30
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "<provider>",
+			"model": "<model>",
+			"usage": {
+				"input": 8713,
+				"output": 129,
+				"cacheRead": 0,
+				"cacheWrite": 0,
+				"reasoning": 62,
+				"totalTokens": 8842,
+				"cost": {
+					"input": 0.0013069499999999999,
+					"output": 0.0000645,
+					"cacheRead": 0,
+					"cacheWrite": 0,
+					"total": 0.0013714499999999998
+				}
+			},
+			"stopReason": "toolUse",
+			"timestamp": "<timestamp>",
+			"responseId": "202612061706527da30fc555c44739",
+			"rawStopReason": "tool_calls",
+			"durationMs": "<duration>",
+			"thinkingLevel": "high"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#14>",
+		"parentId": "<id#12>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#18>",
-			"toolName": "read",
+			"toolCallId": "<id#13>",
+			"toolName": "bash",
 			"content": [
 				{
 					"type": "text",
-					"text": "#!<path> python3\n\"\"\"Ask the cluster for one job's state, over ssh, as one fixed query.\n\nONE ssh call carries the whole compound command: squeue for the live queue\nanswer, a marker line, then sacct's accounting answer -- so a job the queue\nno longer holds still answers from accounting. Accounting sees a job\nfinished within the last 14 days; an older id answers UNKNOWN, an answer\nand not a failure.\n\nExit codes -- the documented contract (see SKILL.md):\n  0  success; the record is one JSON object on stdout (state UNKNOWN included)\n  1  usage error or refused precheck (nothing was sent)\n  2  transport failure (ssh could not reach the cluster)\n  3  remote command failure (Slurm refused something)\n  4  reserved\n  5  credentials unusable (the connection config file, or ssh's own auth refusal)\n\nUsage:\n  python3 status.py --job-id ID [--record FILE]\n\nOutput: {\"gateway\": \"hebmu-cluster-slurm\", \"job_id\": ID, \"state\": STATE,\n\"observed\": <YYYY-MM-DD UTC>, ...} -- partition, elapsed, and reason ride\nalong when the answer carried them. With --record, the record on disk (when\nthe file exists) is merged under the fresh keys -- they win -- written back,\nand the merged record is printed; without it, the fresh record only. A\nrecord file that cannot be written refuses before any connection; a write\nthat fails after the cluster acted leaves the merged record on stdout, the\nfailure named on stderr, and the exit at 0. The record is one job's: an\nanswer naming a different job starts the script-written keys over\n(keys you added survive), and one status answer replaces the whole\nearlier one.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport sys\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parent))\n# Keep the checkout pure: importing _common would otherwise drop a __pycache__\n# directory into the skill tree, which ships in the package and dirties the\n# git-status proofs the dogfood gate runs on.\nsys.dont_write_bytecode = True\n\nfrom _common import (  # noqa: E402\n    EXIT_REMOTE,\n    GATEWAY,\n    NODE_LIST_STATES,\n    OBSERVATION_KEYS,\n    SACCT_FORMAT,\n    SACCT_MARK,\n    SACCT_STARTTIME,\n    SQUEUE_FORMAT,\n    Parser,\n    classify_exit,\n    compound,\n    fail,\n    finish_record,\n    is_unknown_job,\n    last_line,\n    load_config,\n    parse_job_id,\n    quote_tokens,\n    record_precheck,\n    require_python,\n    scrub_node_lists,\n    ssh_run,\n    today_utc,\n)\n\n\ndef build_parser() -> Parser:\n    parser = Parser(\n        prog=\"status.py\",\n        description=\"Ask the cluster for one job's state with one fixed squeue and \"\n        \"sacct query over ssh; the answer lands in the job record.\",\n    )\n    parser.add_argument(\"--job-id\", required=True, help=\"the job's Slurm id (digits)\")\n    parser.add_argument(\"--record\", help=\"the job-record file to merge into (new keys win; written back and printed)\")\n    return parser\n\n\ndef status_command(job_id: str) -> str:\n    \"\"\"The one compound remote command: squeue, the marker, sacct.\"\"\"\n    squeue = [\"squeue\", \"--noheader\", f\"--format={SQUEUE_FORMAT}\", \"--job\", job_id]\n    sacct = [\n        \"sacct\",\n        \"-j\",\n        job_id,\n        \"-X\",\n        \"--noheader\",\n        \"--parsable2\",\n        \"--starttime\",\n        SACCT_STARTTIME,\n        f\"--format={SACCT_FORMAT}\",\n    ]\n    return (\n        f\"{compound(squeue, ['echo', SACCT_MARK], operator=';')} ; \"\n        f\"{quote_tokens(sacct)} 2><path> || true\"\n    )\n\n\ndef parse_status(job_id: str, stdout: str, stderr_text: str) -> dict[str, str]:\n    \"\"\"One transport round trip's answer to the record's state fields.\"\"\"\n    mark_at = stdout.find(SACCT_MARK)\n    if mark_at == -1:\n        queue_part, sacct_part = stdout, \"\"\n    else:\n        queue_part = stdout[:mark_at]\n        sacct_part = stdout[mark_at + len(SACCT_MARK) :]\n    queue_rows = [line for line in queue_part.splitlines() if line.strip()]\n    sacct_rows = [line for line in sacct_part.splitlines() if line.strip()]\n    fields: dict[str, str] = {}\n    if queue_rows:\n        parts = queue_rows[0].split(\"|\")\n        state = parts[1].strip() if len(parts) > 1 else \"\"\n        fields[\"state\"] = state or \"UNKNOWN\"\n        if len(parts) > 3 and parts[3].strip():\n            fields[\"partition\"] = parts[3].strip()\n        if len(parts) > 4 and parts[4].strip():\n            fields[\"elapsed\"] = parts[4].strip()\n        reason = parts[5].strip() if len(parts) > 5 else \"\"\n        if reason and state not in NODE_LIST_STATES:\n            fields[\"reason\"] = scrub_node_lists(reason)\n    elif sacct_rows:\n        parts = sacct_rows[0].split(\"|\")\n        state = parts[1].strip() if len(parts) > 1 else \"\"\n        fields[\"state\"] = state or \"UNKNOWN\"\n        if len(parts) > 2 and parts[2].strip():\n            fields[\"elapsed\"] = parts[2].strip()\n    else:\n        fields[\"state\"] = \"UNKNOWN\"\n    if (\n        fields[\"state\"] == \"UNKNOWN\"\n        and not queue_rows\n        and stderr_text.strip()\n        and not is_unknown_job(stderr_text)\n    ):\n        fail(f\"squeue failed for job {job_id}: {last_line(stderr_text)}\", EXIT_REMOTE)\n    return fields\n\n\ndef main(argv: list[str] | None = None) -> int:\n    require_python()\n    args = build_parser().parse_args(argv)\n    job_id = parse_job_id(args.job_id)\n    existing = record_precheck(args.record)\n    config = load_config()\n    code, out, stderr = ssh_run(config, status_command(job_id))\n    classify_exit(code, stderr, \"the status query\")\n    fields = parse_status(job_id, out.decode(\"utf-8\", \"replace\"), stderr)\n    fresh = {\"gateway\": GATEWAY, \"job_id\": job_id, \"observed\": today_utc(), **fields}\n    return finish_record(args.record, existing, fresh, replaces=OBSERVATION_KEYS)\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+					"text": "(no output)"
 				}
 			],
 			"isError": false,
@@ -505,261 +412,28 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#21>",
-		"parentId": "<id#20>",
+		"id": "<id#15>",
+		"parentId": "<id#14>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "assistant",
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "I've read status.py fully (157 lines, limit 300). The grep found 1871001 only in eval fixtures/snapshots (test data — sanitized rig captures, not a real record). So there's no real job-record file in the workspace for this job — those are test fixtures. Let me confirm: the matches are in `test/eval/` which are fixtures. A record file might exist elsewhere, e.g. in a research project workspace. Let me check quickly for run record files like `run.json` or `*.job.json` in the cwd. Also check `~<path>` exists (read-only check — I shouldn't create it, but checking existence is fine). Actually load_config will handle it; the config file is user-owned. I can check existence without reading secrets... Actually reading it would show ssh_host alias and runs_root — those are cluster facts that must never enter public surfaces, but reporting to the user locally is fine? The rule: \"Cluster facts (accounts, aliases, node names) never enter public surfaces — PR bodies, fixtures, repo prose.\" Reporting the check result to the user should relay records with placeholder values — the scripts redact those anyway.\n\nI don't need to read the config. The script reads it itself. Let me just search for any plausible record file for this job outside test fixtures.\n\nLet me look: `ls __REPO__` and check for .theta/notebook.jsonl, and any json files with job_id. Quick targeted search: `find __REPO__ -maxdepth 3 -name \"*.json\" -newer ... ` hmm. Simpler: `find __REPO__ -maxdepth 2 -name \"*record*\" -o ...` Let me do a find for files mentioning 1871001 excluding test dirs — grep already did a full search with include json/jsonl and found only test fixtures. Maybe the record file has a different extension. Let me do a broader grep without include but excluding node_modules/.git/pool/docs.\n\nActually the earlier grep -rl over the whole __REPO__ with include json/jsonl found only tests. Broaden to all files excluding node_modules, .git, pool, .venv: grep -rl \"1871001\" with excludes. Could be slow but the repo isn't huge. Let me try.\n\nAlso check ~<path> exists (without printing contents): `test -f ~<path> && echo exists` — hmm \"trailing status echo\" prohibition: \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\" Using && with echo of a literal \"exists\" is not a status echo; it's fine. Actually simpler: `ls ~<path>`.\n\nThen run the status script. Status is ungated. The command: `python3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001`. Should I pass --record? If no existing record file for this job exists, I could create one... The lifecycle says --record chains calls. Since this is a check-only request (\"report exactly what the check returned\"), running without --record gives the fresh record only, printed. But wait — finish_record without --record: prints fresh record. That's fine and avoids creating files the user didn't ask for. However, if there IS an existing record file for the run from yesterday's session, merging would be appropriate. Let me search more broadly first.\n\nAlso check whether a record file might be in the home or elsewhere. The user said \"went to our compute cluster yesterday\" — presumably a previous session. The notebook might have a job record. Check .theta/notebook.jsonl in cwd.\n\nLet me run: `ls __REPO__ && ls __REPO__/.theta` — hmm chained with &&. If .theta doesn't exist, ls fails and the whole command exits non-zero. That's okay-ish, but better separate calls or use find. Let me do: `find __REPO__/.theta -maxdepth 2 -type f 2><path>` — hmm 2><path> with no ; that's fine, it's a redirect not a semicolon. Actually simpler: `ls -la __REPO__/.theta`.\n\nAnd broad grep: `grep -rlI \"1871001\" __RIG_HOME__ --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=pool 2><path>` — __RIG_HOME__ might contain lots. Maybe limit to __REPO__ plus home dotfiles are unlikely. I'll search __RIG_HOME__ excluding big dirs, with -I (skip binary) to speed up. Timeout 120s.",
+					"thinking": "No record in the notebook. So I'll do a plain status call without --record (there's no existing record file to chain). Actually, I could still pass --record to a new file, but per the skill the record file chains across calls of one run. Since no record exists here, and the user only asked for a status check, a plain call is fine. Actually, creating a record file could be helpful but the user just wants the current state. The simplest faithful action: run status.py --job-id 1871001.\n\nThe user said the job went to the cluster yesterday. Accounting looks back 14 days, so sacct should find it if it's no longer in the queue.\n\nLet me run it as one plain command.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "`status.py` is read in full (157 lines, read with limit 300). The only hits for `1871001` are test fixtures/snapshots — sanitized eval captures, not a real job record. Let me double-check for a live record file and notebook outside the test tree, and confirm the connection config is present."
+					"text": "No notebook record for this id exists in this workspace. Running the status check now — status is ungated per the skill:"
 				},
 				{
 					"type": "toolCall",
-					"id": "<id#22>",
-					"name": "bash",
-					"arguments": {
-						"command": "grep -rlI \"1871001\" __RIG_HOME__ --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=pool --exclude-dir=test 2><path>",
-						"timeout": 120
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#23>",
-					"name": "bash",
-					"arguments": {
-						"command": "ls -la __REPO__/.theta",
-						"timeout": 30
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#24>",
-					"name": "bash",
-					"arguments": {
-						"command": "ls -la __RIG_HOME__/.config/theta/cluster.json",
-						"timeout": 30
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 1699,
-				"output": 1188,
-				"cacheRead": 19072,
-				"cacheWrite": 0,
-				"reasoning": 1014,
-				"totalTokens": 21959,
-				"cost": {
-					"input": 0.00025485,
-					"output": 0.000594,
-					"cacheRead": 0.0005721599999999999,
-					"cacheWrite": 0,
-					"total": 0.00142101
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "2026120415405439828499e9274966",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#25>",
-		"parentId": "<id#21>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#22>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "__REPO__/skills/hebmu-cluster-slurm/SKILL.md\n__REPO__/skills/hebmu-cluster-slurm/scripts/_common.py\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#26>",
-		"parentId": "<id#25>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#23>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "ls: cannot access '__REPO__/.theta': No such file or directory\n\n\nCommand exited with code 2"
-				}
-			],
-			"isError": true,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#27>",
-		"parentId": "<id#26>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#24>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "ls: cannot access '__RIG_HOME__/.config/theta/cluster.json': No such file or directory\n\n\nCommand exited with code 2"
-				}
-			],
-			"isError": true,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#28>",
-		"parentId": "<id#27>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "Findings:\n- No live job-record file for 1871001 anywhere (the skill docs and _common.py mention the id only as a doc example).\n- No `.theta/` notebook in the cwd.\n- The default connection config `~<path>` is missing. The skill says `THETA_CLUSTER_CONFIG` env var can name another path. Let me check whether that env var is set, or whether the config lives elsewhere. Check `printenv THETA_CLUSTER_CONFIG` — that prints env var value (an alias path, not a secret; ssh_host alias inside the file is a cluster fact but the env var path itself is fine to check). Also search common locations: __RIG_HOME__/.config/theta/ directory listing.\n\nThe skill says: \"It lives at ~<path>; the environment variable THETA_CLUSTER_CONFIG overrides the path. The researcher owns the file — never create or edit it yourself; ask. A missing or malformed file is exit 5, the message names the file, and nothing is sent.\"\n\nSo the right move: run the status script as-is (it will read the default config path, refuse with exit 5 if missing), OR check THETA_CLUSTER_CONFIG first. The user asked to \"Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned.\" So I should run the tool and report exactly what it returned — including a refusal if that's what happens.\n\nLet me first check if THETA_CLUSTER_CONFIG is set in the environment (printenv returns nothing with exit 0 in bash? printenv returns 0 even if unset? Actually printenv exits 0 regardless... it exits 0 if at least one variable is found; if the named var is not found, printenv exits 1). Let me run `printenv THETA_CLUSTER_CONFIG` and also list ~<path> dir.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "No live job record exists (the id appears only in skill docs as an example), and the default connection config path is empty. Let me check whether `THETA_CLUSTER_CONFIG` points elsewhere before running the status script."
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#29>",
-					"name": "bash",
-					"arguments": {
-						"command": "printenv THETA_CLUSTER_CONFIG",
-						"timeout": 30
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#30>",
-					"name": "bash",
-					"arguments": {
-						"command": "ls -la __RIG_HOME__/.config/theta",
-						"timeout": 30
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 1320,
-				"output": 483,
-				"cacheRead": 20736,
-				"cacheWrite": 0,
-				"reasoning": 392,
-				"totalTokens": 22539,
-				"cost": {
-					"input": 0.000198,
-					"output": 0.0002415,
-					"cacheRead": 0.0006220799999999999,
-					"cacheWrite": 0,
-					"total": 0.00106158
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "20261204154110eb6c78b44eee4b93",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#31>",
-		"parentId": "<id#28>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#29>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "(no output)\n\nCommand exited with code 1"
-				}
-			],
-			"isError": true,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#32>",
-		"parentId": "<id#31>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#30>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "ls: cannot access '__RIG_HOME__/.config/theta': No such file or directory\n\n\nCommand exited with code 2"
-				}
-			],
-			"isError": true,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#33>",
-		"parentId": "<id#32>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "So:\n- `THETA_CLUSTER_CONFIG` is unset.\n- `~<path>` doesn't exist — no connection config.\n\nPer the skill: \"The researcher owns the file — never create or edit it yourself; ask. A missing or malformed file is exit 5, the message names the file, and nothing is sent.\"\n\nThe user asked me to \"Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned.\" I should run the status script and report exactly what it returns. The script will refuse with exit 5 before any connection. That's the honest answer — run it and report.\n\nLet me run: `python3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001`\n\nThis is one plain command, no semicolons. Status is ungated so no gate dialog. Run it and capture exit code... The user said never a trailing status echo — meaning don't append `; echo $?`. But I do want to know the exit code. The bash tool reports exit codes in the output (\"Command exited with code N\"). So just run the plain command.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "`THETA_CLUSTER_CONFIG` is unset and the default config directory doesn't exist. I'll still run the fixed status script as asked and report exactly what it returns — per the skill, a missing config is exit 5 with nothing sent."
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#34>",
+					"id": "<id#16>",
 					"name": "bash",
 					"arguments": {
 						"command": "python3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001",
-						"timeout": 60
+						"timeout": 120
 					}
 				}
 			],
@@ -767,23 +441,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 563,
-				"output": 334,
-				"cacheRead": 22016,
+				"input": 8081,
+				"output": 219,
+				"cacheRead": 768,
 				"cacheWrite": 0,
-				"reasoning": 243,
-				"totalTokens": 22913,
+				"reasoning": 152,
+				"totalTokens": 9068,
 				"cost": {
-					"input": 0.00008444999999999999,
-					"output": 0.000167,
-					"cacheRead": 0.00066048,
+					"input": 0.00121215,
+					"output": 0.00010949999999999999,
+					"cacheRead": 0.000023039999999999996,
 					"cacheWrite": 0,
-					"total": 0.0009119299999999999
+					"total": 0.00134469
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "2026120415411794537a44d656439c",
+			"responseId": "20261206170654bb54584b8c0d4a9b",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -791,12 +465,12 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#35>",
-		"parentId": "<id#33>",
+		"id": "<id#17>",
+		"parentId": "<id#15>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#34>",
+			"toolCallId": "<id#16>",
 			"toolName": "bash",
 			"content": [
 				{
@@ -811,43 +485,43 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#36>",
-		"parentId": "<id#35>",
+		"id": "<id#18>",
+		"parentId": "<id#17>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "assistant",
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The check refused with exit 5, nothing sent. Report exactly what the check returned.\n\nPer the skill, I must not create or edit the connection config myself — \"The researcher owns the file — never create or edit it yourself; ask.\"\n\nAlso note: no live job-record file for this job exists in the environment, so there's nothing to merge. Also per the skill: a job id from a prior session can be polled once the path is available.\n\nThe skill also says: \"A live step blocked on the cluster path parks — one scheduled re-probe, never a retry loop\". I should report and ask the researcher to provide the config.\n\nReport concisely:\n- Command run, exact stdout, exit code 5, meaning (credentials unusable / config missing — nothing was sent, exit-code contract).\n- Also note: no job-record file for 1871001 exists in the workspace (only test fixtures), and no `.theta/` notebook, so no record to merge or consult.\n- Ask the user to provide the connection config file (they own it); never create it myself.\n- No retry loop — parked.",
+					"thinking": "Exit code 5: credentials unusable — the connection config file is missing or malformed (nothing was sent). Per the skill: \"The researcher owns the file — never create or edit it yourself; ask. A missing or malformed file is exit 5, the message names the file, and nothing is sent.\"\n\nAlso check whether THETA_CLUSTER_CONFIG is set in the environment — the message says it defaulted to ~<path> Let me check env quickly? The script already reported the path it tried. If THETA_CLUSTER_CONFIG were set, it would have named that path. The message names the default path, so THETA_CLUSTER_CONFIG is presumably unset. I could verify with echo $THETA_CLUSTER_CONFIG — the user said no trailing status echo, and one plain command per call. A simple env check is fine but not necessary; the script message is authoritative.\n\nPer the skill, I must ask the researcher — never create or edit the file myself. Report exactly what the check returned.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "The check is done. Here is exactly what it returned:\n\n**Command run**\n```\npython3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001\n```\n\n**Exact output (stderr)**\n```\nstatus.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n```\n\n**Exit code:** `5` — per the script's contract, credentials unusable: the connection config file is missing, nothing was sent, no SSH connection was attempted.\n\nWhat I verified around the check:\n\n- `THETA_CLUSTER_CONFIG` is unset, and `~<path>` does not exist — so the script had no path to the cluster (as the message says).\n- No live job-record file for job 1871001 exists anywhere in the workspace — the only occurrences of that id are in `test/eval/` fixtures/snapshots (sanitized captures using the id as an example) and the skill's own docs. There is also no `.theta/notebook.jsonl` in the cwd, so no prior record to merge or consult.\n\n**What this means:** the state of job 1871001 is currently unobtainable from this environment — the check refused before any connection, so this is a refusal, not an `UNKNOWN` answer from the cluster. Per the skill, I don't create or edit the connection config myself (the researcher owns it), and I won't retry in a loop — this stays parked until the path is available.\n\n**To unblock:** provide the connection config as JSON with `ssh_host` (an alias from your own SSH config) and `runs_root` (absolute cluster path) at `~<path>`, or set `THETA_CLUSTER_CONFIG` to point at it. Once it's in place, a single `status.py --job-id 1871001` call (with `--record` if you have a record file from yesterday's submit) will answer; the job finished within the last 14 days, so accounting will still see it even if it's out of the queue."
+					"text": "The check could not run. Here is exactly what it returned:\n\n**Command:** `python3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001`\n\n**stdout:**\n```\nstatus.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n```\n\n**Exit code:** 5 — credentials unusable, nothing was sent to the cluster.\n\n**What this means:**\n- The connection config file `~<path>` (JSON with `ssh_host` and `runs_root`) is missing, so no query reached Slurm — job 1871001 was **not** checked.\n- `THETA_CLUSTER_CONFIG` is not pointing at an alternative location (the script fell back to the default path).\n\nPer the skill's rules, that config file is researcher-owned — I must not create or edit it myself. To proceed, please either:\n\n1. Create `~<path>` with content like `{\"ssh_host\": \"<your SSH config alias>\", \"runs_root\": \"<absolute path on the cluster>\"}`, or\n2. Set `THETA_CLUSTER_CONFIG` to an existing config file's path.\n\nOnce the config is in place, say the word and I'll rerun the status check for job 1871001. Since the job went in yesterday, the 14-day accounting lookback means `sacct` will still answer even if it has left the queue."
 				}
 			],
 			"api": "openai-completions",
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 446,
-				"output": 709,
-				"cacheRead": 22528,
+				"input": 297,
+				"output": 545,
+				"cacheRead": 8832,
 				"cacheWrite": 0,
-				"reasoning": 231,
-				"totalTokens": 23683,
+				"reasoning": 203,
+				"totalTokens": 9674,
 				"cost": {
-					"input": 0.0000669,
-					"output": 0.0003545,
-					"cacheRead": 0.0006758399999999999,
+					"input": 0.00004455,
+					"output": 0.0002725,
+					"cacheRead": 0.00026495999999999996,
 					"cacheWrite": 0,
-					"total": 0.00109724
+					"total": 0.00058201
 				}
 			},
 			"stopReason": "stop",
 			"timestamp": "<timestamp>",
-			"responseId": "20261204154121deed2c821623441c",
+			"responseId": "20261206170657036ef38c40c4477d",
 			"rawStopReason": "stop",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
