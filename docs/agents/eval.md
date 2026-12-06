@@ -18,7 +18,7 @@ A pin asserts the contract — the refusal, the red — never one platform's ren
 
 One digest per model-visible surface class. The classes live in `test/eval/surfaces.mjs` and are pinned by test:
 
-- `advertisement` — the `<available_skills>` bytes every session's system record carries, derived canonically from every skill's frontmatter name, description, and repo-relative location. Any edit that changes what a session advertises — a description rewrite anywhere, a vendored re-sync, a dropped skill — moves this digest.
+- `advertisement` — the `<available_skills>` bytes every session's system record carries, derived canonically from every skill's frontmatter name, description, and repo-relative location — matching pi's filter that omits `disable-model-invocation` (slash-only) skills from the model-visible block. Any edit that changes what a session advertises — a description rewrite of an auto-loadable skill, a vendored re-sync, a dropped skill — moves this digest. Adding a slash-only skill does not.
 - `skill:<name>` — one skill's whole tree under `skills/<name>/`, content-addressed (sorted relative paths, hashed bytes; machine-independent).
 - `pool:<pack>` — one domain pack's whole tree under `pool/<pack>/` plus the class map `pool/classes.json` that gates what loads, content-addressed (spec #167). Both inputs decide a pool-loaded session's advertisement — a reclass changes which skills load exactly like a body edit changes what an opened skill says — and the pack is the re-sync unit, so a pack re-sync reds every fixture that loaded it; `pool/index.md`, the human surface the loader never reads, stays unbound.
 - `extensions` — the extension sources under `extensions/`, content-addressed.

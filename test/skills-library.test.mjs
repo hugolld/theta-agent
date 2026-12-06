@@ -256,6 +256,45 @@ test("the orchestrator is self-authored and walks the six-stage loop", async () 
 	}
 });
 
+test("theta-help is slash-only and refuses to start research from a help turn", async () => {
+	const name = "theta-help";
+	const { frontmatter, markdown } = await loadSelfAuthoredSkill(name);
+	assert.equal(
+		frontmatter["disable-model-invocation"],
+		true,
+		`${name}: disable-model-invocation must be true (slash-only)`,
+	);
+	assert.match(
+		markdown,
+		/do not start the work/i,
+		`${name}: help turn must refuse to start the work`,
+	);
+	assert.match(
+		markdown,
+		/is not a help question/i,
+		`${name}: work asks must be distinguished from help`,
+	);
+	for (const forbiddenStart of ["theta-lit-search", "theta-notebook", "hebmu-cluster-slurm"]) {
+		assert.match(
+			markdown,
+			new RegExp(`Do not call[\\s\\S]*${forbiddenStart}`),
+			`${name}: must forbid calling ${forbiddenStart} from a help turn`,
+		);
+	}
+	assert.ok(
+		markdown.includes("references/prompting.md"),
+		`${name}: must point at the prompt contract`,
+	);
+	assert.ok(
+		markdown.includes("references/recipes.md"),
+		`${name}: must point at recipe prompts`,
+	);
+	assert.ok(
+		markdown.includes("../theta-research-loop/SKILL.md"),
+		`${name}: must route non-trivial research to the orchestrator`,
+	);
+});
+
 // The connector exit-code contract lives in three prose sites — the
 // theta-lit-search SKILL.md table (model-facing doctrine), each script's
 // module docstring (developer-facing), and docs/agents/connector-scripts.md
@@ -571,6 +610,9 @@ const scanSurfaces = [
 	// that drifted silently outside the scan until the S6 retro joined it.
 	"extensions/theta.ts",
 	"skills/theta-research-loop/SKILL.md",
+	"skills/theta-help/SKILL.md",
+	"skills/theta-help/references/prompting.md",
+	"skills/theta-help/references/recipes.md",
 	"skills/theta-lit-search/SKILL.md",
 	"skills/theta-lit-search/references/pubmed.md",
 	"skills/theta-lit-search/references/arxiv.md",
