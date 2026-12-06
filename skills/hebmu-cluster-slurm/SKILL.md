@@ -4,7 +4,7 @@ description: Theta's HEBMU-first compute path - five fixed scripts (stage, submi
 allowed-tools: Read Bash
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   authorship: self-authored
 ---
 
@@ -38,6 +38,14 @@ never create or edit it yourself; ask. A missing or malformed file is exit
 5, the message names the file, and nothing is sent. Requires Python 3.11+
 (standard library only) locally; the cluster side needs `tar`, `sbatch`,
 `squeue`, `sacct`, and `scancel` on PATH.
+
+**Windows is untested on this path.** The fixed scripts are stdlib Python
+with argv-array ssh calls and no shell between the script and ssh, so the
+path should cross a Windows OpenSSH client unchanged, but no run has
+exercised it — treat Windows as unverified, not supported. There the
+interpreter is `python` or `py`, never `python3` (the scripts' version
+message keeps the POSIX names), and under PowerShell `\` does not continue
+a line, so write each invocation on one line.
 
 ## The lifecycle
 

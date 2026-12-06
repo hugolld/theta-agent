@@ -4,7 +4,7 @@ description: PubMed, arXiv, and Semantic Scholar connector - searches biomedical
 allowed-tools: Read Bash
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   authorship: self-authored
 ---
 
@@ -95,6 +95,11 @@ ceiling). PubMed `--sort` accepts `relevance` (default), `pub_date`,
 — relevance is the endpoint's only order. `--pmid` and `--arxiv-id` accept
 a comma-separated list, also capped at 200; `--doi` takes exactly one bare
 DOI.
+
+On Windows the interpreter is `python` (installed directly or through the
+Microsoft Store) or `py` (the launcher); there is no `python3`. Run `python
+scripts/...` above, and read the versioned fallbacks as `py -3.13`, `py
+-3.12`, `py -3.11` — the scripts' own version message keeps the POSIX names.
 
 Default output is one line per paper —
 `title | authors | year | journal | PMID x | DOI y` on PubMed,
