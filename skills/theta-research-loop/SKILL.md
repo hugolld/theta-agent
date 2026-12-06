@@ -1,9 +1,9 @@
 ---
 name: theta-research-loop
-description: Walks a research task through Theta's six-stage co-researcher loop — frame, search, hypothesize, design, execute, report — routes each stage into the skill library, and records each stage's output into the project notebook. Use when starting or structuring research. Literature reviews route to literature-review, searches and lookups on PubMed, arXiv, and Semantic Scholar route to theta-lit-search, hypothesis work routes to hypothesis-generation, and recording at any stage routes to theta-notebook, whose recorder appends dated provenance entries to the research project's notebook. Stages without a routed skill yet run inline and gain dedicated skills in later milestones.
+description: Walks a research task through Theta's six-stage co-researcher loop — frame, search, hypothesize, design, execute, report — routes each stage into the skill library, and records each stage's output into the project notebook. Use when starting or structuring research. Literature reviews route to literature-review, searches and lookups on PubMed, arXiv, and Semantic Scholar route to theta-lit-search, hypothesis work routes to hypothesis-generation, design work routes to experimental-design, and recording at any stage routes to theta-notebook, whose recorder appends dated provenance entries to the research project's notebook. Frame and Report still run inline and gain dedicated skills in later milestones.
 license: MIT
 metadata:
-  version: "0.5.0"
+  version: "0.6.0"
   authorship: self-authored
 ---
 
@@ -26,7 +26,7 @@ dying with the transcript.
 | 1. Frame | What is being asked, and what counts as an answer? | — (inline for now) | — (scoping calls become decision entries) |
 | 2. Search | What is already known? | `literature-review`, `theta-lit-search` | evidence items |
 | 3. Hypothesize | Which candidate explanations survive? | `hypothesis-generation` | hypotheses |
-| 4. Design | What test would discriminate? | — (inline for now) | methods; the plan object, and the plan-review gate's plan citation |
+| 4. Design | What test would discriminate? | `experimental-design` | methods; the plan object, and the plan-review gate's plan citation |
 | 5. Execute | What do the data say? | `hebmu-cluster-slurm` (cluster jobs; other execution inline for now) | observations; the compute run's method entry (its evidence item is the job record) |
 | 6. Report | What follows, with what uncertainty? | — (inline for now) | — (reports read what earlier stages recorded) |
 
@@ -57,32 +57,33 @@ can pick them up without rework.
    proposal to challenge: demand discriminating predictions and named rivals.
    Record each hypothesis worth carrying forward, with the connector output
    that motivated it as its evidence.
-4. **Design** — pick methods, data, and controls that could actually reject the
-   hypothesis. State the analysis plan before looking at results. Record the
-   chosen method and the discarded ones — the reason a design lost is
-   provenance too; a motivating search rides along as evidence when one
-   exists. Then state the run's plan as the **plan object**: write it through
-   `theta-notebook`'s recorder plan op (`--plan-write`), which reports the
-   plan's path and its plan revision. The plan object lives in the research
-   project's own `.theta/plans/` — project state, never scratch. Create the
-   project's `.theta/` before the first plan write (the recorder refuses it
-   with exit 2 while the directory is absent); whether `.theta/` is versioned
-   is the researcher's choice — in this repo's own dogfood runs it is
-   gitignored, so clean-tree proofs hold. Then call the plan-review gate: the
-   `theta_plan_review` tool, passing the recorded plan path — a Design step in
-   its own right, owed whenever the loop reaches Design, whether or not
-   Execute work follows. Proceed only on its approval. The durable approval
-   rule is stated so it is known: an approval recorded for the plan's current
-   revision satisfies the stop with no dialog; a hand-edited plan (or a
-   `--plan-update`) is a new plan revision and needs a new approval; a
-   refusal executes nothing, this run — and recorded, it refuses the same
-   plan revision without asking again, so a new attempt needs a new plan
-   revision. After the gate answers its confirm — approval or refusal — record the
-   verdict through the recorder as a plan citation (`--decision ...
-   --plan-cite <plan-id> --revision <the revision the gate named> --verdict
-   approved|refused`), so the decision outlives the session and future stops
-   pass without asking. When the gate passed on the durable approval, that
-   decision entry already exists — never record it twice.
+4. **Design** — route to `experimental-design` before improvising methods,
+   data, or controls that could reject the hypothesis. State the analysis
+   plan before looking at results. Record the chosen method and the discarded
+   ones — the reason a design lost is provenance too; a motivating search
+   rides along as evidence when one exists. The plan object write and the
+   plan-review gate stay orchestrator-owned: state the run's plan as the
+   **plan object** through `theta-notebook`'s recorder plan op
+   (`--plan-write`), which reports the plan's path and its plan revision. The
+   plan object lives in the research project's own `.theta/plans/` — project
+   state, never scratch. Create the project's `.theta/` before the first plan
+   write (the recorder refuses it with exit 2 while the directory is absent);
+   whether `.theta/` is versioned is the researcher's choice — in this repo's
+   own dogfood runs it is gitignored, so clean-tree proofs hold. Then call
+   the plan-review gate: the `theta_plan_review` tool, passing the recorded
+   plan path — a Design step in its own right, owed whenever the loop reaches
+   Design, whether or not Execute work follows. Proceed only on its approval.
+   The durable approval rule is stated so it is known: an approval recorded
+   for the plan's current revision satisfies the stop with no dialog; a
+   hand-edited plan (or a `--plan-update`) is a new plan revision and needs a
+   new approval; a refusal executes nothing, this run — and recorded, it
+   refuses the same plan revision without asking again, so a new attempt
+   needs a new plan revision. After the gate answers its confirm — approval
+   or refusal — record the verdict through the recorder as a plan citation
+   (`--decision ... --plan-cite <plan-id> --revision <the revision the gate
+   named> --verdict approved|refused`), so the decision outlives the session
+   and future stops pass without asking. When the gate passed on the durable
+   approval, that decision entry already exists — never record it twice.
 5. **Execute** — run the code and analyses, only after the plan-review gate
    approved the plan (a refusal executes nothing, this run). Cluster jobs route to
    `hebmu-cluster-slurm`, whose doctrine walks the whole lifecycle: stage the
