@@ -148,6 +148,27 @@ test("advertisementBytes derives the canonical block, sorted, with repo-relative
 	);
 });
 
+test("advertisementBytes omits slash-only skills (disable-model-invocation)", (t) => {
+	// Matches pi's formatSkillsForPrompt filter: slash-only skills are
+	// command-loaded and never enter <available_skills>.
+	const dir = mkdtempSync(path.join(tmpdir(), "surfaces-ad-slash-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	mkdirSync(path.join(dir, "visible"));
+	writeFileSync(
+		path.join(dir, "visible", "SKILL.md"),
+		"---\nname: visible\ndescription: stays in the ad\n---\n\nbody\n",
+	);
+	mkdirSync(path.join(dir, "slash-only"));
+	writeFileSync(
+		path.join(dir, "slash-only", "SKILL.md"),
+		"---\nname: slash-only\ndescription: command loaded only\ndisable-model-invocation: true\n---\n\nbody\n",
+	);
+	assert.equal(
+		advertisementBytes(dir),
+		"<skill><name>visible</name><description>stays in the ad</description><location>skills/visible/SKILL.md</location></skill>\n",
+	);
+});
+
 test("every surface class every scenario declares digests over the live tree", () => {
 	// Each scenario's declared binding, exercised end-to-end against the
 	// real tree: each declared class resolves to a sha256 hex digest. The

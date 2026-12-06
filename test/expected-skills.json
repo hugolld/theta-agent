@@ -81,6 +81,7 @@
 		"theta-research-loop",
 		"theta-lit-search",
 		"theta-notebook",
-		"hebmu-cluster-slurm"
+		"hebmu-cluster-slurm",
+		"theta-help"
 	]
 }

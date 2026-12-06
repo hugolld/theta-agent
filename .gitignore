@@ -14,3 +14,6 @@ CLAUDE.local.md
 
 # firecrawl plugin scratch (web-research captures; local only, never ships)
 .firecrawl/
+
+# throwaway prototypes and local bakeoffs
+_scratch/

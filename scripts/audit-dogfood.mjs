@@ -2200,14 +2200,29 @@ export function auditSession(dir, rootArg, legs = []) {
 	);
 	const inv = JSON.parse(inventoryText);
 	const skillRoot = manifestSkillRoot(root);
-	const names = inv.vendored.map((e) => e.name).concat(inv["self-authored"]);
+	const inventoryAll = inv.vendored.map((e) => e.name).concat(inv["self-authored"]);
+	// Pi's formatSkillsForPrompt omits disable-model-invocation skills from
+	// <available_skills>. Slash-only skills stay in inventory and load on
+	// /skill:<name>, but must not be required in the advertisement block.
+	const isSlashOnly = (name) => {
+		const skillMd = path.join(skillRoot, name, "SKILL.md");
+		try {
+			return /^disable-model-invocation:\s*true\s*$/m.test(
+				fs.readFileSync(skillMd, "utf8"),
+			);
+		} catch {
+			return false;
+		}
+	};
+	const names = inventoryAll.filter((n) => !isSlashOnly(n));
 	// Advertisement identity is the name/location pair: an inventory skill
 	// must be advertised at an allowed spelling of its own checkout location
 	// — the manifest path resolved against either spelling of the checkout
 	// root (mount aliases). Canonicalization is an additional containment
 	// check, not a substitute: an arbitrary external alias cannot impersonate
 	// a checkout skill, and locations that do not resolve on disk are
-	// rejected.
+	// rejected. Slash-only skills are excluded from this set: pi does not
+	// advertise them, so an unexpected ad for one is an extra like any other.
 	const inventoryNames = new Set(names);
 	// The pool expectation (spec #167): the admitted pool skills, matched by
 	// resolved location — the same both-ways discipline the inventory gets:

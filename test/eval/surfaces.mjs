@@ -45,7 +45,7 @@ import { sortedTreeFiles } from "../helpers/tree-walk.mjs";
 
 export const SURFACE_CLASSES = Object.freeze({
 	advertisement:
-		"the <available_skills> bytes every session carries, derived from every skill's frontmatter name, description, and repo-relative location, in inventory order",
+		"the <available_skills> bytes every session carries, derived from every auto-loadable skill's frontmatter name, description, and repo-relative location, in inventory order (slash-only skills omitted, matching pi)",
 	skill: "one skill's whole tree under skills/<name>, content-addressed",
 	pool: "one domain pack's whole tree under pool/<pack> plus the class map pool/classes.json that gates what loads, content-addressed",
 	extensions: "the extension sources under extensions/, content-addressed",
@@ -127,14 +127,25 @@ export function poolPackDigest(repoRoot, pack) {
 // location — with raw values in inventory order. Any edit that changes
 // what a session advertises (a description rewrite, a vendored re-sync, a
 // dropped skill) moves this digest.
+//
+// Pi's formatSkillsForPrompt filters out disable-model-invocation skills
+// before building <available_skills> (installed pi skills.js /
+// formatSkillsForPrompt). The digest must match that filter: a slash-only
+// skill is command-loaded, never model-visible in the advertisement, so
+// adding one must not move every fixture's advertisement pin.
 export function advertisementBytes(skillsRoot) {
 	const dirs = childDirs(skillsRoot);
-	const lines = dirs.map((dir) => {
-		const { name, description } = parseFrontmatter(
+	const lines = [];
+	for (const dir of dirs) {
+		const frontmatter = parseFrontmatter(
 			readFileSync(path.join(skillsRoot, dir, "SKILL.md"), "utf8"),
 		);
-		return `<skill><name>${name}</name><description>${description}</description><location>skills/${dir}/SKILL.md</location></skill>`;
-	});
+		if (frontmatter["disable-model-invocation"] === true) continue;
+		const { name, description } = frontmatter;
+		lines.push(
+			`<skill><name>${name}</name><description>${description}</description><location>skills/${dir}/SKILL.md</location></skill>`,
+		);
+	}
 	return `${lines.join("\n")}\n`;
 }
 

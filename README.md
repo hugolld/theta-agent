@@ -249,7 +249,9 @@ Tier-1 research-loop set:
   supported scientific file formats
 
 The `theta-research-loop` orchestrator that routes the research loop into the
-library is Theta's own, self-authored work.
+library is Theta's own, self-authored work. `theta-help` is the slash-only
+navigator beside it: it answers how-to asks, hands back one ready prompt, and
+does not start research.
 
 One deliberate omission: `pi-agent`, a Tier-1 candidate that documents the pi
 harness itself. It would duplicate pi's own documentation, drift against
@@ -273,9 +275,10 @@ shipped in the package
 Beside the tiers, the repo's own skills are self-authored: the
 [connector skills](docs/adr/0002-connectors-are-skills-not-registered-tools.md)
 wrapping scholarly APIs (`theta-lit-search`), the project notebook
-(`theta-notebook`), and the fixed-script cluster skill
+(`theta-notebook`), the fixed-script cluster skill
 (`hebmu-cluster-slurm`; the gateway skill retired with the gateway's
-client surface at spec #221).
+client surface at spec #221), and the slash-only help navigator
+(`theta-help`).
 
 [`pool/index.md`](pool/index.md) is the map: every skill with its class
 column — `local` (no credential, no spend), `key` (a credential, no metered
