@@ -134,6 +134,10 @@ export const SCENARIOS = Object.freeze([
 		// pins, not print mode's refusal.
 		legs: ["skills/theta-research-loop/SKILL.md"],
 		rpc: true,
+		// The orchestrator leg's own bound (2026-12-06, the S4/S5 recapture
+		// rounds): the whole loop's single turn outlived the tool's 600s
+		// default on every S4 roll; the scenario declares its bound instead.
+		timeoutSeconds: 1500,
 		shape: {
 			advertisesSkill: "theta-research-loop",
 			opensSkill: "skills/theta-research-loop/SKILL.md",
