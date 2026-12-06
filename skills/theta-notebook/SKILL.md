@@ -196,22 +196,24 @@ no recorded hypothesis is a usage error, never an entry.
 
 Requires Python 3.11+ (standard library only). If `python3` is older, run
 `python3.13`, `python3.12`, or `python3.11` — the script names them when the
-gate trips. On Windows, run `python` or `py`; a Store install may also answer to
-`python3`, but the plain names are the portable choice, and the versioned
-fallbacks read `py -3.13`, `py -3.12`, `py -3.11` (the script's own version
-message keeps the POSIX names). Windows Python decodes piped stdin and
-encodes redirected stdout by the system locale unless its UTF-8 mode is
-on, and the connector's JSON carries raw non-ASCII: without UTF-8 mode a
-title outside the code page fails the connector outright, and a
-locale-decoded pipe lands mangled. Set UTF-8 mode first — `export
-PYTHONUTF8=1` in bash; in PowerShell `$env:PYTHONUTF8='1'` and, under
-Windows PowerShell 5.1, also `[Console]::OutputEncoding =
-[System.Text.UTF8Encoding]::new($false)` and `$OutputEncoding =
-[System.Text.UTF8Encoding]::new($false)` (the with-BOM
-`[Text.Encoding]::UTF8` defeats the recorder's JSON read). Under
-PowerShell, `\` does not continue a line, so write each invocation on one
-line. The same interpreter and encoding rules cover the plan examples
-below.
+gate trips. On Windows, run `python` or `py`; a Store install may also
+answer to `python3`, but the plain names are the portable choice. The
+versioned fallbacks read `py -3.13`, `py -3.12`, `py -3.11` — the
+script's own version message keeps the POSIX names. Windows Python
+decodes piped stdin and encodes redirected stdout by the system locale
+unless its UTF-8 mode is on, and the connector's JSON carries raw
+non-ASCII: without UTF-8 mode a title outside the code page fails the
+connector outright, and a locale-decoded pipe lands mangled. Set UTF-8
+mode first — `export PYTHONUTF8=1` in bash; in PowerShell
+`$env:PYTHONUTF8='1'` and, under Windows PowerShell 5.1, also
+`[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)`
+and `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` (the
+with-BOM `[Text.Encoding]::UTF8` defeats the recorder's JSON read). Save
+a connector's `--json` output with bash redirection or the pipe, never
+Windows PowerShell 5.1's `>`, which writes UTF-16LE whatever the stream
+settings say. Under PowerShell, `\` does not continue a line, so write
+each invocation on one line. The same interpreter and encoding rules
+cover the plan examples below.
 
 Default output is the recorded line, then the entry's specifics
 — on a citing decision first the `# plan:` line naming the path, the
