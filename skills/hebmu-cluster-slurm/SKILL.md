@@ -42,10 +42,13 @@ never create or edit it yourself; ask. A missing or malformed file is exit
 **Windows is untested on this path.** The fixed scripts are stdlib Python
 with argv-array ssh calls and no shell between the script and ssh, so the
 path should cross a Windows OpenSSH client unchanged, but no run has
-exercised it — treat Windows as unverified, not supported. There the
-interpreter is `python` or `py`, never `python3` (the scripts' version
-message keeps the POSIX names), and under PowerShell `\` does not continue
-a line, so write each invocation on one line.
+exercised it — treat Windows as unverified, not supported. There, run
+`python` or `py` (a Store install may also answer to `python3`; the
+scripts' version message keeps the POSIX names), and under PowerShell `\`
+does not continue a line, so write each invocation on one line. The script
+gate binds pi's bash tool only. A session configured with the powershell
+tool instead gets no confirm on submit or cancel, so keep cluster work on
+the bash tool, where the gate's confirm stands.
 
 ## The lifecycle
 
