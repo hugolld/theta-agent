@@ -252,6 +252,8 @@ test("the orchestrator is self-authored and walks the six-stage loop", async () 
 		"`literature-review`",
 		"`hypothesis-generation`",
 		"`experimental-design`",
+		"`scientific-writing`",
+		"`scientific-brainstorming`",
 	]) {
 		assert.ok(
 			markdown.includes(routed),
