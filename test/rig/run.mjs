@@ -624,6 +624,18 @@ function main() {
 			fail(error.message);
 		}
 	}
+	// The routing flag's combinations (spec #212): the routed leg is print
+	// mode (the capture pins the policy, not the driver) and pins its own
+	// virtual selection — a physical provider/model pair beside it is a
+	// refusal, not a silent override — and the shell subcommand stages no
+	// routing file.
+	if (flags.routing) {
+		if (flags.rpc) fail("--routing runs print mode — the routed capture pins the policy, not the driver");
+		if (argv.includes("--provider") || argv.includes("--model")) {
+			fail("--routing pins the virtual model — pass neither --provider nor --model");
+		}
+		if (subcommand === "shell") fail("shell takes no --routing leg");
+	}
 	if (subcommand === "eval") {
 		// Also before the daemon wait: a benchmark flag refusal, a task
 		// selection refusal, or a judge preflight failure must not need
@@ -666,7 +678,6 @@ function main() {
 			const prompt = rest.join(" ");
 			if (!prompt) fail("run needs a prompt");
 			if (/[^\x00-\x7F]/.test(prompt)) fail("prompt must be pure ASCII (the auditor rejects the rest)");
-			if (flags.rpc && flags.routing) fail("--routing runs print mode — the routed capture pins the policy, not the driver");
 			sessionDir = flags.sessionDir ?? defaultEvidenceDir(`rig-${headSha.slice(0, 7)}`);
 			writeEvidenceBasics(sessionDir, {
 				expectedModel: flags.routing ? `${ROUTED_PROVIDER} ${ROUTED_ID}` : `${flags.provider} ${flags.model}`,

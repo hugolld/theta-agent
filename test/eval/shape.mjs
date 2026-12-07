@@ -1,9 +1,10 @@
 // The replay net's shape assertion (spec #133, generalized by #134): the
 // scenario's expected session shape, checked structurally against a
-// parsed recording. The base shape — the skill advertised, its SKILL.md
-// opened with a paired non-error read, the session ended in final
-// assistant text — is every scenario's; the optional fields add what a
-// scenario declares:
+// parsed recording. The final assistant text is every scenario's; the
+// skill half — the skill advertised, its SKILL.md opened with a paired
+// non-error read — is every scenario's but the routed capture's, whose
+// exemption the block before assertShape owns; the optional fields add
+// what a scenario declares:
 //
 //   opensSkillsToo  further skill opens, each with a paired non-error
 //                   read — the orchestrator's routed vendored skill

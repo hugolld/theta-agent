@@ -52,6 +52,21 @@ test("scenario shape paths are auditor legs the capture attested", () => {
 	// execution, so the further opens, the script-gate refusal, and the
 	// fixed-script refusal are the net's alone (docs/agents/eval.md).
 	for (const scenario of SCENARIOS) {
+		// The skill half is the base every scenario keeps except the routed
+		// one (spec #212): shape.mjs refuses one half without the other at
+		// replay time — this pin refuses the malformed entry at registry
+		// time, fixture or no fixture.
+		if (scenario.shape.routed !== undefined) {
+			assert.ok(
+				scenario.routing === true,
+				`${scenario.id}: a routed shape needs the routing flag — the capture must run the virtual selection`,
+			);
+			continue;
+		}
+		assert.ok(
+			scenario.shape.advertisesSkill !== undefined && scenario.shape.opensSkill !== undefined,
+			`${scenario.id}: a non-routed scenario declares advertisesSkill and opensSkill — the skill half is the net's base`,
+		);
 		const shapePaths = [scenario.shape.opensSkill, scenario.shape.runsScript].filter(
 			(p) => p !== undefined,
 		);

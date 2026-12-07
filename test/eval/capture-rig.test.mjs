@@ -110,7 +110,14 @@ test("exactly the routing scenarios pass --routing with the rig's staged constan
 			`${scenario.id}: --routing must ride exactly when the scenario declares it`,
 		);
 		const routed = scenario.shape?.routed;
-		if (routed === undefined) continue;
+		if (routed === undefined) {
+			assert.equal(
+				scenario.routing,
+				undefined,
+				`${scenario.id}: the routing flag needs a routed shape — a virtual selection with no declared footprint pins nothing`,
+			);
+			continue;
+		}
 		assert.equal(scenario.routing, true, `${scenario.id}: a routed shape needs the routing flag`);
 		assert.equal(routed.virtual, `${ROUTED_PROVIDER} ${ROUTED_ID}`, `${scenario.id}: the routed shape's virtual selection is not the rig's`);
 		assert.deepEqual(routed.pool, [RIG_MODEL_REFERENCE], `${scenario.id}: the routed shape's pool is not the rig's staged reference`);

@@ -264,9 +264,11 @@ export const SCENARIOS = Object.freeze([
 		// extension's two witnesses: one model_change entry equal to
 		// theta/auto, and every assistant record naming a physical model of
 		// the pool. The surface binds the extensions tree (model-routing.ts
-		// among them -- a routing-policy edit reds this fixture by name)
-		// beside the advertisement and the project context the session
-		// reads. No skill opens and none is bound: the read task is the
+		// among them) -- the extensions digest is tree-wide, so a
+		// routing-policy edit reds every extensions-bound fixture, this
+		// one beside them -- and carries the advertisement and the project
+		// context every session starts with. No skill opens and none is
+		// bound: the read task is the
 		// whole work, so the shape's skill half is the routed entry's one
 		// omission, and the legs list is empty -- the rig's audit still
 		// runs, in its routed mode, against the evidence the leg staged.
