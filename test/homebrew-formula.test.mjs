@@ -18,11 +18,12 @@ const formula = readFileSync(
 );
 const pkg = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8"));
 
+const escapedVersion = pkg.version.replace(/\./g, "\\.");
 test("the formula pins the published release the package carries", () => {
 	assert.match(
 		formula,
 		new RegExp(
-			`url "https://registry\\.npmjs\\.org/theta-agent/-/theta-agent-${pkg.version}\\.tgz"\\n` +
+			`url "https://registry\\.npmjs\\.org/theta-agent/-/theta-agent-${escapedVersion}\\.tgz"\\n` +
 				`\\s+sha256 "[0-9a-f]{64}"`,
 		),
 		"the url names the registry release matching package.json's version, with the sha256 riding directly under it",

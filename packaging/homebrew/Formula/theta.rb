@@ -14,9 +14,11 @@ class Theta < Formula
 
   def install
     # A folder spec would symlink node_modules back into this disposable
-    # staging tree and fetch no peers, so the formula does what brew's own
-    # node.rb does: pack the staged tarball, then install that tarball — a
-    # real tree whose peer dependencies resolve from the registry,
+    # staging tree and fetch no peers, so the formula installs a tarball
+    # rather than a folder spec — the choice brew's own node.rb makes when
+    # it installs npm from its cached download — packing the staged tree
+    # first, then installing that tarball: a real tree whose peer
+    # dependencies resolve from the registry,
     # @earendil-works/pi-coding-agent among them, which is what provides
     # `pi`. brew's std_npm_args global shape is deliberately not used: a
     # global install skips peer dependencies entirely, and the private
