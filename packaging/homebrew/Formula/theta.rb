@@ -13,16 +13,23 @@ class Theta < Formula
   depends_on "node"
 
   def install
-    # The shipped npm form installs into the formula's private prefix, and
-    # npm (>= 7) resolves the peer dependencies from the registry with it —
+    # A folder spec would symlink node_modules back into this disposable
+    # staging tree and fetch no peers, so the formula does what brew's own
+    # node.rb does: pack the staged tarball, then install that tarball — a
+    # real tree whose peer dependencies resolve from the registry,
     # @earendil-works/pi-coding-agent among them, which is what provides
-    # `pi`. The registry is pinned so the channel's inputs come from the
-    # same home the release was published to, whatever a lab mac's own npm
-    # config says. The private tree keeps the install out of the linked
-    # brew bin, so nothing shadows a pi a user already manages with npm.
+    # `pi`. brew's std_npm_args global shape is deliberately not used: a
+    # global install skips peer dependencies entirely, and the private
+    # prefix is the point. The registry is pinned so the channel's inputs
+    # come from the same home the release was published to, whatever a lab
+    # mac's own npm config says. The private tree keeps the install out of
+    # the linked brew bin, so nothing shadows a pi a user already manages
+    # with npm.
+    system Formula["node"].opt_bin/"npm", "pack",
+      "--pack-destination", buildpath
     system Formula["node"].opt_bin/"npm", "install", "--prefix", libexec,
       "--registry=https://registry.npmjs.org", "--no-audit", "--no-fund",
-      buildpath
+      "--ignore-scripts", buildpath/"theta-agent-#{version}.tgz"
 
     # The launcher resolves the package root from its own location and
     # spawns `pi` by name (bin/theta.mjs), so the shim puts the private

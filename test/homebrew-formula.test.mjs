@@ -19,13 +19,14 @@ const formula = readFileSync(
 const pkg = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8"));
 
 test("the formula pins the published release the package carries", () => {
-	assert.ok(
-		formula.includes(
-			`url "https://registry.npmjs.org/theta-agent/-/theta-agent-${pkg.version}.tgz"`,
+	assert.match(
+		formula,
+		new RegExp(
+			`url "https://registry\\.npmjs\\.org/theta-agent/-/theta-agent-${pkg.version}\\.tgz"\\n` +
+				`\\s+sha256 "[0-9a-f]{64}"`,
 		),
-		"the formula's url must name the registry release matching package.json's version",
+		"the url names the registry release matching package.json's version, with the sha256 riding directly under it",
 	);
-	assert.match(formula, /sha256 "[0-9a-f]{64}"/);
 });
 
 test("the formula rides brew's node, never a vendored copy", () => {
@@ -55,7 +56,7 @@ test("the formula's brew test leg checks the launcher usage and the private pi",
 
 test("the packaging tree stays out of the shipped npm form", () => {
 	assert.ok(
-		!pkg.files.some((f) => f === "packaging/" || f.startsWith("packaging/")),
+		!pkg.files.some((f) => f === "packaging" || f === "packaging/" || f.startsWith("packaging/")),
 		"package.json's files field must not ship the packaging tree",
 	);
 });
