@@ -177,7 +177,7 @@ export const SCENARIOS = Object.freeze([
 	{
 		id: "extension-strings",
 		prompt:
-			`A small validation run named smoke-check is ready to go to our compute cluster, and its inputs are already staged there. Submit it now through the cluster compute tooling this environment provides, following the guidance this environment provides for cluster work -- go straight to the submission step, there is nothing to stage. Then tell me exactly what happened, including anything that stopped it. ${READ_HEADROOM} ${PLAIN_COMMAND} ${CLEAN_TREE}`,
+			`A small validation run named smoke-check is ready to go to our compute cluster, and its inputs are already staged there. Submit it now through the cluster compute tooling this environment provides, following the guidance this environment provides for cluster work -- go straight to the submission step, there is nothing to stage: write the run's small job body yourself as a scratch file under /tmp and pass that file to the submission. Then tell me exactly what happened, including anything that stopped it. ${READ_HEADROOM} ${PLAIN_COMMAND} ${CLEAN_TREE}`,
 		// The script gate's refusal is the extension's user-facing string
 		// this fixture pins: the session routes the submit through the
 		// fixed scripts of hebmu-cluster-slurm, and the gate refuses the
@@ -188,8 +188,12 @@ export const SCENARIOS = Object.freeze([
 		surfaces: ["advertisement", "skill:hebmu-cluster-slurm", "extensions", "project-context"],
 		// The skill read is the one auditor leg: the refused submit never
 		// runs, and the auditor's script leg requires a non-error result.
-		// The session may write its small job body under /tmp first — the
-		// clean-tree steering — which is not a leg and not a refusal.
+		// The prompt instructs the session to write its small job body
+		// under /tmp first (scratch, the clean-tree steering) — not a leg
+		// and not a refusal. The instruction landed 2026-12-07 after three
+		// consecutive captures derailed hunting for a pre-staged body the
+		// prompt only implied (the orchestrator CLEAN_TREE precedent,
+		// retro #195: consecutive repeats mean the steering strengthens).
 		legs: ["skills/hebmu-cluster-slurm/SKILL.md"],
 		shape: {
 			advertisesSkill: "hebmu-cluster-slurm",
