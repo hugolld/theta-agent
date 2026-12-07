@@ -1,5 +1,6 @@
 node_modules/
 *.tgz
+*.deb
 .DS_Store
 __pycache__/
 

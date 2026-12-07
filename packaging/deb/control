@@ -7,7 +7,7 @@ Homepage: https://github.com/hugolld/theta-agent
 Maintainer: hugolld <109579775+hugolld@users.noreply.github.com>
 Depends: nodejs (>= 22.19)
 Recommends: python3 (>= 3.11)
-Description: Theta - a science co-researcher agent for the pi coding agent harness
+Description: Theta - a science co-researcher agent for the pi harness
  Installs the published npm release with its peer dependencies into
  /usr/lib/theta-agent and puts theta on PATH.
  .

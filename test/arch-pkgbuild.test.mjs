@@ -73,4 +73,8 @@ test("the shim resolves pi from the private tree and passes arguments through", 
 	assert.ok(shim.includes('exec /usr/bin/node /usr/lib/theta-agent/node_modules/theta-agent/bin/theta.mjs "$@"'),
 		"the deb channel's shim carries the same exec line — one launcher contract across the Linux channels",
 	);
+	assert.ok(
+		pkgbuild.includes("--registry=https://registry.npmjs.org"),
+		"the peers resolve from the registry the release was published to, whatever the building host's npm config says",
+	);
 });
