@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 /**
  * Theta — science co-researcher extension for the pi coding agent.
- * Status: 0.7.0. M1 through M6 shipped the theta launcher, the Tier-1
+ * Status: 0.8.0. M1 through M6 shipped the theta launcher, the Tier-1
  * research-loop skill library, the theta-lit-search connector, the
  * theta-notebook project notebook, the M5 gate framework — concurrency-
  * safe stacked confirms with the session-dir gate log client-side; the
@@ -12,9 +12,12 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
  * benchmark tasks graded workspace-as-oracle in the rig. Past M6 the
  * script gate and the plan-review gate joined as the framework's
  * instances, the HEBMU-first fixed-script compute path (#220) became the
- * cluster route (the default at #221), the skill pool landed, and M7a
+ * cluster route (the default at #221), the skill pool landed, M7a
  * shipped the demo surfaces — the notebook entry cards, the /notebook
- * command, the /demo-lit-triage prompt, and the theme.
+ * command, the /demo-lit-triage prompt, and the theme — and M8 packaged
+ * the shipped npm form: the Homebrew tap, the deb and AUR packaging
+ * (packaging/), and Windows support (the CI leg, the launcher's shim
+ * resolution, the doctrine pass).
  */
 
 /** The shipped brand theme (themes/theta.json), switched to at session start. */

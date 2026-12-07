@@ -1,8 +1,8 @@
 class Theta < Formula
   desc "Science co-researcher agent for the pi coding agent harness"
   homepage "https://github.com/hugolld/theta-agent"
-  url "https://registry.npmjs.org/theta-agent/-/theta-agent-0.7.0.tgz"
-  sha256 "ec13c9d1820ab289daed2cbf949263607b924a61714db7f1c15c8b9d8995fa39"
+  url "https://registry.npmjs.org/theta-agent/-/theta-agent-0.8.0.tgz"
+  sha256 "aefbf34a3eb171ddfe01017260edb997c7c769a8de5a21c5af110071ba570a09"
   license "MIT"
 
   # Node >= 22.19.0 is theta-agent's engines floor (package.json). brew's

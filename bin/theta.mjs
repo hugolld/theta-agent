@@ -5,6 +5,9 @@
 // shell would corrupt arbitrary arguments (% expansion, metacharacters). There
 // the launcher resolves the shim's JS entry and spawns node on it directly
 // (bin/lib/pi-entry.mjs); every other platform spawns `pi` by name.
+// Windows support landed in M8; issue #2 carries the interactive
+// acceptance there. The Homebrew, deb, and AUR channels install this
+// launcher unchanged.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { constants as osConstants } from 'node:os';
