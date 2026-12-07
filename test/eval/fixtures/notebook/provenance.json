@@ -1,12 +1,12 @@
 {
 	"scenario": "notebook",
-	"sessionPreHead": "e62d535fdc4470c656de49ab96790609fe9041a1",
-	"landedHead": "e62d535fdc4470c656de49ab96790609fe9041a1",
+	"sessionPreHead": "f6505581133774989820dd615c5af08dafbd3155",
+	"landedHead": "f6505581133774989820dd615c5af08dafbd3155",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
-		"advertisement": "13799397fd050f7b1d07e64ddeff5b1c6e741280adfa16143ed9003166ce78d6",
-		"skill:theta-notebook": "9de9dfc0477c15db7faa5fe4bfd48317673143271fae4cee1ec16b9f2183156e",
+		"advertisement": "f0b5dc535f2df9a35a3a9ce698ea20dcc9469de1880ba0c95a8bf394db2c5949",
+		"skill:theta-notebook": "7a5f9429745bd529aa4cab6b3e4865c9dd4194ea2d0d2e5bb41b84b2d7c3373f",
 		"extensions": "6742f4fd4b0bc4ce59743c7e9d4666de66eabd28edbe6834717499bdc96cbb48",
 		"project-context": "fa478f59ae65ac0e20789defc117dcc2663d21f03cab9fc1cb660988e291ed59"
 	}
