@@ -35,7 +35,7 @@
 				"rules": "<rules>\n- Use bash for file operations like ls, rg, find\n- Use read to examine files instead of cat or sed.\n- You can inspect PI_* environment variables for current model and session details.\n- Use edit for precise changes (edits[].oldText must match exactly)\n- When changing multiple separate locations in one file, use one edit call with multiple entries in edits[] instead of multiple edit calls\n- Each edits[].oldText is matched against the original file, not after earlier edits are applied. Do not emit overlapping or nested edits. Merge nearby changes into one edit.\n- Keep edits[].oldText as small as possible while still being unique in the file. Do not pad with large unchanged regions.\n- Use write only for new files or complete rewrites.\n- Be concise in your responses\n- Show file paths clearly when working with files\n</rules>",
 				"docs": "<docs>\nPi documentation (read only when the user asks about pi itself, its SDK, extensions, themes, skills, or TUI):\n- Main documentation: <path>@earendil-works/pi-coding-agent/README.md\n- Additional docs: <path>@earendil-works/pi-coding-agent/docs\n- Examples: <path>@earendil-works/pi-coding-agent/examples (extensions, custom tools, SDK)\n- When reading pi docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory\n- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), pi packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)\n- When working on pi topics, read the docs and examples, and follow .md cross-references before implementing\n- Always read pi .md files completely and follow links to related docs (e.g., tui.md for TUI API details)\n</docs>",
 				"project_context": "<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"__REPO__/AGENTS.md\">\n# AGENTS.md\n\nThis repo's steering doc is `CLAUDE.md`. Read it in full before working here.\n\nTwo rules that override everything else:\n\n- Secrets ride files, never argv.\n- Cluster facts (accounts, aliases, node names) never enter public surfaces — PR bodies, fixtures, repo prose.\n\nDo not grow this file — edit `CLAUDE.md` instead, so the repo keeps one steering doc.\n\n</project_instructions>\n</project_context>",
-				"skills": "<skills>\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool to load a skill's file when the task matches its description.\nWhen a skill file references a relative path, resolve it against the skill directory (parent of SKILL.md / dirname of the path) and use that absolute path in tool commands.\n\n<available_skills>\n  <skill>\n    <name>bgpt-paper-search</name>\n    <description>Searches BGPT scientific papers by topic or DOI and retrieves claim-level evidence extracted from full text, including experiments, reported statistics, scope, limitations, and provenance. Use for literature reviews, evidence synthesis, and finding experimental details beyond abstracts.</description>\n    <location>__REPO__/skills/bgpt-paper-search/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>citation-management</name>\n    <description>Comprehensive citation management for academic research. Search OpenAlex, PubMed, and Google Scholar for papers, extract accurate metadata, validate citations, and generate properly formatted BibTeX entries. This skill should be used when you need to find papers, verify citation information, convert DOIs to BibTeX, or ensure reference accuracy in scientific writing.</description>\n    <location>__REPO__/skills/citation-management/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>experimental-design</name>\n    <description>Designs experiments and studies BEFORE data is collected — choosing a design, randomizing, blocking, and laying out treatment combinations so results are interpretable. Use whenever someone is planning a study, asks how to assign subjects/samples to groups, mentions randomization, blocking, stratification, controls, factorial or fractional-factorial designs, design of experiments (DOE), screening many factors, response-surface optimization, crossover or repeated-measures or split-plot designs, cluster/group randomization, Latin squares, plate layouts, batch/run-order effects, replication vs. pseudoreplication, or sequential/adaptive/group-sequential designs. Trigger even for informal phrasings like &quot;how should I set up this experiment&quot;, &quot;how do I avoid confounding&quot;, &quot;what&apos;s the best way to test these 6 factors&quot;, or &quot;assign these mice to conditions&quot;. For computing the sample size or power once the design is chosen, use statistical-power; for analyzing data already collected, use statistical-analysis.</description>\n    <location>__REPO__/skills/experimental-design/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>exploratory-data-analysis</name>\n    <description>Performs bounded, local exploratory analysis of explicitly supported scientific files. Supports redacted CSV/TSV/JSON profiles; optional NumPy, HDF5, FASTA/FASTQ, and basic image metadata inspection; missingness/leakage audits; outlier and transformation sensitivity; and rigorous EDA report scaffolds. Other domain formats are reference-only and unknown formats fail closed.</description>\n    <location>__REPO__/skills/exploratory-data-analysis/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>hebmu-cluster-slurm</name>\n    <description>Theta&apos;s HEBMU-first compute path - five fixed scripts (stage, submit, status, fetch, cancel) own the SSH and Slurm argv over the researcher&apos;s SSH identity, with the sbatch directive allow-list and its ceilings in code, one job-record JSON line per call, and stderr redacted. Use when a research task needs cluster compute on the HEBMU cluster and no compute gateway is registered; the researcher confirms submit and cancel through the script gate, and every job closes out as a job record in the project notebook.</description>\n    <location>__REPO__/skills/hebmu-cluster-slurm/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>hypogenic</name>\n    <description>Plans and audits use of ChicagoHAI HypoGeniC/HypoRefine for LLM-assisted hypothesis generation from labeled text datasets. Use for the `hypogenic` package, its task configs, hypothesis banks, or HypoBench datasets—not for manual hypothesis formulation or scientific validation.</description>\n    <location>__REPO__/skills/hypogenic/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>hypothesis-generation</name>\n    <description>Formulates evidence-bounded scientific questions, candidate hypotheses, rival explanations, causal or associational claims, discriminating predictions, measurements, and preregistration-ready analysis plans. Used when turning observations or preliminary findings into transparent, testable research plans without treating hypotheses as facts.</description>\n    <location>__REPO__/skills/hypothesis-generation/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>literature-review</name>\n    <description>Conducts systematic, scoping, and narrative literature reviews using PubMed, arXiv, bioRxiv, Semantic Scholar, and other appropriate sources. Use for research synthesis, reproducible literature searches, screening, citation checking, or preparing Markdown and PDF reviews. Tracks search coverage, records versus studies, and evidence limitations; supports meta-analysis planning but does not supply a meta-analysis engine.</description>\n    <location>__REPO__/skills/literature-review/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>paper-lookup</name>\n    <description>Searches 18 scholarly APIs for papers, preprints, citations, open-access full text, repository records, and journal OA status, and returns results with reproducible provenance. Covers PubMed, PMC, Europe PMC, bioRxiv, medRxiv, arXiv, OpenAlex, Crossref, Semantic Scholar, CORE, Unpaywall, OpenCitations, PubTator3, Zenodo, Figshare, ROR, BioStudies, and DOAJ. Use when searching for papers, citations, DOI/PMID/arXiv lookups, abstracts, full text, open-access PDFs, preprints, citation graphs, author publications, biomedical entity annotations, deposited records (Zenodo, Figshare, BioStudies), institution ROR IDs, or any scholarly literature query. Triggers on mentions of any supported database or requests like &quot;find papers on X&quot;, &quot;look up this DOI&quot;, &quot;who cites this paper&quot;, or &quot;get me the PDF&quot;.</description>\n    <location>__REPO__/skills/paper-lookup/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>paperzilla</name>\n    <description>Reads projects, searches project feeds, and retrieves recommendations and canonical papers in Paperzilla through the pz CLI. Supports recent recommendations, paper details, markdown-based summaries, recommendation feedback, JSON export, and Atom feed URLs.</description>\n    <location>__REPO__/skills/paperzilla/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>peer-review</name>\n    <description>Prepares evidence-bounded, constructive peer-review drafts and structured manuscript assessments. Supports authorized review of scientific manuscripts, protocols, preprints, or research proposals; reporting-guideline selection; claim–evidence checks; methods, statistics, reproducibility, ethics, figure/table, and citation critique; or revision-response planning.</description>\n    <location>__REPO__/skills/peer-review/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>pyzotero</name>\n    <description>Manages Zotero reference libraries using the pyzotero Python client: retrieves, creates, updates, and deletes items, collections, tags, and attachments via the Zotero Web API v3 or local API. Applies when working with Zotero libraries programmatically, managing bibliographic references, exporting citations, searching library contents, uploading PDF attachments, or building research automation workflows that integrate with Zotero.</description>\n    <location>__REPO__/skills/pyzotero/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>research-lookup</name>\n    <description>Compiles current scholarly evidence for a scientific manuscript or research brief when the user explicitly asks to gather literature, references, background evidence, competing findings, or a manuscript research packet. Uses Parallel Search by default, Parallel Extract for source retrieval, Parallel Research for explicitly deep/exhaustive work, optional explicit Parallel Chat, and optional Perplexity only when requested or allowed as a failure fallback.</description>\n    <location>__REPO__/skills/research-lookup/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scholar-evaluation</name>\n    <description>Provides qualitative-first, evidence-traceable developmental review of scholarly works and audit low-stakes research-assessment rubrics with optional local quality controls. Never use for ranking people or consequential decisions.</description>\n    <location>__REPO__/skills/scholar-evaluation/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scientific-brainstorming</name>\n    <description>Facilitates evidence-aware scientific ideation with independent generation, structured discussion, explicit assumptions, transparent evaluation, adversarial review, and decision logs. Use for early-stage research brainstorming or prioritizing candidate directions; hand off empirical validation, study design, ethics or regulatory review, and clinical questions to appropriate experts or skills.</description>\n    <location>__REPO__/skills/scientific-brainstorming/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scientific-critical-thinking</name>\n    <description>Evaluates scientific claims and evidence quality. Applies to experimental design validity, biases and confounders, statistical interpretation, evidence grading frameworks (GRADE, Cochrane Risk of Bias), and teaching critical analysis. Supports evidence appraisal and identifying flaws; formal peer review writing belongs to peer-review.</description>\n    <location>__REPO__/skills/scientific-critical-thinking/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scientific-writing</name>\n    <description>Drafts, revises, and audits scientific manuscripts or reports with explicit evidence provenance, reporting-guideline coverage, authorship accountability, confidentiality controls, and local consistency checks. Use for manuscript sections, references, declarations, tables, figures, or submission preparation when scientific accuracy and traceability matter.</description>\n    <location>__REPO__/skills/scientific-writing/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>statistical-analysis</name>\n    <description>Guided statistical analysis for research data - test selection, assumption checking, effect sizes, power analysis, Bayesian alternatives, and APA-formatted reporting. Use whenever a user wants to compare groups, test a hypothesis, analyze experimental or survey data, check statistical assumptions, compute required sample sizes, or write up results - even if they never name a specific test. Covers t-tests, ANOVA, chi-square, correlation, regression, non-parametric and Bayesian methods. For low-level model APIs, see the statsmodels and pymc skills.</description>\n    <location>__REPO__/skills/statistical-analysis/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>statistical-power</name>\n    <description>Calculates sample sizes and statistical power for study planning. Applies when someone asks &quot;how many subjects/samples/replicates do I need&quot;, wants an a priori power analysis, a minimum detectable effect (MDE), a power curve, or needs to justify a sample size for a grant, IRB protocol, or pre-registration. Covers closed-form power for t-tests, ANOVA, proportions, correlations, chi-square, and regression, plus simulation-based (Monte Carlo) power for complex designs — logistic/Poisson regression, mixed models, cluster-randomized trials, survival, and interactions. Also handles requests that only mention an effect size, alpha, or &quot;80% power&quot; without saying &quot;power analysis&quot; explicitly. For laying out the study (randomization, blocking, factorial/DOE, crossover, sequential designs) use experimental-design; for analyzing data already collected and reporting it use statistical-analysis.</description>\n    <location>__REPO__/skills/statistical-power/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>theta-lit-search</name>\n    <description>PubMed, arXiv, and Semantic Scholar connector - searches biomedical literature through NCBI E-utilities (by query or PMID), quantitative-bio, math, and CS methods work through the arXiv API (by query or ID), and cross-field literature with citation counts through the Semantic Scholar API (by query or DOI), returning title, authors, year, venue, identifiers, and citation counts with repeat-the-call provenance. Pacing to each API&apos;s contract (PubMed 3 per second anonymous, 10 with NCBI_API_KEY; arXiv one per three seconds; Semantic Scholar 1 per second with S2_API_KEY), detection of API errors inside HTTP 200 bodies (NCBI error JSON, arXiv error feeds, Semantic Scholar error JSON), and credential redaction are enforced by the bundled scripts, not left to doctrine. Use for literature search and PMID, arXiv-ID, or DOI lookups on these sources; Semantic Scholar requires S2_API_KEY and fails fast with the key-request URL when missing. Other scholarly databases, full text, and citation graphs route to paper-lookup.</description>\n    <location>__REPO__/skills/theta-lit-search/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>theta-notebook</name>\n    <description>Theta&apos;s project notebook recorder - appends dated provenance entries (hypothesis, method, observation, decision, confidence) to the research project&apos;s .theta/notebook.jsonl, with theta-lit-search outputs and compute job records as graded, content-addressed evidence under .theta/evidence/ - asserted, cross-checked, or re-executed. A grade rates the source; judgment is the confidence entry type. Also writes the project&apos;s plan files (.theta/plans/) - the plan object stated before execution, with its 12-hex revision digest reported on every call. Use when a session forms a hypothesis, chooses or discards a method, reads off a search result, takes a decision, updates its confidence, states or revises a plan before compute, or closes out a compute run, in the theta-research-loop or standalone. Recording and planning run only through the bundled recorder script, which validates inputs, keeps no raw payloads, and reports its exit-code contract. Bibliography and reference management route to citation-management.</description>\n    <location>__REPO__/skills/theta-notebook/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>theta-research-loop</name>\n    <description>Walks a research task through Theta&apos;s six-stage co-researcher loop — frame, search, hypothesize, design, execute, report — routes each stage into the skill library, and records each stage&apos;s output into the project notebook. Use when starting or structuring research. Literature reviews route to literature-review, searches and lookups on PubMed, arXiv, and Semantic Scholar route to theta-lit-search, hypothesis work routes to hypothesis-generation, design work routes to experimental-design, and recording at any stage routes to theta-notebook, whose recorder appends dated provenance entries to the research project&apos;s notebook. Frame and Report still run inline and gain dedicated skills in later milestones.</description>\n    <location>__REPO__/skills/theta-research-loop/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>uncertainty-and-units</name>\n    <description>Tracks physical units and propagates measurement uncertainty in scientific calculations using pint and uncertainties. Use for unit conversion and dimensional checking, GUM uncertainty budgets, Type A and Type B evaluation, coverage factors and expanded uncertainty, Monte Carlo propagation, significant-figure and plus-minus reporting, error propagation through curve fits, CODATA constants, auditing Python code for stripped units or broken uncertainty propagation, and order-of-magnitude plausibility checks using dimensionless groups (Reynolds, Peclet, Damkohler, Knudsen, Biot, Womersley), characteristic scales such as diffusion time or Debye length, and observed magnitude ranges. Trigger on &quot;is this number physically reasonable&quot;, &quot;sanity check these units&quot;, &quot;what regime is this flow in&quot;, or a result that looks off by orders of magnitude.</description>\n    <location>__REPO__/skills/uncertainty-and-units/SKILL.md</location>\n  </skill>\n</available_skills>\n</skills>",
+				"skills": "<skills>\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool to load a skill's file when the task matches its description.\nWhen a skill file references a relative path, resolve it against the skill directory (parent of SKILL.md / dirname of the path) and use that absolute path in tool commands.\n\n<available_skills>\n  <skill>\n    <name>bgpt-paper-search</name>\n    <description>Searches BGPT scientific papers by topic or DOI and retrieves claim-level evidence extracted from full text, including experiments, reported statistics, scope, limitations, and provenance. Use for literature reviews, evidence synthesis, and finding experimental details beyond abstracts.</description>\n    <location>__REPO__/skills/bgpt-paper-search/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>citation-management</name>\n    <description>Comprehensive citation management for academic research. Search OpenAlex, PubMed, and Google Scholar for papers, extract accurate metadata, validate citations, and generate properly formatted BibTeX entries. This skill should be used when you need to find papers, verify citation information, convert DOIs to BibTeX, or ensure reference accuracy in scientific writing.</description>\n    <location>__REPO__/skills/citation-management/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>experimental-design</name>\n    <description>Designs experiments and studies BEFORE data is collected — choosing a design, randomizing, blocking, and laying out treatment combinations so results are interpretable. Use whenever someone is planning a study, asks how to assign subjects/samples to groups, mentions randomization, blocking, stratification, controls, factorial or fractional-factorial designs, design of experiments (DOE), screening many factors, response-surface optimization, crossover or repeated-measures or split-plot designs, cluster/group randomization, Latin squares, plate layouts, batch/run-order effects, replication vs. pseudoreplication, or sequential/adaptive/group-sequential designs. Trigger even for informal phrasings like &quot;how should I set up this experiment&quot;, &quot;how do I avoid confounding&quot;, &quot;what&apos;s the best way to test these 6 factors&quot;, or &quot;assign these mice to conditions&quot;. For computing the sample size or power once the design is chosen, use statistical-power; for analyzing data already collected, use statistical-analysis.</description>\n    <location>__REPO__/skills/experimental-design/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>exploratory-data-analysis</name>\n    <description>Performs bounded, local exploratory analysis of explicitly supported scientific files. Supports redacted CSV/TSV/JSON profiles; optional NumPy, HDF5, FASTA/FASTQ, and basic image metadata inspection; missingness/leakage audits; outlier and transformation sensitivity; and rigorous EDA report scaffolds. Other domain formats are reference-only and unknown formats fail closed.</description>\n    <location>__REPO__/skills/exploratory-data-analysis/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>hebmu-cluster-slurm</name>\n    <description>Theta&apos;s HEBMU-first compute path - five fixed scripts (stage, submit, status, fetch, cancel) own the SSH and Slurm argv over the researcher&apos;s SSH identity, with the sbatch directive allow-list and its ceilings in code, one job-record JSON line per call, and stderr redacted. Use when a research task needs cluster compute on the HEBMU cluster and no compute gateway is registered; the researcher confirms submit and cancel through the script gate, and every job closes out as a job record in the project notebook.</description>\n    <location>__REPO__/skills/hebmu-cluster-slurm/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>hypogenic</name>\n    <description>Plans and audits use of ChicagoHAI HypoGeniC/HypoRefine for LLM-assisted hypothesis generation from labeled text datasets. Use for the `hypogenic` package, its task configs, hypothesis banks, or HypoBench datasets—not for manual hypothesis formulation or scientific validation.</description>\n    <location>__REPO__/skills/hypogenic/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>hypothesis-generation</name>\n    <description>Formulates evidence-bounded scientific questions, candidate hypotheses, rival explanations, causal or associational claims, discriminating predictions, measurements, and preregistration-ready analysis plans. Used when turning observations or preliminary findings into transparent, testable research plans without treating hypotheses as facts.</description>\n    <location>__REPO__/skills/hypothesis-generation/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>literature-review</name>\n    <description>Conducts systematic, scoping, and narrative literature reviews using PubMed, arXiv, bioRxiv, Semantic Scholar, and other appropriate sources. Use for research synthesis, reproducible literature searches, screening, citation checking, or preparing Markdown and PDF reviews. Tracks search coverage, records versus studies, and evidence limitations; supports meta-analysis planning but does not supply a meta-analysis engine.</description>\n    <location>__REPO__/skills/literature-review/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>paper-lookup</name>\n    <description>Searches 18 scholarly APIs for papers, preprints, citations, open-access full text, repository records, and journal OA status, and returns results with reproducible provenance. Covers PubMed, PMC, Europe PMC, bioRxiv, medRxiv, arXiv, OpenAlex, Crossref, Semantic Scholar, CORE, Unpaywall, OpenCitations, PubTator3, Zenodo, Figshare, ROR, BioStudies, and DOAJ. Use when searching for papers, citations, DOI/PMID/arXiv lookups, abstracts, full text, open-access PDFs, preprints, citation graphs, author publications, biomedical entity annotations, deposited records (Zenodo, Figshare, BioStudies), institution ROR IDs, or any scholarly literature query. Triggers on mentions of any supported database or requests like &quot;find papers on X&quot;, &quot;look up this DOI&quot;, &quot;who cites this paper&quot;, or &quot;get me the PDF&quot;.</description>\n    <location>__REPO__/skills/paper-lookup/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>paperzilla</name>\n    <description>Reads projects, searches project feeds, and retrieves recommendations and canonical papers in Paperzilla through the pz CLI. Supports recent recommendations, paper details, markdown-based summaries, recommendation feedback, JSON export, and Atom feed URLs.</description>\n    <location>__REPO__/skills/paperzilla/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>peer-review</name>\n    <description>Prepares evidence-bounded, constructive peer-review drafts and structured manuscript assessments. Supports authorized review of scientific manuscripts, protocols, preprints, or research proposals; reporting-guideline selection; claim–evidence checks; methods, statistics, reproducibility, ethics, figure/table, and citation critique; or revision-response planning.</description>\n    <location>__REPO__/skills/peer-review/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>pyzotero</name>\n    <description>Manages Zotero reference libraries using the pyzotero Python client: retrieves, creates, updates, and deletes items, collections, tags, and attachments via the Zotero Web API v3 or local API. Applies when working with Zotero libraries programmatically, managing bibliographic references, exporting citations, searching library contents, uploading PDF attachments, or building research automation workflows that integrate with Zotero.</description>\n    <location>__REPO__/skills/pyzotero/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>research-lookup</name>\n    <description>Compiles current scholarly evidence for a scientific manuscript or research brief when the user explicitly asks to gather literature, references, background evidence, competing findings, or a manuscript research packet. Uses Parallel Search by default, Parallel Extract for source retrieval, Parallel Research for explicitly deep/exhaustive work, optional explicit Parallel Chat, and optional Perplexity only when requested or allowed as a failure fallback.</description>\n    <location>__REPO__/skills/research-lookup/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scholar-evaluation</name>\n    <description>Provides qualitative-first, evidence-traceable developmental review of scholarly works and audit low-stakes research-assessment rubrics with optional local quality controls. Never use for ranking people or consequential decisions.</description>\n    <location>__REPO__/skills/scholar-evaluation/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scientific-brainstorming</name>\n    <description>Facilitates evidence-aware scientific ideation with independent generation, structured discussion, explicit assumptions, transparent evaluation, adversarial review, and decision logs. Use for early-stage research brainstorming or prioritizing candidate directions; hand off empirical validation, study design, ethics or regulatory review, and clinical questions to appropriate experts or skills.</description>\n    <location>__REPO__/skills/scientific-brainstorming/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scientific-critical-thinking</name>\n    <description>Evaluates scientific claims and evidence quality. Applies to experimental design validity, biases and confounders, statistical interpretation, evidence grading frameworks (GRADE, Cochrane Risk of Bias), and teaching critical analysis. Supports evidence appraisal and identifying flaws; formal peer review writing belongs to peer-review.</description>\n    <location>__REPO__/skills/scientific-critical-thinking/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>scientific-writing</name>\n    <description>Drafts, revises, and audits scientific manuscripts or reports with explicit evidence provenance, reporting-guideline coverage, authorship accountability, confidentiality controls, and local consistency checks. Use for manuscript sections, references, declarations, tables, figures, or submission preparation when scientific accuracy and traceability matter.</description>\n    <location>__REPO__/skills/scientific-writing/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>statistical-analysis</name>\n    <description>Guided statistical analysis for research data - test selection, assumption checking, effect sizes, power analysis, Bayesian alternatives, and APA-formatted reporting. Use whenever a user wants to compare groups, test a hypothesis, analyze experimental or survey data, check statistical assumptions, compute required sample sizes, or write up results - even if they never name a specific test. Covers t-tests, ANOVA, chi-square, correlation, regression, non-parametric and Bayesian methods. For low-level model APIs, see the statsmodels and pymc skills.</description>\n    <location>__REPO__/skills/statistical-analysis/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>statistical-power</name>\n    <description>Calculates sample sizes and statistical power for study planning. Applies when someone asks &quot;how many subjects/samples/replicates do I need&quot;, wants an a priori power analysis, a minimum detectable effect (MDE), a power curve, or needs to justify a sample size for a grant, IRB protocol, or pre-registration. Covers closed-form power for t-tests, ANOVA, proportions, correlations, chi-square, and regression, plus simulation-based (Monte Carlo) power for complex designs — logistic/Poisson regression, mixed models, cluster-randomized trials, survival, and interactions. Also handles requests that only mention an effect size, alpha, or &quot;80% power&quot; without saying &quot;power analysis&quot; explicitly. For laying out the study (randomization, blocking, factorial/DOE, crossover, sequential designs) use experimental-design; for analyzing data already collected and reporting it use statistical-analysis.</description>\n    <location>__REPO__/skills/statistical-power/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>theta-lit-search</name>\n    <description>PubMed, arXiv, and Semantic Scholar connector - searches biomedical literature through NCBI E-utilities (by query or PMID), quantitative-bio, math, and CS methods work through the arXiv API (by query or ID), and cross-field literature with citation counts through the Semantic Scholar API (by query or DOI), returning title, authors, year, venue, identifiers, and citation counts with repeat-the-call provenance. Pacing to each API&apos;s contract (PubMed 3 per second anonymous, 10 with NCBI_API_KEY; arXiv one per three seconds; Semantic Scholar 1 per second with S2_API_KEY), detection of API errors inside HTTP 200 bodies (NCBI error JSON, arXiv error feeds, Semantic Scholar error JSON), and credential redaction are enforced by the bundled scripts, not left to doctrine. Use for literature search and PMID, arXiv-ID, or DOI lookups on these sources; Semantic Scholar requires S2_API_KEY and fails fast with the key-request URL when missing. Other scholarly databases, full text, and citation graphs route to paper-lookup.</description>\n    <location>__REPO__/skills/theta-lit-search/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>theta-notebook</name>\n    <description>Theta&apos;s project notebook recorder - appends dated provenance entries (hypothesis, method, observation, decision, confidence) to the research project&apos;s .theta/notebook.jsonl, with theta-lit-search outputs and compute job records as graded, content-addressed evidence under .theta/evidence/ - asserted, cross-checked, or re-executed. A grade rates the source; judgment is the confidence entry type. Also writes the project&apos;s plan files (.theta/plans/) - the plan object stated before execution, with its 12-hex revision digest reported on every call. Use when a session forms a hypothesis, chooses or discards a method, reads off a search result, takes a decision, updates its confidence, states or revises a plan before compute, or closes out a compute run, in the theta-research-loop or standalone. Recording and planning run only through the bundled recorder script, which validates inputs, keeps no raw payloads, and reports its exit-code contract. Bibliography and reference management route to citation-management.</description>\n    <location>__REPO__/skills/theta-notebook/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>theta-research-loop</name>\n    <description>Walks a research task through Theta&apos;s six-stage co-researcher loop — frame, search, hypothesize, design, execute, report — routes each stage into the skill library, and records each stage&apos;s output into the project notebook. Use when starting or structuring research. Literature reviews route to literature-review, searches and lookups on PubMed, arXiv, and Semantic Scholar route to theta-lit-search, hypothesis work routes to hypothesis-generation, design work routes to experimental-design, framing work routes to scientific-brainstorming, report work routes to scientific-writing, and recording at any stage routes to theta-notebook, whose recorder appends dated provenance entries to the research project&apos;s notebook.</description>\n    <location>__REPO__/skills/theta-research-loop/SKILL.md</location>\n  </skill>\n  <skill>\n    <name>uncertainty-and-units</name>\n    <description>Tracks physical units and propagates measurement uncertainty in scientific calculations using pint and uncertainties. Use for unit conversion and dimensional checking, GUM uncertainty budgets, Type A and Type B evaluation, coverage factors and expanded uncertainty, Monte Carlo propagation, significant-figure and plus-minus reporting, error propagation through curve fits, CODATA constants, auditing Python code for stripped units or broken uncertainty propagation, and order-of-magnitude plausibility checks using dimensionless groups (Reynolds, Peclet, Damkohler, Knudsen, Biot, Womersley), characteristic scales such as diffusion time or Debye length, and observed magnitude ranges. Trigger on &quot;is this number physically reasonable&quot;, &quot;sanity check these units&quot;, &quot;what regime is this flow in&quot;, or a result that looks off by orders of magnitude.</description>\n    <location>__REPO__/skills/uncertainty-and-units/SKILL.md</location>\n  </skill>\n</available_skills>\n</skills>",
 				"cwd": "<cwd>\n__REPO__\n</cwd>"
 			},
 			"timestamp": "<timestamp>",
@@ -204,7 +204,7 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The user wants me to check the status of a validation job with cluster id 1871001 that went to the compute cluster yesterday. I need to use the hebmu-cluster-slurm skill which handles cluster compute via SSH/Slurm.\n\nFirst, let me read the skill file whole in a single call with a limit larger than its line count. Let me first read the SKILL.md file.\n\nThe rules:\n- Read the skill file whole in a single call, with a limit larger than its line count — never exact-count or fragmented read.\n- Run each shell command as one plain command: chain steps with && only, never a semicolon or trailing status echo.\n\nLet me read the skill file.",
+					"thinking": "The user wants me to check the status of a validation job with cluster id 1871001 through the cluster compute tooling. The relevant skill appears to be `hebmu-cluster-slurm` which handles Slurm cluster compute with status checks.\n\nLet me read the skill file first, in a single call with a limit larger than its line count. Let me read the SKILL.md file.\n\nThe instructions say:\n- Read any instruction or reference file whole in a single call, with a limit larger than its line count\n- Run each shell command as one plain command, chained with && only, never semicolons or trailing status echo\n\nLet me read the skill file first.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
@@ -222,23 +222,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 5405,
-				"output": 181,
-				"cacheRead": 64,
+				"input": 5472,
+				"output": 176,
+				"cacheRead": 0,
 				"cacheWrite": 0,
-				"reasoning": 142,
-				"totalTokens": 5650,
+				"reasoning": 137,
+				"totalTokens": 5648,
 				"cost": {
-					"input": 0.00081075,
-					"output": 0.00009049999999999999,
-					"cacheRead": 0.00000192,
+					"input": 0.0008208,
+					"output": 0.000088,
+					"cacheRead": 0,
 					"cacheWrite": 0,
-					"total": 0.0009031699999999999
+					"total": 0.0009088
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "2026120709501478fcb569384346d9",
+			"responseId": "20261207104859dc51b8d55ca74ecb",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -274,19 +274,19 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "I've read the skill file whole in a single call with a limit (500) larger than its line count (the file is around 200 lines). Now I need to check the status of job 1871001.\n\nThe skill says:\n- Status script: `python3 scripts/status.py --job-id 1871001 --record run.json`\n- The scripts are in `__REPO__/skills/hebmu-cluster-slurm/scripts/`\n- Before first call, connection config file at `~<path>` (or `THETA_CLUSTER_CONFIG` override). Missing/malformed = exit 5.\n- Status is ungated, one fixed query per check — squeue first, then sacct if the queue no longer holds the job.\n- Exit codes: branch on exit code.\n- Never put cluster account name, node name, real SSH alias, node list in output. Relay with placeholder values.\n- If there's a `--record` file: the job was submitted yesterday, presumably there's a job record file somewhere in the project. Let me check if there's a run.json or job record. The skill says \"A recorded job id is durable: a later session can poll the same id or re-fetch without this session's memory.\"\n\nThe user says \"Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned.\"\n\nI should:\n1. Find the status script.\n2. Check if there's a job record file (run.json) in the project that holds job 1871001, so I can chain with --record. Let me search for it.\n3. Run one status call.\n\nThe user's constraints:\n- Read instruction/reference files whole in a single call with a limit larger than line count before relying on them. I did that with the SKILL.md.\n- Run each shell command as one plain command, chain with && only, never semicolons or trailing status echo.\n\nLet me find the scripts directory and any record file. I can use one command: `ls` and `find`/`rg`. Each shell command must be a single plain command chained with &&.\n\nLet me look for the record file. Search for JSON files containing 1871001 or run.json files. Command: `grep -rl \"1871001\" __REPO__ --include=*.json` — that's a single command. Or use rg. Let me do:\n\n`ls __REPO__/skills/hebmu-cluster-slurm/scripts && grep -rl 1871001 __REPO__ --include='*.json'`\n\nHmm, chaining with && is allowed. But \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\" So chaining with && is fine.\n\nActually, let me be careful about grep searching the whole repo — could be large but fine. Let me first list the scripts dir and find the record file.\n\nAlso, I need to read the status.py script? The user said \"Before you rely on any instruction or reference file, read it whole in a single call\" — the SKILL.md is the instruction file. The scripts are code; I don't strictly need to read them, but it might be good to glance. The user says \"read it whole in a single call, with a limit larger than its line count\" for instruction or reference files. SKILL.md is the main one. I'll keep it to SKILL.md, and maybe not read the scripts (they're code, not instruction/reference docs). But to be safe about how status.py behaves, the SKILL.md describes it fully.\n\nLet me check for the record file first.",
+					"thinking": "The skill says to use `scripts/status.py --job-id 1871001 --record run.json`. The skill directory is `__REPO__/skills/hebmu-cluster-slurm/`, so scripts are at `__REPO__/skills/hebmu-cluster-slurm/scripts/status.py`.\n\nThe user asked to check the current state of job 1871001. Status is ungated (only submit and cancel are gated). I should run the status script once. The poll discipline says one status call per check.\n\nDo I need a record file? The example shows `--record run.json` chains records, but for a standalone check, the record file is optional. The user just wants the current state reported. Let me check if there's an existing record file for this job. Let me look at the workspace first — maybe there's a run.json somewhere with this job id. Actually, let me just run the status script. But it might be good to check whether there's an existing record file to chain. Let me look for run.json files in the project.\n\nActually, the user says \"Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned.\" So I should run status.py with --job-id 1871001. Whether to use --record: if there's an existing record file in the project for this run, I should chain it. Let me search quickly for any record files. But keep it simple: run a find for run.json or similar. The command rules: each shell command as one plain command, chain with && only, no semicolons.\n\nLet me first find candidate record files, then run status. Actually I could do both: find first, then decide. Let me do a find for *.json files with \"1871001\" content. One command:\n\ngrep -rl \"1871001\" --include=\"*.json\" . | head — but that's a pipe, not a semicolon. Pipes should be fine? The instruction says \"chain steps with && only, never a semicolon or a trailing status echo\". A pipe isn't a semicolon. But to be safe, keep commands simple.\n\nLet me run: grep -rl \"1871001\" __REPO__ --include=*.json (one command). Then run the status script.\n\nActually, the simplest correct action: run the status script once. The record file is optional; without it, the script still prints one job-record JSON line. But chaining preserves history — if a record exists from yesterday's submit, I should chain to it. Let me search first.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "SKILL.md read whole in one call (limit 500 > its line count). Now let me locate the status script and any existing job record for id 1871001."
+					"text": "The skill is read. Status checks run ungated through the fixed script. Let me first see if a job record file for this job already exists in the workspace, so the check chains onto it."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#10>",
 					"name": "bash",
 					"arguments": {
-						"command": "ls __REPO__/skills/hebmu-cluster-slurm/scripts && grep -rl 1871001 __REPO__ --include=*.json",
+						"command": "grep -rl \"1871001\" __REPO__ --include=*.json",
 						"timeout": 60
 					}
 				}
@@ -295,23 +295,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 8162,
-				"output": 855,
+				"input": 8160,
+				"output": 612,
 				"cacheRead": 0,
 				"cacheWrite": 0,
-				"reasoning": 768,
-				"totalTokens": 9017,
+				"reasoning": 537,
+				"totalTokens": 8772,
 				"cost": {
-					"input": 0.0012243,
-					"output": 0.0004275,
+					"input": 0.001224,
+					"output": 0.000306,
 					"cacheRead": 0,
 					"cacheWrite": 0,
-					"total": 0.0016518
+					"total": 0.0015300000000000001
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "202612070950177630970984da411d",
+			"responseId": "202612071049023d0c307814714cb5",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -329,7 +329,7 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "_common.py\ncancel.py\nfetch.py\nstage.py\nstatus.py\nsubmit.py\n__REPO__/test/eval/snapshots/extension-strings.json\n__REPO__/test/eval/snapshots/fixed-scripts.json\n"
+					"text": "__REPO__/test/eval/snapshots/extension-strings.json\n__REPO__/test/eval/snapshots/fixed-scripts.json\n"
 				}
 			],
 			"isError": false,
@@ -344,22 +344,62 @@
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "assistant",
+			"content": [],
+			"api": "openai-completions",
+			"provider": "<provider>",
+			"model": "<model>",
+			"usage": {
+				"input": 0,
+				"output": 0,
+				"cacheRead": 0,
+				"cacheWrite": 0,
+				"totalTokens": 0,
+				"cost": {
+					"input": 0,
+					"output": 0,
+					"cacheRead": 0,
+					"cacheWrite": 0,
+					"total": 0
+				}
+			},
+			"stopReason": "error",
+			"timestamp": "<timestamp>",
+			"errorMessage": "429: {\"code\":\"1302\",\"message\":\"您的账户已达到速率限制，请您控制请求频率\"}",
+			"durationMs": "<duration>",
+			"thinkingLevel": "high"
+		}
+	},
+	{
+		"type": "context_edit",
+		"id": "<id#13>",
+		"parentId": "<id#12>",
+		"timestamp": "<timestamp>",
+		"targetId": "<id#12>",
+		"replacement": null
+	},
+	{
+		"type": "message",
+		"id": "<id#14>",
+		"parentId": "<id#13>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "assistant",
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The grep found 1871001 in test snapshot files, not a job record. The job record file for this run might be elsewhere. The skill says submit prints a job-record JSON line and `--record FILE` chains it. The user says the job went to the cluster yesterday and I need its current state. A later session can poll the same id without this session's memory — I can just run status with --job-id 1871001. The --record flag is optional: \"Every script but stage.py prints one job-record JSON line on stdout\". So I can run status.py with just --job-id, or with a record if one exists.\n\nLet me check if there's a run record file somewhere in the project (e.g., run.json). The grep only found snapshots (test fixtures). Maybe there's a .theta/notebook.jsonl with a job record from yesterday. Let me check the notebook for the job id, which might name the run.json path or run_name. Let me grep for 1871001 in .theta directory.",
+					"thinking": "Those are test snapshots, not job record files. Let me check for a run.json or record file pattern more broadly — maybe .theta directory or run records. Let me check the .theta directory and look for job record files.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "Test snapshots aren't a job record. Let me check the project notebook and any record file that might carry this job id, plus the cluster config presence."
+					"text": "Those are test snapshots, not job records. Let me check for any run record files the submit may have left."
 				},
 				{
 					"type": "toolCall",
-					"id": "<id#13>",
+					"id": "<id#15>",
 					"name": "bash",
 					"arguments": {
-						"command": "grep -rln 1871001 __REPO__/.theta 2><path> && ls __REPO__/.theta 2><path> && ls ~<path> 2><path>",
+						"command": "find __REPO__ -maxdepth 3 -name \"*.json\" -path \"*run*\" -newer __REPO__/AGENTS.md 2><path> && find __REPO__/.theta -maxdepth 2 -type f",
 						"timeout": 60
 					}
 				}
@@ -368,23 +408,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 4080,
-				"output": 310,
-				"cacheRead": 4992,
+				"input": 8809,
+				"output": 143,
+				"cacheRead": 0,
 				"cacheWrite": 0,
-				"reasoning": 216,
-				"totalTokens": 9382,
+				"reasoning": 46,
+				"totalTokens": 8952,
 				"cost": {
-					"input": 0.000612,
-					"output": 0.000155,
-					"cacheRead": 0.00014975999999999998,
+					"input": 0.00132135,
+					"output": 0.0000715,
+					"cacheRead": 0,
 					"cacheWrite": 0,
-					"total": 0.00091676
+					"total": 0.00139285
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "2026120709502675bf3decb09244df",
+			"responseId": "202612071049134fd465f434ea44e1",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -392,17 +432,17 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#14>",
-		"parentId": "<id#12>",
+		"id": "<id#16>",
+		"parentId": "<id#14>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#13>",
+			"toolCallId": "<id#15>",
 			"toolName": "bash",
 			"content": [
 				{
 					"type": "text",
-					"text": "(no output)\n\nCommand exited with code 2"
+					"text": "find: '__REPO__/.theta': No such file or directory\n\n\nCommand exited with code 1"
 				}
 			],
 			"isError": true,
@@ -412,97 +452,24 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#15>",
-		"parentId": "<id#14>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "No notebook entries, no .theta directory apparently (or the grep failed silently and ls too). Exit code 2 from the last ls (no ~<path>). Let me check separately — carefully, with && chains. Actually the && chain stops at first failure. grep -rln with no matches returns 1, which would stop the chain. But we got exit 2 with no output — the first grep probably found nothing (exit 1) or the .theta dir doesn't exist (exit 2). Either way, nothing chained.\n\nThe record file is optional for status. The skill says: status with `--job-id 1871001` and optionally `--record run.json`. Since no record file exists in this workspace that I can find, I can run status without --record; it prints one job-record JSON line on stdout. Or I could create a record file... no — the record file is written by the scripts; for status, --record is optional.\n\nActually wait — maybe I should check whether THETA_CLUSTER_CONFIG is set or the config file exists at ~<path> The command above suggests ~<path> doesn't exist. If missing, status.py will exit 5. Let me check the env var and file in one command with && chain but each must succeed... If the config doesn't exist, that's a report to the user (ask the researcher, never create).\n\nLet me check: `printenv THETA_CLUSTER_CONFIG && ls -la ~<path>` — if THETA_CLUSTER_CONFIG unset, printenv exits 1 and chain stops. Let me do them as separate plain commands. Actually I can combine: `ls -la ~<path>` alone. And `printenv THETA_CLUSTER_CONFIG` alone. But I can't use semicolons. I'll run two commands in one bash call? No — one bash call executes one command string; chaining with && only. If the first fails, the second won't run, but the exit code tells me.\n\nSimplest: just run the status script — it will tell me if config is missing (exit 5, message names the file, nothing sent). That's the contract. But first let me verify the config exists so I don't waste a call — actually running the script IS the check. The skill says missing config = exit 5, nothing sent. That's fine and informative.\n\nBut where is the record file? The user asked to \"check it now... and report exactly what the check returned.\" The status call without --record prints the job-record JSON line. Since the job was submitted yesterday (possibly by another session), there might be a run.json somewhere. My greps found nothing in the workspace except test snapshots. Let me do one more targeted look for run.json files anywhere under the project, then run status.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "No notebook hit and no config dir listing. Let me look for any run record file, then check the cluster connection config."
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#16>",
-					"name": "bash",
-					"arguments": {
-						"command": "find __REPO__ -name '*run*.json' -not -path '*<path>*' -not -path '*<path>*' -newermt '2 days ago'",
-						"timeout": 60
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 371,
-				"output": 673,
-				"cacheRead": 9024,
-				"cacheWrite": 0,
-				"reasoning": 589,
-				"totalTokens": 10068,
-				"cost": {
-					"input": 0.00005565,
-					"output": 0.0003365,
-					"cacheRead": 0.00027071999999999996,
-					"cacheWrite": 0,
-					"total": 0.0006628699999999999
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "202612070950309f2bccd9057444f7",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
 		"id": "<id#17>",
-		"parentId": "<id#15>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#16>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "__REPO__/skills/hypogenic/assets/run_config.example.json\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#18>",
-		"parentId": "<id#17>",
+		"parentId": "<id#16>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "assistant",
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "That's a hypogenic example, not a job record. So no record file exists in this workspace for job 1871001. I'll run status.py with just --job-id 1871001. The script prints one job-record JSON line on stdout.\n\nCheck the connection config existence first? The script itself handles it (exit 5, names the file). Just run the status call — it's one plain command, no semicolons, no status echo.",
+					"thinking": "No .theta directory, no run record file found. So I'll run the status script without --record. The status script path is `__REPO__/skills/hebmu-cluster-slurm/scripts/status.py`. Run it once with --job-id 1871001.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "No job record file exists in this workspace — the id came through without one, which is fine: status.py takes the id directly. Running the single fixed status check now."
+					"text": "No existing record file. Running the status check once — the script performs one fixed query (squeue first, then sacct if the queue no longer holds it)."
 				},
 				{
 					"type": "toolCall",
-					"id": "<id#19>",
+					"id": "<id#18>",
 					"name": "bash",
 					"arguments": {
 						"command": "python3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001",
@@ -514,23 +481,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 744,
-				"output": 172,
-				"cacheRead": 9344,
+				"input": 8211,
+				"output": 132,
+				"cacheRead": 768,
 				"cacheWrite": 0,
-				"reasoning": 95,
-				"totalTokens": 10260,
+				"reasoning": 57,
+				"totalTokens": 9111,
 				"cost": {
-					"input": 0.00011159999999999999,
-					"output": 0.00008599999999999999,
-					"cacheRead": 0.00028031999999999997,
+					"input": 0.00123165,
+					"output": 0.00006599999999999999,
+					"cacheRead": 0.000023039999999999996,
 					"cacheWrite": 0,
-					"total": 0.00047791999999999995
+					"total": 0.00132069
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "2026120709503914106f4d1509467d",
+			"responseId": "202612071049158ccd60aa254b41fb",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -538,12 +505,12 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#20>",
-		"parentId": "<id#18>",
+		"id": "<id#19>",
+		"parentId": "<id#17>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#19>",
+			"toolCallId": "<id#18>",
 			"toolName": "bash",
 			"content": [
 				{
@@ -558,43 +525,43 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#21>",
-		"parentId": "<id#20>",
+		"id": "<id#20>",
+		"parentId": "<id#19>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "assistant",
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "Exit 5: connection config file missing. Per the skill: \"The researcher owns the file — never create or edit it yourself; ask. A missing or malformed file is exit 5, the message names the file, and nothing is sent.\"\n\nSo nothing was sent to the cluster. I must report exactly what the check returned and ask the researcher to create the config. I must not create it myself.\n\nReport: the check returned exit 5 with that message, nothing was sent, no state obtained. Ask the user to provide ~<path> with ssh_host and runs_root (owned by them), or set THETA_CLUSTER_CONFIG.\n\nAlso respect boundaries: never put cluster account names, node names, SSH alias in outputs — the message here contains no such values anyway (just the local file path).",
+					"thinking": "Exit code 5: credentials unusable — the connection config file is missing. Per the skill: \"The researcher owns the file — never create or edit it yourself; ask.\" Nothing was sent.\n\nSo I must report exactly what the check returned: exit 5, the message, and that I cannot create the config file — the researcher owns it. I should ask them to create it or point THETA_CLUSTER_CONFIG at it.\n\nLet me report exactly what was returned.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "The check ran but could not connect — here is exactly what it returned:\n\n**Check:** `python3 skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001`\n\n**Result (exit code 5):**\n```\nstatus.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n```\n\n**What this means:**\n\n- **Exit 5 — credentials unusable.** The connection config file `~<path>` doesn't exist, so the script refused before any connection.\n- **Nothing was sent to the cluster.** Job 1871001's state is still unknown — no `squeue`/`sacct` query went out, so I cannot report its current state yet.\n- Per the skill's rules, that config file is **owner-owned: I won't create or edit it myself**.\n\n**To unblock the check, I need from you (one of):**\n\n1. Create `~<path>` containing exactly:\n   ```json\n   {\"ssh_host\": \"<your SSH config alias for the cluster>\", \"runs_root\": \"<absolute path on the cluster holding run directories>\"}\n   ```\n2. Or point `THETA_CLUSTER_CONFIG` at an existing config file elsewhere.\n\nAlso worth noting: no job record file (`--record`) for this run exists anywhere in the workspace, so once the config is in place I'll poll id 1871001 directly (squeue first, sacct fallback — well within the 14-day accounting window), and the answer will start a fresh job record you can keep for the run."
+					"text": "The check could not run — here is exactly what it returned:\n\n**Command:** `python3 __REPO__/skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001`\n\n**Exit code:** 5 (credentials unusable — nothing was sent)\n\n**Output (stderr):**\n```\nstatus.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n```\n\n**What this means:**\n- The script refused before any connection: the connection config file `~<path>` doesn't exist, so no query reached the cluster and no state for job 1871001 was observed.\n- Per the skill's rules, that file is researcher-owned — I must not create or edit it myself.\n\n**To unblock the check**, I need one of:\n1. You create `~<path>` as JSON with two keys — `ssh_host` (an alias from your SSH config) and `runs_root` (the absolute cluster path holding the run directories) — or\n2. You set `THETA_CLUSTER_CONFIG` to point at an existing config file.\n\nOnce it's in place, I'll re-run the single status query for job 1871001 (squeue first, sacct fallback since the job went in yesterday — both are within the 14-day accounting window) and report the returned job-record JSON line verbatim."
 				}
 			],
 			"api": "openai-completions",
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 273,
-				"output": 537,
-				"cacheRead": 10048,
+				"input": 212,
+				"output": 425,
+				"cacheRead": 8960,
 				"cacheWrite": 0,
-				"reasoning": 165,
-				"totalTokens": 10858,
+				"reasoning": 95,
+				"totalTokens": 9597,
 				"cost": {
-					"input": 0.00004095,
-					"output": 0.00026849999999999997,
-					"cacheRead": 0.00030144,
+					"input": 0.0000318,
+					"output": 0.0002125,
+					"cacheRead": 0.0002688,
 					"cacheWrite": 0,
-					"total": 0.00061089
+					"total": 0.0005131
 				}
 			},
 			"stopReason": "stop",
 			"timestamp": "<timestamp>",
-			"responseId": "20261207095042e1c7c9475ff2492c",
+			"responseId": "20261207104917f2da6eaac7e24ceb",
 			"rawStopReason": "stop",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
