@@ -672,6 +672,10 @@ const scanSurfaces = [
 	// resync.md carries the vendoring headwords' working vocabulary
 	// (Vendored skill, Provenance header, Re-sync).
 	"docs/agents/resync.md",
+	// docs/research/ holds the landed research records; the phase-B plan
+	// carries the loop headwords' working vocabulary (landed 2026-12-07
+	// with its disposition header).
+	"docs/research/2026-12-06-theta-help-phase-b-plan.md",
 	// extensions/plan-review-gate.ts carries the Plan-review gate headword's
 	// working vocabulary — the dialog title, the durable-approval rule, and
 	// the refusal reasons (spec #203).
@@ -907,6 +911,12 @@ const PROSE_EXCEPTIONS = new Set([
 	// above knows its name. (This comment names no ban: this file is a scan
 	// surface, and the fixture discipline holds here too.)
 	"docs/adr/0002-connectors-are-skills-not-registered-tools.md",
+	// The 2026-12-06 research records land verbatim (owner disposition
+	// header, 2026-12-07). The methodology note argues its own term uses:
+	// they name the pstack/Cursor extension ecosystem the notes
+	// document — not the retired pi sense. Quoted source material keeps
+	// its own voice; the ban governs theta-authored prose, not records.
+	"docs/research/2026-12-06-pstack-methodology-for-theta-meta-skills.md",
 ]);
 const proseFiles = await (async () => {
 	const root = new URL("../", import.meta.url);
