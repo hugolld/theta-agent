@@ -1556,6 +1556,32 @@ test("auditSession's routed mode attests a virtual expectation against the run's
 	);
 });
 
+// The routed discriminator is the routing extension's registered provider
+// name, not a stray literal (spec #212): the auditor routes on whatever
+// the extension registers — captured here through its own API — so a
+// rename reds this pin instead of silently demoting routed sessions to
+// the physical path (which would fail loudly as a model contradiction,
+// but stale until someone connected the red to the auditor).
+test("the routed discriminator is the extension's registered provider name", async (t) => {
+	const repo = makeTempRepo(t);
+	const { default: registerModelRouting } = await createJiti(import.meta.url).import(
+		"../extensions/model-routing.ts",
+	);
+	let registered;
+	registerModelRouting({ registerVirtualModel: (definition) => (registered = definition) });
+	const routedByRegisteredName = buildSession(t, repo, {
+		expectedModel: `${registered.provider} ${registered.id}\n`,
+		modelChange: { provider: registered.provider, modelId: registered.id },
+	});
+	// The virtual expectation takes the routed path: no pool file staged,
+	// so the routed mode's first refusal fires — proof the discriminator
+	// matched the extension's own name.
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedByRegisteredName, repo)),
+		/expected-routing-pool/,
+	);
+});
+
 test("auditSession rejects host aliases under inventory names", (t) => {
 	const repo = makeTempRepo(t);
 	const hostDir = fs.mkdtempSync(path.join(os.tmpdir(), "host-alias-"));

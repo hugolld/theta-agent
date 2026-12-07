@@ -151,6 +151,13 @@ test("the routing flag refuses its combinations", () => {
 	);
 	assert.equal(physical.status, 1);
 	assert.match(physical.stderr, /pins the virtual model/);
+	const equalsForm = spawnSync(
+		process.execPath,
+		[runnerPath, "run", "--routing", "--model=zai-coding-cn/glm-5.3-flash", "x"],
+		{ encoding: "utf8" },
+	);
+	assert.equal(equalsForm.status, 1);
+	assert.match(equalsForm.stderr, /pins the virtual model/);
 	const rpcRefusal = spawnSync(process.execPath, [runnerPath, "run", "--routing", "--rpc", "x"], {
 		encoding: "utf8",
 	});

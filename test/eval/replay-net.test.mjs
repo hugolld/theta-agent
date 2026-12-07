@@ -61,6 +61,14 @@ test("scenario shape paths are auditor legs the capture attested", () => {
 				scenario.routing === true,
 				`${scenario.id}: a routed shape needs the routing flag — the capture must run the virtual selection`,
 			);
+			assert.ok(
+				scenario.shape.advertisesSkill === undefined && scenario.shape.opensSkill === undefined,
+				`${scenario.id}: a routed shape omits the skill half — the routed capture's session opens no skill`,
+			);
+			assert.ok(
+				scenario.shape.planReviewStop === undefined,
+				`${scenario.id}: a routed shape carries no planReviewStop — the routed leg is print mode by the rig's own refusal`,
+			);
 			continue;
 		}
 		assert.ok(

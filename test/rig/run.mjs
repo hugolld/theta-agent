@@ -631,7 +631,18 @@ function main() {
 	// routing file.
 	if (flags.routing) {
 		if (flags.rpc) fail("--routing runs print mode — the routed capture pins the policy, not the driver");
-		if (argv.includes("--provider") || argv.includes("--model")) {
+		// Both flag spellings: the parser reads only the space-separated
+		// form, so an `--model=x` token would otherwise ride the prompt
+		// bytes while the leg still routes — the silent override this
+		// block refuses.
+		const physicalFlag = argv.some(
+			(a) =>
+				a === "--provider" ||
+				a === "--model" ||
+				a.startsWith("--provider=") ||
+				a.startsWith("--model="),
+		);
+		if (physicalFlag) {
 			fail("--routing pins the virtual model — pass neither --provider nor --model");
 		}
 		if (subcommand === "shell") fail("shell takes no --routing leg");
