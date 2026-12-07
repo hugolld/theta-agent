@@ -35,6 +35,13 @@ test("a benchmark leg refuses --rpc before Docker is needed", () => {
 		() => assertBenchmarkFlags(flagsFor(["--pool", "bioinformatics"])),
 		/--pool is a dogfood-leg flag/,
 	);
+	// A virtual selection is a dogfood-leg concern (spec #212): a benchmark
+	// leg pins its own physical model, so the flag is a confusion and
+	// refuses the same early way.
+	assert.throws(
+		() => assertBenchmarkFlags(flagsFor(["--routing"])),
+		/--routing is a dogfood-leg flag/,
+	);
 	assert.doesNotThrow(() => assertBenchmarkFlags(flagsFor([])));
 });
 

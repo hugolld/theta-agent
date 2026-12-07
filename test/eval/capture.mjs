@@ -125,6 +125,7 @@ export function rigArgs(scenario, evidenceDir) {
 		evidenceDir,
 		...(scenario.rpc ? ["--rpc"] : []),
 		...(scenario.pool !== undefined ? ["--pool", scenario.pool] : []),
+		...(scenario.routing ? ["--routing"] : []),
 		...scenario.legs.flatMap((leg) => ["--leg", leg]),
 	];
 }

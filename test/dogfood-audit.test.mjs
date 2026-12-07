@@ -359,8 +359,8 @@ function buildSession(t, repo, overrides = {}) {
 		{ type: "session", cwd: overrides.sessionCwd ?? fs.realpathSync(repo) },
 		{
 			type: "model_change",
-			provider: "zai-coding-cn",
-			modelId: "glm-5.3-flash",
+			provider: overrides.modelChange?.provider ?? "zai-coding-cn",
+			modelId: overrides.modelChange?.modelId ?? "glm-5.3-flash",
 		},
 		{
 			type: "message",
@@ -487,6 +487,15 @@ function buildSession(t, repo, overrides = {}) {
 				.join("\n") + "\n",
 		);
 	writeProcessFiles(dir, repo, overrides);
+	// The routed leg's staged pool (spec #212): a JSON array of references,
+	// written when the override names one — absent otherwise, the physical
+	// leg's shape.
+	if (overrides.routingPool !== undefined) {
+		fs.writeFileSync(
+			path.join(dir, SESSION_FILES.expectedRoutingPool),
+			`${JSON.stringify(overrides.routingPool)}\n`,
+		);
+	}
 	if (overrides.watchdog) fs.writeFileSync(path.join(dir, SESSION_FILES.watchdog), "fired");
 	return dir;
 }
@@ -1492,6 +1501,58 @@ test("auditSession fails on corrupt, mismatched, or stale evidence", (t) => {
 	assert.throws(
 		() => auditIn(skipped, () => auditSession(skippedDir, skipped)),
 		/skip-worktree|assume-unchanged/,
+	);
+});
+
+// The routed mode (spec #212): a virtual expectation (provider theta)
+// keeps the model_change equality and checks the assistant records
+// against the run's staged routing pool instead of against the
+// expectation itself. The physical path is the bytes above — the wrongModel
+// and default-pass asserts in the stale-evidence test behave as on main.
+test("auditSession's routed mode attests a virtual expectation against the run's pool", (t) => {
+	const repo = makeTempRepo(t);
+
+	// A routed session passes: the model_change names theta/auto, every
+	// assistant record names a model of the staged pool.
+	const routedPass = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+	});
+	assert.doesNotThrow(() => auditIn(repo, () => auditSession(routedPass, repo)));
+
+	// A model outside the pool fails: the pool names another reference,
+	// the assistant records stay on the rig's model.
+	const routedOffPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.4"],
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedOffPool, repo)),
+		/outside the run's routing pool/,
+	);
+
+	// A virtual expectation without the staged pool refuses — the rig
+	// writes the file on every --routing leg; its absence is not a pass.
+	const routedNoPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedNoPool, repo)),
+		/expected-routing-pool/,
+	);
+
+	// A malformed staged pool refuses loudly, never silently passes.
+	const routedBadPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: "not-an-array",
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedBadPool, repo)),
+		/non-empty JSON array/,
 	);
 });
 

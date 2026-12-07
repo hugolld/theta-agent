@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { gitStatus, requireCleanTree } from "../scripts/dogfood-gates.mjs";
 import { initHardenedGitRepo } from "./helpers/git-repo.mjs";
 import { SESSION_FILES } from "../scripts/session-evidence.mjs";
-import { assertPoolPack, parseFlags, poolStateJson, prepareProviderConfig, runTeardown, stagePoolStateCommand } from "./rig/run.mjs";
+import { assertPoolPack, parseFlags, poolStateJson, prepareProviderConfig, routingStateJson, runTeardown, stagePoolStateCommand, stageRoutingStateCommand } from "./rig/run.mjs";
 
 const dockerfile = await readFile(fileURLToPath(new URL("./rig/Dockerfile", import.meta.url)), "utf8");
 const runnerPath = fileURLToPath(new URL("./rig/run.mjs", import.meta.url));
@@ -102,6 +102,29 @@ test("pool staging: the flag collects, the state loads, the command writes the l
 	assert.match(command, /printf '%s' "\$RIG_POOL_STATE"/);
 	// No argv-quoted JSON anywhere: the bytes ride the env var only.
 	assert.doesNotMatch(command, /RIG_POOL_STATE=/);
+});
+
+// The routed leg's staged pool (spec #212): the flag collects, the literal
+// parses as the routing extension's own pool-file shape with both tiers on
+// the one reference, and the staging command is the pool state's twin.
+test("routing staging: the flag collects, the state parses, the command writes the pool file", async () => {
+	const { flags, rest } = parseFlags(["--routing", "the prompt text"]);
+	assert.equal(flags.routing, true);
+	assert.equal(rest.join(" "), "the prompt text");
+	const { parsePool } = await createJiti(import.meta.url).import(
+		"../extensions/model-routing.ts",
+	);
+	const parsed = parsePool(routingStateJson("zai-coding-cn/glm-5.3-flash"));
+	assert.equal(parsed.ok, true, `staged pool must parse, got ${JSON.stringify(parsed)}`);
+	assert.deepEqual(parsed.pool, {
+		strong: ["zai-coding-cn/glm-5.3-flash"],
+		cheap: ["zai-coding-cn/glm-5.3-flash"],
+	});
+	const command = stageRoutingStateCommand();
+	assert.match(command, /"\$HOME\/theta\/\.theta\/routing\.json"$/);
+	assert.match(command, /printf '%s' "\$RIG_ROUTING_STATE"/);
+	// No argv-quoted JSON anywhere: the bytes ride the env var only.
+	assert.doesNotMatch(command, /RIG_ROUTING_STATE=/);
 });
 
 // --pool is validated against the repo's own pool before anything
