@@ -1,13 +1,13 @@
 {
 	"scenario": "fixed-scripts",
-	"sessionPreHead": "4557790285b3630ee8bcec8065173c8cb60ca7f9",
-	"landedHead": "4557790285b3630ee8bcec8065173c8cb60ca7f9",
+	"sessionPreHead": "8e9e61310e88b2ef2f7496b6aa8ec3f29aec254c",
+	"landedHead": "8e9e61310e88b2ef2f7496b6aa8ec3f29aec254c",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
 		"advertisement": "f0b5dc535f2df9a35a3a9ce698ea20dcc9469de1880ba0c95a8bf394db2c5949",
 		"skill:hebmu-cluster-slurm": "c8970611314fd883a9221848aaa0bf445241450539dc51f09742c82949544787",
-		"extensions": "6742f4fd4b0bc4ce59743c7e9d4666de66eabd28edbe6834717499bdc96cbb48",
-		"project-context": "fa478f59ae65ac0e20789defc117dcc2663d21f03cab9fc1cb660988e291ed59"
+		"extensions": "5cd9413662edf87c112f8dfe5d83b3bca69ab8b1bd59ac4998596b602b6a0468",
+		"project-context": "5327b0915552b40ef3ac59cb6710015e801951b946f1ddec0738900b8e3df53e"
 	}
 }
