@@ -10,8 +10,9 @@
 //
 //   node test/eval/capture.mjs rig <scenario-id>
 //     Drive test/rig/run.mjs with the scenario's own prompt and legs, an
-//     isolated evidence dir, and a 600s bound. The prompt comes from the
-//     scenario list, so the capture is deliberate, prompt for prompt.
+//     isolated evidence dir, and the scenario's bound (600s by default; a
+//     long scenario declares its own timeoutSeconds). The prompt comes from
+//     the scenario list, so the capture is deliberate, prompt for prompt.
 //
 //   node test/eval/capture.mjs land <scenario-id> <evidence-dir>
 //     Sanitize the recording (the golden-fixture recipe: the session's
@@ -105,19 +106,21 @@ export function scenarioById(id) {
 }
 
 // The rig invocation a scenario drives, as the argv array run.mjs receives
-// (spec #134): the scenario's own prompt, a 600s bound, the isolated
-// evidence dir, its auditor legs in order — and the rig flags its scenario
-// list entry declares. `rpc: true` (spec #204) passes `--rpc`: the session
-// runs through the confirm driver, which answers the plan-review gate's
-// confirm on a stop-bearing capture — print mode's no-op UI would refuse
-// the stop the fixture must pin.
+// (spec #134): the scenario's own prompt, its bound — 600s unless the entry
+// declares timeoutSeconds (the orchestrator's whole-loop turn declares
+// 1500s; the S4 recapture round lost three 600s rolls mid-turn) — the
+// isolated evidence dir, its auditor legs in order — and the rig flags its
+// scenario list entry declares. `rpc: true` (spec #204) passes `--rpc`: the
+// session runs through the confirm driver, which answers the plan-review
+// gate's confirm on a stop-bearing capture — print mode's no-op UI would
+// refuse the stop the fixture must pin.
 export function rigArgs(scenario, evidenceDir) {
 	return [
 		path.join(repoRoot, "test/rig/run.mjs"),
 		"run",
 		scenario.prompt,
 		"--timeout",
-		"600",
+		String(scenario.timeoutSeconds ?? 600),
 		"--session-dir",
 		evidenceDir,
 		...(scenario.rpc ? ["--rpc"] : []),

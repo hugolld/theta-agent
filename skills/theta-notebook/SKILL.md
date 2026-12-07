@@ -4,7 +4,7 @@ description: Theta's project notebook recorder - appends dated provenance entrie
 allowed-tools: Read Bash
 license: MIT
 metadata:
-  version: "0.7.0"
+  version: "0.8.0"
   authorship: self-authored
 ---
 
@@ -196,7 +196,26 @@ no recorded hypothesis is a usage error, never an entry.
 
 Requires Python 3.11+ (standard library only). If `python3` is older, run
 `python3.13`, `python3.12`, or `python3.11` — the script names them when the
-gate trips. Default output is the recorded line, then the entry's specifics
+gate trips. On Windows, run `python` or `py`; a Store install may also
+answer to `python3`, but the plain names are the portable choice. The
+versioned fallbacks read `py -3.13`, `py -3.12`, `py -3.11` — the
+script's own version message keeps the POSIX names. Windows Python
+decodes piped stdin and encodes redirected stdout by the system locale
+unless its UTF-8 mode is on, and the connector's JSON carries raw
+non-ASCII: without UTF-8 mode a title outside the code page fails the
+connector outright, and a locale-decoded pipe lands mangled. Set UTF-8
+mode first — `export PYTHONUTF8=1` in bash; in PowerShell
+`$env:PYTHONUTF8='1'` and, under Windows PowerShell 5.1, also
+`[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)`
+and `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` (the
+with-BOM `[Text.Encoding]::UTF8` defeats the recorder's JSON read). Save
+a connector's `--json` output with bash redirection or the pipe, never
+Windows PowerShell 5.1's `>`, which writes UTF-16LE whatever the stream
+settings say. Under PowerShell, `\` does not continue a line, so write
+each invocation on one line. The same interpreter and encoding rules
+cover the plan examples below.
+
+Default output is the recorded line, then the entry's specifics
 — on a citing decision first the `# plan:` line naming the path, the
 revision, and the verdict, then the evidence item's source and retrieval
 date with its grade, then the snapshot address; `--json` prints the

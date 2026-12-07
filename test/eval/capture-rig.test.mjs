@@ -31,6 +31,27 @@ test("the rig invocation runs the scenario's prompt with a bound, dir, and legs"
 	assert.deepEqual(legsOf(args), connector.legs);
 });
 
+// The per-scenario bound (2026-12-06, the S4/S5 recapture rounds): an entry
+// may declare timeoutSeconds, and the declaration rides the invocation in
+// place of the 600s default. The orchestrator's whole-loop turn declares
+// 1500s after three S4 rolls outlived 600s mid-turn.
+test("a scenario's declared bound rides the rig invocation", () => {
+	const orchestrator = scenarioById("orchestrator");
+	const args = rigArgs(orchestrator, "/tmp/ev");
+	assert.equal(orchestrator.timeoutSeconds, 1500);
+	assert.equal(args[args.indexOf("--timeout") + 1], "1500");
+	for (const scenario of SCENARIOS) {
+		if (scenario.timeoutSeconds === undefined) {
+			const args = rigArgs(scenario, "/tmp/ev");
+			assert.equal(
+				args[args.indexOf("--timeout") + 1],
+				"600",
+				`${scenario.id}: the default bound moved`,
+			);
+		}
+	}
+});
+
 test("no rig invocation carries a --gateway flag, and every leg rides in order", () => {
 	for (const scenario of SCENARIOS) {
 		const args = rigArgs(scenario, "/tmp/ev");
