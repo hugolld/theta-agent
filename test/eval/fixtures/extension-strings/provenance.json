@@ -1,7 +1,7 @@
 {
 	"scenario": "extension-strings",
-	"sessionPreHead": "4557790285b3630ee8bcec8065173c8cb60ca7f9",
-	"landedHead": "4557790285b3630ee8bcec8065173c8cb60ca7f9",
+	"sessionPreHead": "a136e2cc63eaf6d86692ae14f14c1b9226219455",
+	"landedHead": "a136e2cc63eaf6d86692ae14f14c1b9226219455",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
