@@ -248,7 +248,11 @@ test("the orchestrator is self-authored and walks the six-stage loop", async () 
 			`${name}: loop table row ${index + 1} (${stage}) missing`,
 		);
 	}
-	for (const routed of ["`literature-review`", "`hypothesis-generation`"]) {
+	for (const routed of [
+		"`literature-review`",
+		"`hypothesis-generation`",
+		"`experimental-design`",
+	]) {
 		assert.ok(
 			markdown.includes(routed),
 			`${name}: routing to ${routed} missing from the body`,
