@@ -1,13 +1,13 @@
 {
 	"scenario": "connector",
-	"sessionPreHead": "a38b00341433e5618cccba8e9a1a6b88a4dda09d",
-	"landedHead": "a38b00341433e5618cccba8e9a1a6b88a4dda09d",
+	"sessionPreHead": "6d3fb443b0ae4eb3de310cf74460e53834c0e1de",
+	"landedHead": "6d3fb443b0ae4eb3de310cf74460e53834c0e1de",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
 		"advertisement": "2aaccd4ad0f580d200a791b16c3654340b8e7eafbfb4ee995927bef09be77403",
 		"skill:theta-lit-search": "4c7eecd3fe48781ed5521fa10854500d1476d92a08ba58662faf3e61cb816ff5",
-		"extensions": "6742f4fd4b0bc4ce59743c7e9d4666de66eabd28edbe6834717499bdc96cbb48",
-		"project-context": "7f5ebd799e683fc7ea9ab118121cf06052a9f91de2b3cbc9e050e8168db9b45c"
+		"extensions": "5cd9413662edf87c112f8dfe5d83b3bca69ab8b1bd59ac4998596b602b6a0468",
+		"project-context": "7901e0256329c4b7b10c19e5e496279743c2a9850ecdff634c623aff8fa2d3e8"
 	}
 }
