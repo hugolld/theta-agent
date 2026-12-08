@@ -49,6 +49,7 @@ import {
 	SESSION_FILES,
 	TRANSCRIPT_NAME,
 	readSessionEvidence,
+	suffixedPrompt,
 } from "../scripts/session-evidence.mjs";
 import { escapeRegExp } from "./helpers/escape-regexp.mjs";
 import { initHardenedGitRepo } from "./helpers/git-repo.mjs";
@@ -459,6 +460,27 @@ function buildSession(t, repo, overrides = {}) {
 		if (overrides.bashBeforePrompt) records.splice(3, 0, ...bashPair);
 		else records.push(...bashPair);
 	}
+	// The routed multi-turn shape (spec #213): each extra turn carries its
+	// own user record and final assistant record before the one-shot's
+	// close, and its prompt rides the suffixed evidence file — unless the
+	// override skips the file, which is the missing-evidence refusal's
+	// shape.
+	for (const turn of overrides.extraTurns ?? []) {
+		records.push({
+			type: "message",
+			message: { role: "user", content: [{ type: "text", text: turn.prompt }] },
+		});
+		records.push({
+			type: "message",
+			message: {
+				role: "assistant",
+				provider: turn.provider ?? "zai-coding-cn",
+				model: turn.model ?? "glm-5.3-flash",
+				stopReason: "stop",
+				content: [{ type: "text", text: turn.answer ?? "follow-up response\n" }],
+			},
+		});
+	}
 	// a completed one-shot ends with the assistant's response
 	records.push(
 		({
@@ -495,6 +517,11 @@ function buildSession(t, repo, overrides = {}) {
 			path.join(dir, SESSION_FILES.expectedRoutingPool),
 			`${JSON.stringify(overrides.routingPool)}\n`,
 		);
+	}
+	if (!overrides.skipExtraPromptFiles) {
+		(overrides.extraTurns ?? []).forEach((turn, i) => {
+			fs.writeFileSync(path.join(dir, suffixedPrompt(i + 1)), turn.prompt);
+		});
 	}
 	if (overrides.watchdog) fs.writeFileSync(path.join(dir, SESSION_FILES.watchdog), "fired");
 	return dir;
@@ -1579,6 +1606,50 @@ test("the routed discriminator is the extension's registered provider name", asy
 	assert.throws(
 		() => auditIn(repo, () => auditSession(routedByRegisteredName, repo)),
 		/expected-routing-pool/,
+	);
+});
+
+// The routed multi-turn shape (spec #213): the dial moves between turns,
+// so the session records one user record per turn and the auditor binds
+// each to its recorded prompt file, in order.
+test("auditSession's routed mode attests a two-turn session against its recorded prompts", (t) => {
+	const repo = makeTempRepo(t);
+	const routedTwoTurn = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash", "magpie/zhipu/glm-5.4"],
+		extraTurns: [{ prompt: "condense the previous answer", provider: "magpie", model: "zhipu/glm-5.4" }],
+	});
+	assert.doesNotThrow(() => auditIn(repo, () => auditSession(routedTwoTurn, repo)));
+});
+
+test("a routed multi-turn session without its recorded second prompt refuses", (t) => {
+	const repo = makeTempRepo(t);
+	const missing = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		extraTurns: [{ prompt: "condense the previous answer" }],
+		skipExtraPromptFiles: true,
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(missing, repo)),
+		/missing recorded prompt for turn 2/,
+	);
+});
+
+test("a physical session keeps the one-prompt shape", (t) => {
+	const repo = makeTempRepo(t);
+	const physicalTwoTurn = buildSession(t, repo, {
+		extraTurns: [{ prompt: "a second turn" }],
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(physicalTwoTurn, repo)),
+		/expected exactly 1 user record, found 2/,
 	);
 });
 

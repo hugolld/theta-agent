@@ -46,7 +46,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { manifestSha256, requireCleanTree, run as spawnRun } from "../../scripts/dogfood-gates.mjs";
-import { SESSION_FILES } from "../../scripts/session-evidence.mjs";
+import { SESSION_FILES, suffixedPrompt } from "../../scripts/session-evidence.mjs";
 import { BENCH_TASKS, benchTaskById } from "../eval/bench-tasks.mjs";
 import { BENCH_FILES, buildReport, buildSuiteReport, resolveJudge, runJudge, sumSessionUsage } from "../eval/bench-report.mjs";
 
@@ -334,7 +334,7 @@ function writeEvidenceBasics(dir, { expectedModel, prompts }) {
 	writeFileSync(path.join(dir, SESSION_FILES.expectedModel), `${expectedModel}\n`);
 	writeFileSync(path.join(dir, SESSION_FILES.manifestSha), manifestSha256(repoRoot));
 	prompts.forEach((prompt, index) => {
-		writeFileSync(path.join(dir, suffixed(SESSION_FILES.prompt, index)), prompt);
+		writeFileSync(path.join(dir, suffixedPrompt(index)), prompt);
 	});
 }
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { manifestSha256, requireCleanTree } from "./dogfood-gates.mjs";
-import { NODE_FLOOR, PI_FLOOR, readSessionEvidence } from "./session-evidence.mjs";
+import { NODE_FLOOR, PI_FLOOR, readExtraPrompt, readSessionEvidence, suffixedPrompt } from "./session-evidence.mjs";
 
 // SemVer comparison: true when a >= b. Prereleases follow SemVer precedence
 // (a release outranks its own prerelease; numeric identifiers compare
@@ -2106,8 +2106,26 @@ export function auditSession(dir, rootArg, legs = []) {
 	const userRecs = recs.filter(
 		(r) => r.type === "message" && r.message?.role === "user",
 	);
-	if (userRecs.length !== 1) {
-		throw new Error(`expected exactly 1 user record, found ${userRecs.length}`);
+	const wantModel = expectedModelRaw.trim().split(/\s+/);
+	// The routed mode (spec #212): the expected model is virtual when its
+	// provider is theta — the routing extension's virtual provider
+	// (extensions/model-routing.ts, the DEFINITION literal repeated here as
+	// that file repeats pi's VIRTUAL_MODEL_API). The model_change equality
+	// below is unchanged for either expectation; the assistant records
+	// answer to the run's staged routing pool instead of to the expectation
+	// itself, which is the virtual selection no physical record can carry.
+	const routed = wantModel[0] === "theta";
+	// The routed multi-turn shape (spec #213): the dial moves between
+	// turns, so the session records one user record per turn — N records,
+	// each bound in order to its recorded prompt (prompt.txt first, then
+	// the writer's suffixed names). A physical session keeps exactly one:
+	// its evidence is one prompt, one answer.
+	if (routed ? userRecs.length < 1 : userRecs.length !== 1) {
+		throw new Error(
+			routed
+				? `a routed session records one user record per turn, found ${userRecs.length}`
+				: `expected exactly 1 user record, found ${userRecs.length}`,
+		);
 	}
 	const userIndex = recs.indexOf(userRecs[0]);
 	// Record order is part of the evidence: the session identity, the model
@@ -2161,20 +2179,27 @@ export function auditSession(dir, rootArg, legs = []) {
 			`incomplete final assistant response: stopReason ${last.message.stopReason}${last.message.errorMessage ? ", error " + last.message.errorMessage : ""}`,
 		);
 	}
-	const userRec = userRecs[0];
-	const userText = contentText(userRec?.message?.content);
-	if (userText !== promptWanted) {
-		throw new Error("prompt mismatch: the session did not run the recorded prompt");
+	// Every turn's user record binds to its recorded prompt, in order: the
+	// session ran what the evidence dir says it ran, turn for turn.
+	const expectedPrompts = [promptWanted];
+	const routedExtras = [];
+	if (routed) {
+		for (let turn = 1; turn < userRecs.length; turn++) {
+			const raw = readExtraPrompt(dir, turn);
+			if (raw === undefined) {
+				throw new Error(
+					`missing recorded prompt for turn ${turn + 1} (${suffixedPrompt(turn)}) — a routed multi-turn session records every turn's prompt`,
+				);
+			}
+			expectedPrompts.push(raw);
+			routedExtras.push(raw);
+		}
 	}
-	const wantModel = expectedModelRaw.trim().split(/\s+/);
-	// The routed mode (spec #212): the expected model is virtual when its
-	// provider is theta — the routing extension's virtual provider
-	// (extensions/model-routing.ts, the DEFINITION literal repeated here as
-	// that file repeats pi's VIRTUAL_MODEL_API). The model_change equality
-	// below is unchanged for either expectation; the assistant records
-	// answer to the run's staged routing pool instead of to the expectation
-	// itself, which is the virtual selection no physical record can carry.
-	const routed = wantModel[0] === "theta";
+	userRecs.forEach((rec, index) => {
+		if (contentText(rec?.message?.content) !== expectedPrompts[index]) {
+			throw new Error(`prompt mismatch on turn ${index + 1}: the session did not run the recorded prompt`);
+		}
+	});
 	let routingPool;
 	if (routed) {
 		if (expectedRoutingPoolRaw === undefined) {
@@ -2381,6 +2406,7 @@ export function auditSession(dir, rootArg, legs = []) {
 		`inventory ${shaText(inventoryText)}\n` +
 		(poolExpected.size > 0 ? `pool-skills ${poolExpected.size}\n` : "") +
 		`prompt ${shaText(promptWanted)}\n` +
+		routedExtras.map((raw, i) => `prompt-${i + 2} ${shaText(raw)}\n`).join("") +
 		`nested-calls ${nestedCount}`;
 	// The spot-check attestations — skill read, script execution, notebook
 	// written — share one tool-call/result graph and one prompt-neutrality

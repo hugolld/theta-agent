@@ -25,6 +25,22 @@ export const SESSION_FILES = Object.freeze({
 	watchdog: "watchdog",
 });
 
+// The recorded prompts' names (spec #213): a routed multi-turn session
+// records one prompt file per turn — prompt.txt for the first turn, then
+// the suffixed names the rig's evidence writer uses (index 1 carries
+// `-2`, the writer's one-based turn count).
+export function suffixedPrompt(index) {
+	return index === 0 ? SESSION_FILES.prompt : `prompt-${index + 1}.txt`;
+}
+
+// One extra turn's recorded prompt bytes, by turn index. Optional by
+// design — the auditor requires the file only when the transcript
+// carries that turn's user record.
+export function readExtraPrompt(dir, index) {
+	const file = `${dir}/${suffixedPrompt(index)}`;
+	return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+}
+
 // The pi and node floors the audit enforces against the recorded runtime.
 // The comparison itself stays beside the SemVer `ge` comparator in
 // audit-dogfood.mjs. These are the audit's constants; separately shipped
