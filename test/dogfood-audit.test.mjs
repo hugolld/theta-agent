@@ -460,6 +460,12 @@ function buildSession(t, repo, overrides = {}) {
 		if (overrides.bashBeforePrompt) records.splice(3, 0, ...bashPair);
 		else records.push(...bashPair);
 	}
+	// The zero-record refusal's shape (spec #213's pins): a transcript
+	// whose only user record is removed — the routed gate's found-0 arm.
+	if (overrides.noPromptRecord) {
+		const at = records.findIndex((r) => r.type === "message" && r.message?.role === "user");
+		records.splice(at, 1);
+	}
 	// The routed multi-turn shape (spec #213): each extra turn carries its
 	// own user record and final assistant record before the one-shot's
 	// close, and its prompt rides the suffixed evidence file — unless the
@@ -1650,6 +1656,37 @@ test("a physical session keeps the one-prompt shape", (t) => {
 	assert.throws(
 		() => auditIn(repo, () => auditSession(physicalTwoTurn, repo)),
 		/expected exactly 1 user record, found 2/,
+	);
+});
+
+test("a routed session with an unbound extra prompt file refuses", (t) => {
+	const repo = makeTempRepo(t);
+	const stale = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		extraTurns: [{ prompt: "condense the previous answer" }],
+	});
+	fs.writeFileSync(path.join(stale, suffixedPrompt(2)), "an orphan turn prompt");
+	assert.throws(
+		() => auditIn(repo, () => auditSession(stale, repo)),
+		/unbound recorded prompt/,
+	);
+});
+
+test("a routed session with zero user records refuses naming the shape", (t) => {
+	const repo = makeTempRepo(t);
+	const empty = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		noPromptRecord: true,
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(empty, repo)),
+		/a routed session records one user record per turn, found 0/,
 	);
 });
 

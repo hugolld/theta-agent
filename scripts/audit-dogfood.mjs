@@ -2194,6 +2194,16 @@ export function auditSession(dir, rootArg, legs = []) {
 			expectedPrompts.push(raw);
 			routedExtras.push(raw);
 		}
+		// A stale suffixed prompt file beyond the recorded turns is an
+		// evidence-shape mismatch — a re-run's leftover, or a turn whose
+		// user record was lost — and fails loudly like every other shape
+		// mismatch: the next index's file must not exist.
+		const stale = readExtraPrompt(dir, userRecs.length);
+		if (stale !== undefined) {
+			throw new Error(
+				`unbound recorded prompt (${suffixedPrompt(userRecs.length)}) — more prompt files than the session's ${userRecs.length} user record${userRecs.length === 1 ? "" : "s"}`,
+			);
+		}
 	}
 	userRecs.forEach((rec, index) => {
 		if (contentText(rec?.message?.content) !== expectedPrompts[index]) {
