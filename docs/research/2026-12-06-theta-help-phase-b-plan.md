@@ -119,8 +119,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B1-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B1-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B1-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B1-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -182,8 +182,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B2-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B2-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B2-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B2-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -244,8 +244,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B3-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B3-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B3-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B3-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -308,8 +308,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B4-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B4-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B4-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B4-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -370,8 +370,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B5-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B5-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B5-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B5-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -434,8 +434,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B6-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B6-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B6-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B6-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -499,8 +499,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B7-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B7-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B7-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B7-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
@@ -562,8 +562,8 @@ Each live lane runs on its own cloud VM at the PR head. Drive through the host d
 
 **Review gate.** The operator reviews before merge.
 
-- [ ] Copy lane 2 screenshots into `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B8-review-primary.png`.
-- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `/Users/hugodong/.theta-evidence/theta-help-phase-b-media/B8-review.mp4`.
+- [ ] Copy lane 2 screenshots into `~/.theta-evidence/theta-help-phase-b-media/B8-review-primary.png`.
+- [ ] Record a 30 to 60 second video of the change on a lane VM. Save it as `~/.theta-evidence/theta-help-phase-b-media/B8-review.mp4`.
 - [ ] Post the screenshots and the video in chat. Stop at merge-ready. Wait for the operator's click.
 
 **Merge.**
