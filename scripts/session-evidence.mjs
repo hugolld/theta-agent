@@ -19,6 +19,7 @@ export const SESSION_FILES = Object.freeze({
 	nodeVersion: "node-version",
 	prompt: "prompt.txt",
 	expectedModel: "expected-model",
+	expectedRoutingPool: "expected-routing-pool",
 	preHead: "pre-head",
 	manifestSha: "manifest-sha256",
 	watchdog: "watchdog",
@@ -99,6 +100,13 @@ export function readSessionEvidence(dir) {
 		nodeVersionRaw,
 		promptText,
 		expectedModelRaw: readFileSync(`${dir}/${SESSION_FILES.expectedModel}`, "utf8"),
+		// The routed leg's staged pool (spec #212): the references the run's
+		// `.theta/routing.json` carried, written by the rig beside the
+		// expected model. Optional by design — physical legs carry no file,
+		// and the auditor requires it only for a virtual expectation.
+		expectedRoutingPoolRaw: existsSync(`${dir}/${SESSION_FILES.expectedRoutingPool}`)
+			? readFileSync(`${dir}/${SESSION_FILES.expectedRoutingPool}`, "utf8")
+			: undefined,
 		preHeadRaw: readFileSync(`${dir}/${SESSION_FILES.preHead}`, "utf8"),
 		manifestShaRaw: readFileSync(`${dir}/${SESSION_FILES.manifestSha}`, "utf8"),
 		transcriptBytes,

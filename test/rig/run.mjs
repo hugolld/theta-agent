@@ -56,6 +56,14 @@ const image = "theta-rig:test";
 const container = `theta-rig-${process.pid}`;
 const defaultProvider = "zai-coding-cn";
 const defaultModel = "glm-5.3-flash";
+// The routed leg's virtual selection and staged pool (spec #212): the
+// routing extension's virtual provider/id (extensions/model-routing.ts's
+// DEFINITION literals, repeated here as that file repeats pi's
+// VIRTUAL_MODEL_API) and the one model reference the routing file carries —
+// both tiers on the rig's own default model.
+export const ROUTED_PROVIDER = "theta";
+export const ROUTED_ID = "auto";
+export const RIG_MODEL_REFERENCE = `${defaultProvider}/${defaultModel}`;
 
 let sessionDir;
 let headSha;
@@ -92,7 +100,7 @@ function waitForDaemon() {
 }
 
 export function parseFlags(argv) {
-	const flags = { timeout: 300, provider: defaultProvider, model: defaultModel, legs: [], rpc: false, suite: false, pool: undefined };
+	const flags = { timeout: 300, provider: defaultProvider, model: defaultModel, legs: [], rpc: false, suite: false, pool: undefined, routing: false };
 	const rest = [];
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
@@ -100,7 +108,7 @@ export function parseFlags(argv) {
 			const value = argv[++i];
 			if (value === undefined) fail(`${arg} needs a value`);
 			flags[arg.slice(2)] = value;
-		} else if (arg === "--rpc" || arg === "--suite") {
+		} else if (arg === "--rpc" || arg === "--suite" || arg === "--routing") {
 			flags[arg.slice(2)] = true;
 		} else if (arg === "--timeout") {
 			const value = argv[++i];
@@ -164,6 +172,27 @@ export function assertPoolPack(pack, root = repoRoot) {
 	if (!packs.includes(pack)) {
 		throw new Error(`--pool must name a pool pack, got "${pack}" — valid packs: ${packs.join(", ")}`);
 	}
+}
+
+// The routed leg's staged pool (spec #212): a --routing run writes the
+// project's `.theta/routing.json` into the clone before the session
+// launches, both tiers on the one model the rig carries — the deterministic
+// file the routing extension reads at its boundary and the pool the dogfood
+// auditor checks the session's assistant records against. Single-line JSON
+// in the extension's pool-file shape; the literal is pinned against the
+// policy's own exports by test/rig.test.mjs.
+export function routingStateJson(reference) {
+	return `${JSON.stringify({ strong: [reference], cheap: [reference] })}\n`;
+}
+
+// The in-container staging step, the pool state's twin: the file lands at
+// the gitignored <clone>/.theta/routing.json.
+export function stageRoutingStateCommand() {
+	return 'mkdir -p "$HOME/theta/.theta" && printf \'%s\' "$RIG_ROUTING_STATE" > "$HOME/theta/.theta/routing.json"';
+}
+
+function stageRoutingState(reference) {
+	execIn(stageRoutingStateCommand(), { env: { RIG_ROUTING_STATE: routingStateJson(reference) } });
 }
 
 // The one credential the rig receives: the target provider's entry from the
@@ -265,6 +294,7 @@ function audit(legs) {
 export function assertBenchmarkFlags(flags) {
 	if (flags.rpc) throw new Error("--rpc is a dogfood-leg flag — a benchmark leg measures print mode, confirms unanswered");
 	if (flags.pool !== undefined) throw new Error("--pool is a dogfood-leg flag — a benchmark session runs in a bare task workspace");
+	if (flags.routing) throw new Error("--routing is a dogfood-leg flag — a benchmark leg pins its own model, no virtual selection");
 }
 
 // The eval mode's task selection (spec #136): one id runs that task,
@@ -580,7 +610,7 @@ async function runSuite(tasks, flags) {
 function main() {
 	const [subcommand, ...argv] = process.argv.slice(2);
 	if (subcommand === undefined || subcommand === "help" || subcommand === "--help") {
-		console.log("usage: run.mjs build | run [--provider P] [--model M] [--timeout S] [--session-dir D] [--leg ARG]... [--rpc] [--pool <pack>] <prompt> | eval [--provider P] [--model M] [--timeout S] [--session-dir D] (--suite | <task-id>) | shell [--pool <pack>]");
+		console.log("usage: run.mjs build | run [--provider P] [--model M] [--timeout S] [--session-dir D] [--leg ARG]... [--rpc] [--pool <pack>] [--routing] <prompt> | eval [--provider P] [--model M] [--timeout S] [--session-dir D] (--suite | <task-id>) | shell [--pool <pack>]");
 		return;
 	}
 	const { flags, rest } = parseFlags(argv);
@@ -593,6 +623,29 @@ function main() {
 		} catch (error) {
 			fail(error.message);
 		}
+	}
+	// The routing flag's combinations (spec #212): the routed leg is print
+	// mode (the capture pins the policy, not the driver) and pins its own
+	// virtual selection — a physical provider/model pair beside it is a
+	// refusal, not a silent override — and the shell subcommand stages no
+	// routing file.
+	if (flags.routing) {
+		if (flags.rpc) fail("--routing runs print mode — the routed capture pins the policy, not the driver");
+		// Both flag spellings: the parser reads only the space-separated
+		// form, so an `--model=x` token would otherwise ride the prompt
+		// bytes while the leg still routes — the silent override this
+		// block refuses.
+		const physicalFlag = argv.some(
+			(a) =>
+				a === "--provider" ||
+				a === "--model" ||
+				a.startsWith("--provider=") ||
+				a.startsWith("--model="),
+		);
+		if (physicalFlag) {
+			fail("--routing pins the virtual model — pass neither --provider nor --model");
+		}
+		if (subcommand === "shell") fail("shell takes no --routing leg");
 	}
 	if (subcommand === "eval") {
 		// Also before the daemon wait: a benchmark flag refusal, a task
@@ -638,16 +691,27 @@ function main() {
 			if (/[^\x00-\x7F]/.test(prompt)) fail("prompt must be pure ASCII (the auditor rejects the rest)");
 			sessionDir = flags.sessionDir ?? defaultEvidenceDir(`rig-${headSha.slice(0, 7)}`);
 			writeEvidenceBasics(sessionDir, {
-				expectedModel: `${flags.provider} ${flags.model}`,
+				expectedModel: flags.routing ? `${ROUTED_PROVIDER} ${ROUTED_ID}` : `${flags.provider} ${flags.model}`,
 				prompts: [prompt],
 			});
+			// The routed leg's evidence carries the pool the auditor checks
+			// the assistant records against (spec #212): both tiers on the
+			// one model the rig stages the routing file with.
+			if (flags.routing) {
+				writeFileSync(
+					path.join(sessionDir, SESSION_FILES.expectedRoutingPool),
+					`${JSON.stringify([RIG_MODEL_REFERENCE])}\n`,
+				);
+			}
 		}
 
 		startContainer(providerDir);
 		// The staged pool state lands after the clone exists and before any
 		// session or shell sees the tree — the deterministic loader path the
-		// pool scenario captures (spec #167).
+		// pool scenario captures (spec #167). The routing file is its
+		// routed twin (spec #212), staged from the same position.
 		if (flags.pool !== undefined) stagePoolState(flags.pool);
+		if (flags.routing) stageRoutingState(RIG_MODEL_REFERENCE);
 
 		if (subcommand === "shell") {
 			run("docker", ["exec", "-it", container, "bash"], { stdio: "inherit" });
@@ -665,12 +729,22 @@ function main() {
 		// `--rpc` leg runs the driver instead, which answers the plan-review
 		// gate's confirm headlessly — evidence tooling, never a user path.
 		const sessionPrefix = `cd "$HOME/theta" && timeout --signal=TERM --kill-after=15 ${flags.timeout} `;
+		// The routed leg selects the virtual model alone: `--provider` rides
+		// the physical credentials through the staged config (prepareProviderConfig
+		// keeps the default provider), but the selection argv must not carry it —
+		// pi resolves `--model` under `--provider`'s catalog, and the virtual
+		// model lives outside any provider's catalog (the 2026-12-07 host probe:
+		// with the flag, pi warns and dispatches the literal id to the provider;
+		// without it, the routing extension's route policy runs).
+		const modelSelection = flags.routing
+			? `--model ${ROUTED_PROVIDER}/${ROUTED_ID}`
+			: `--provider ${flags.provider} --model ${flags.model}`;
 		const sessionCommand = flags.rpc
 			? sessionPrefix +
 				`node test/rig/rpc-driver.mjs "$HOME/theta" /session "$RIG_PROMPT" allow ` +
 				`2> /session/driver-stderr.txt`
 			: sessionPrefix +
-				`node bin/theta.mjs --dev --provider ${flags.provider} --model ${flags.model} ` +
+				`node bin/theta.mjs --dev ${modelSelection} ` +
 				`--session-dir /session --print "$RIG_PROMPT" < /dev/null 2> /session/${SESSION_FILES.stderr}`;
 		const sessionEnv = { RIG_PROMPT: rest.join(" ") };
 		if (flags.rpc) {

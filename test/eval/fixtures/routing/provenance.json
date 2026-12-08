@@ -1,0 +1,12 @@
+{
+	"scenario": "routing",
+	"sessionPreHead": "859067a8dbe18c7581653e3f52b2f72c9b11ea63",
+	"landedHead": "859067a8dbe18c7581653e3f52b2f72c9b11ea63",
+	"piVersion": "1.4.0",
+	"nodeVersion": "v22.23.4",
+	"surfaces": {
+		"advertisement": "2aaccd4ad0f580d200a791b16c3654340b8e7eafbfb4ee995927bef09be77403",
+		"extensions": "6742f4fd4b0bc4ce59743c7e9d4666de66eabd28edbe6834717499bdc96cbb48",
+		"project-context": "fa478f59ae65ac0e20789defc117dcc2663d21f03cab9fc1cb660988e291ed59"
+	}
+}

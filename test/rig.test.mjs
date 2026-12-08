@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { gitStatus, requireCleanTree } from "../scripts/dogfood-gates.mjs";
 import { initHardenedGitRepo } from "./helpers/git-repo.mjs";
 import { SESSION_FILES } from "../scripts/session-evidence.mjs";
-import { assertPoolPack, parseFlags, poolStateJson, prepareProviderConfig, runTeardown, stagePoolStateCommand } from "./rig/run.mjs";
+import { assertPoolPack, parseFlags, poolStateJson, prepareProviderConfig, ROUTED_ID, ROUTED_PROVIDER, routingStateJson, RIG_MODEL_REFERENCE, runTeardown, stagePoolStateCommand, stageRoutingStateCommand } from "./rig/run.mjs";
 
 const dockerfile = await readFile(fileURLToPath(new URL("./rig/Dockerfile", import.meta.url)), "utf8");
 const runnerPath = fileURLToPath(new URL("./rig/run.mjs", import.meta.url));
@@ -102,6 +102,72 @@ test("pool staging: the flag collects, the state loads, the command writes the l
 	assert.match(command, /printf '%s' "\$RIG_POOL_STATE"/);
 	// No argv-quoted JSON anywhere: the bytes ride the env var only.
 	assert.doesNotMatch(command, /RIG_POOL_STATE=/);
+});
+
+// The routed leg's staged pool (spec #212): the flag collects, the literal
+// parses as the routing extension's own pool-file shape with both tiers on
+// the one reference, and the staging command is the pool state's twin.
+test("routing staging: the flag collects, the state parses, the command writes the pool file", async () => {
+	const { flags, rest } = parseFlags(["--routing", "the prompt text"]);
+	assert.equal(flags.routing, true);
+	assert.equal(rest.join(" "), "the prompt text");
+	const { default: registerModelRouting, parsePool } = await createJiti(import.meta.url).import(
+		"../extensions/model-routing.ts",
+	);
+	const parsed = parsePool(routingStateJson("zai-coding-cn/glm-5.3-flash"));
+	assert.equal(parsed.ok, true, `staged pool must parse, got ${JSON.stringify(parsed)}`);
+	assert.deepEqual(parsed.pool, {
+		strong: ["zai-coding-cn/glm-5.3-flash"],
+		cheap: ["zai-coding-cn/glm-5.3-flash"],
+	});
+	// The rig's virtual literals are the definition the extension registers,
+	// captured through its own API, not a copy: a renamed provider or id
+	// reds here. And the exported reference is what a routed leg stages —
+	// both tiers resolve to it, so the pool the auditor checks against is
+	// the pool the session read.
+	let registered;
+	registerModelRouting({ registerVirtualModel: (definition) => (registered = definition) });
+	assert.equal(`${ROUTED_PROVIDER}/${ROUTED_ID}`, `${registered.provider}/${registered.id}`);
+	const routedReference = parsePool(routingStateJson(RIG_MODEL_REFERENCE));
+	assert.deepEqual(routedReference.pool, {
+		strong: [RIG_MODEL_REFERENCE],
+		cheap: [RIG_MODEL_REFERENCE],
+	});
+	const command = stageRoutingStateCommand();
+	assert.match(command, /"\$HOME\/theta\/\.theta\/routing\.json"$/);
+	assert.match(command, /printf '%s' "\$RIG_ROUTING_STATE"/);
+	// No argv-quoted JSON anywhere: the bytes ride the env var only.
+	assert.doesNotMatch(command, /RIG_ROUTING_STATE=/);
+});
+
+// The routed leg pins one selection (spec #212): all three combination
+// refusals live in main's flag-validation region — before the daemon
+// wait, so the spawn checks need no Docker.
+test("the routing flag refuses its combinations", () => {
+	const physical = spawnSync(
+		process.execPath,
+		[runnerPath, "run", "--routing", "--provider", "p", "--model", "m", "x"],
+		{ encoding: "utf8" },
+	);
+	assert.equal(physical.status, 1);
+	assert.match(physical.stderr, /pins the virtual model/);
+	const equalsForm = spawnSync(
+		process.execPath,
+		[runnerPath, "run", "--routing", "--model=zai-coding-cn/glm-5.3-flash", "x"],
+		{ encoding: "utf8" },
+	);
+	assert.equal(equalsForm.status, 1);
+	assert.match(equalsForm.stderr, /pins the virtual model/);
+	const rpcRefusal = spawnSync(process.execPath, [runnerPath, "run", "--routing", "--rpc", "x"], {
+		encoding: "utf8",
+	});
+	assert.equal(rpcRefusal.status, 1);
+	assert.match(rpcRefusal.stderr, /--routing runs print mode/);
+	const shellRefusal = spawnSync(process.execPath, [runnerPath, "shell", "--routing"], {
+		encoding: "utf8",
+	});
+	assert.equal(shellRefusal.status, 1);
+	assert.match(shellRefusal.stderr, /shell takes no --routing leg/);
 });
 
 // --pool is validated against the repo's own pool before anything

@@ -359,8 +359,8 @@ function buildSession(t, repo, overrides = {}) {
 		{ type: "session", cwd: overrides.sessionCwd ?? fs.realpathSync(repo) },
 		{
 			type: "model_change",
-			provider: "zai-coding-cn",
-			modelId: "glm-5.3-flash",
+			provider: overrides.modelChange?.provider ?? "zai-coding-cn",
+			modelId: overrides.modelChange?.modelId ?? "glm-5.3-flash",
 		},
 		{
 			type: "message",
@@ -487,6 +487,15 @@ function buildSession(t, repo, overrides = {}) {
 				.join("\n") + "\n",
 		);
 	writeProcessFiles(dir, repo, overrides);
+	// The routed leg's staged pool (spec #212): a JSON array of references,
+	// written when the override names one — absent otherwise, the physical
+	// leg's shape.
+	if (overrides.routingPool !== undefined) {
+		fs.writeFileSync(
+			path.join(dir, SESSION_FILES.expectedRoutingPool),
+			`${JSON.stringify(overrides.routingPool)}\n`,
+		);
+	}
 	if (overrides.watchdog) fs.writeFileSync(path.join(dir, SESSION_FILES.watchdog), "fired");
 	return dir;
 }
@@ -1492,6 +1501,84 @@ test("auditSession fails on corrupt, mismatched, or stale evidence", (t) => {
 	assert.throws(
 		() => auditIn(skipped, () => auditSession(skippedDir, skipped)),
 		/skip-worktree|assume-unchanged/,
+	);
+});
+
+// The routed mode (spec #212): a virtual expectation (provider theta)
+// keeps the model_change equality and checks the assistant records
+// against the run's staged routing pool instead of against the
+// expectation itself. The physical path is the bytes above — the wrongModel
+// and default-pass asserts in the stale-evidence test behave as on main.
+test("auditSession's routed mode attests a virtual expectation against the run's pool", (t) => {
+	const repo = makeTempRepo(t);
+
+	// A routed session passes: the model_change names theta/auto, every
+	// assistant record names a model of the staged pool.
+	const routedPass = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+	});
+	assert.doesNotThrow(() => auditIn(repo, () => auditSession(routedPass, repo)));
+
+	// A model outside the pool fails: the pool names another reference,
+	// the assistant records stay on the rig's model.
+	const routedOffPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.4"],
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedOffPool, repo)),
+		/outside the run's routing pool/,
+	);
+
+	// A virtual expectation without the staged pool refuses — the rig
+	// writes the file on every --routing leg; its absence is not a pass.
+	const routedNoPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedNoPool, repo)),
+		/expected-routing-pool/,
+	);
+
+	// A malformed staged pool refuses loudly, never silently passes.
+	const routedBadPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: "not-an-array",
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedBadPool, repo)),
+		/non-empty JSON array/,
+	);
+});
+
+// The routed discriminator is the routing extension's registered provider
+// name, not a stray literal (spec #212): the auditor routes on whatever
+// the extension registers — captured here through its own API — so a
+// rename reds this pin instead of silently demoting routed sessions to
+// the physical path (which would fail loudly as a model contradiction,
+// but stale until someone connected the red to the auditor).
+test("the routed discriminator is the extension's registered provider name", async (t) => {
+	const repo = makeTempRepo(t);
+	const { default: registerModelRouting } = await createJiti(import.meta.url).import(
+		"../extensions/model-routing.ts",
+	);
+	let registered;
+	registerModelRouting({ registerVirtualModel: (definition) => (registered = definition) });
+	const routedByRegisteredName = buildSession(t, repo, {
+		expectedModel: `${registered.provider} ${registered.id}\n`,
+		modelChange: { provider: registered.provider, modelId: registered.id },
+	});
+	// The virtual expectation takes the routed path: no pool file staged,
+	// so the routed mode's first refusal fires — proof the discriminator
+	// matched the extension's own name.
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedByRegisteredName, repo)),
+		/expected-routing-pool/,
 	);
 });
 

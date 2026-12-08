@@ -2001,6 +2001,7 @@ export function auditSession(dir, rootArg, legs = []) {
 		nodeVersionRaw,
 		promptText: promptWanted,
 		expectedModelRaw,
+		expectedRoutingPoolRaw,
 		preHeadRaw,
 		manifestShaRaw,
 	} = readSessionEvidence(dir);
@@ -2166,6 +2167,38 @@ export function auditSession(dir, rootArg, legs = []) {
 		throw new Error("prompt mismatch: the session did not run the recorded prompt");
 	}
 	const wantModel = expectedModelRaw.trim().split(/\s+/);
+	// The routed mode (spec #212): the expected model is virtual when its
+	// provider is theta — the routing extension's virtual provider
+	// (extensions/model-routing.ts, the DEFINITION literal repeated here as
+	// that file repeats pi's VIRTUAL_MODEL_API). The model_change equality
+	// below is unchanged for either expectation; the assistant records
+	// answer to the run's staged routing pool instead of to the expectation
+	// itself, which is the virtual selection no physical record can carry.
+	const routed = wantModel[0] === "theta";
+	let routingPool;
+	if (routed) {
+		if (expectedRoutingPoolRaw === undefined) {
+			throw new Error(
+				"a virtual expectation requires the run's staged routing pool (expected-routing-pool) — the rig writes it on a --routing leg",
+			);
+		}
+		let parsed;
+		try {
+			parsed = JSON.parse(expectedRoutingPoolRaw);
+		} catch (e) {
+			throw new Error(`the staged routing pool is not valid JSON: ${e.message}`);
+		}
+		if (
+			!Array.isArray(parsed) ||
+			parsed.length === 0 ||
+			parsed.some((ref) => typeof ref !== "string" || !ref.includes("/"))
+		) {
+			throw new Error(
+				'the staged routing pool must be a non-empty JSON array of "provider/model" references',
+			);
+		}
+		routingPool = new Set(parsed);
+	}
 	const changes = recs.filter((r) => r.type === "model_change");
 	if (changes.length !== 1) {
 		throw new Error(`expected exactly 1 model_change record, found ${changes.length}`);
@@ -2177,16 +2210,20 @@ export function auditSession(dir, rootArg, legs = []) {
 	}
 	// Every assistant record carries its own provider/model: a record that
 	// contradicts the model_change metadata means provider fallback or
-	// recombined evidence.
+	// recombined evidence. On a routed session the contradiction test is
+	// pool membership — a physical model outside the run's pool answers to
+	// no tier the pool file admits.
 	const assistantModels = recs
 		.filter((r) => r.type === "message" && r.message?.role === "assistant")
 		.map((r) => `${r.message.provider}/${r.message.model}`);
-	const wrongModelRecords = assistantModels.filter(
-		(pm) => pm !== `${wantModel[0]}/${wantModel[1]}`,
-	);
+	const wrongModelRecords = routed
+		? assistantModels.filter((pm) => !routingPool.has(pm))
+		: assistantModels.filter((pm) => pm !== `${wantModel[0]}/${wantModel[1]}`);
 	if (wrongModelRecords.length > 0) {
 		throw new Error(
-			`assistant records contradict the expected model: ${wrongModelRecords.join(", ")}`,
+			routed
+				? `assistant records name models outside the run's routing pool: ${wrongModelRecords.join(", ")}`
+				: `assistant records contradict the expected model: ${wrongModelRecords.join(", ")}`,
 		);
 	}
 	const skillsText =
