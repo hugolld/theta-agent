@@ -25,6 +25,35 @@ export const SESSION_FILES = Object.freeze({
 	watchdog: "watchdog",
 });
 
+// The recorded prompts' names (spec #213): a routed multi-turn session
+// records one prompt file per turn — prompt.txt for the first turn, then
+// the suffixed names the rig's evidence writer uses (index 1 carries
+// `-2`, the writer's one-based turn count).
+export function suffixedPrompt(index) {
+	return index === 0 ? SESSION_FILES.prompt : `prompt-${index + 1}.txt`;
+}
+
+// One extra turn's recorded prompt bytes, by turn index. Optional by
+// design — the auditor requires the file only when the transcript
+// carries that turn's user record.
+export function readExtraPrompt(dir, index) {
+	const file = `${dir}/${suffixedPrompt(index)}`;
+	return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+}
+
+// The lowest recorded-prompt file beyond the session's bound turns, if
+// one exists — an unbound orphan. The scan runs over the whole
+// directory, not the next name alone, so an orphan is refused whatever
+// gaps the bound names below it carry.
+export function findUnboundPrompt(dir, boundCount) {
+	const orphan = readdirSync(dir)
+		.filter((name) => /^prompt-(\d+)\.txt$/.test(name))
+		.map((name) => ({ name, turn: Number(name.match(/^prompt-(\d+)\.txt$/)[1]) }))
+		.filter((entry) => entry.turn > boundCount)
+		.sort((a, b) => a.turn - b.turn)[0];
+	return orphan === undefined ? undefined : orphan.name;
+}
+
 // The pi and node floors the audit enforces against the recorded runtime.
 // The comparison itself stays beside the SemVer `ge` comparator in
 // audit-dogfood.mjs. These are the audit's constants; separately shipped
