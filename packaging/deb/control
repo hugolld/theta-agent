@@ -1,0 +1,21 @@
+Package: theta-agent
+Version: 0.7.0
+Architecture: all
+Section: science
+Priority: optional
+Homepage: https://github.com/hugolld/theta-agent
+Maintainer: hugolld <109579775+hugolld@users.noreply.github.com>
+Depends: nodejs (>= 22.19)
+Recommends: python3 (>= 3.11)
+Description: Theta - a science co-researcher agent for the pi harness
+ Installs the published npm release with its peer dependencies into
+ /usr/lib/theta-agent and puts theta on PATH.
+ .
+ The runtime is the distro's nodejs at theta-agent's own engines floor
+ (>= 22.19, package.json). Stock Debian and Ubuntu releases ship older
+ nodejs, so the lab machines take nodejs 22 from NodeSource or an
+ equivalent source first.
+ .
+ python3 (>= 3.11) serves the compute skills' fixed scripts and stays
+ optional: without it the launcher and the Python-free skills work, and
+ the compute skills refuse cleanly until it is present.

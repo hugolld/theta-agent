@@ -153,6 +153,12 @@ the file. The policy never substitutes the other tier. A continuation stays
 on the model that handled the turn, and a retry stays on the model that
 failed (ADR 0009).
 
+A dogfood run attested the shape end to end (spec #213): one `theta:auto`
+selection served a two-turn session at `high` and at `low`, each turn's
+record named its physical model, the auditor exited 0 in routed mode, and
+the routed turn at `high` cost the single-model strong-tier baseline within
+noise. The procedure lives in `docs/agents/dogfood.md`.
+
 ## Cluster compute over SSH
 
 If you already SSH to your cluster and submit with Slurm, the

@@ -1,0 +1,39 @@
+# Maintainer: hugolld <109579775+hugolld@users.noreply.github.com>
+# AUR channel for theta-agent (spec #231). The PKGBUILD installs the
+# published npm release at the version pinned below; a release sweep edits
+# pkgver and sha256sums together, and the suite's pins in
+# test/arch-pkgbuild.test.mjs hold them in step with package.json. The
+# install shape is the Homebrew formula's (packaging/homebrew): npm
+# installs the tarball into a private prefix so the peer dependencies —
+# @earendil-works/pi-coding-agent among them, which is what provides `pi`
+# — resolve from the pinned registry, and a shim on PATH scopes that tree
+# to the theta process only. --dev and $THETA_DEV_ROOT pass through
+# untouched: the launcher resolves the package root from its own location
+# and spawns `pi` by name.
+pkgname=theta-agent
+pkgver=0.7.0
+pkgrel=1
+pkgdesc="Theta - a science co-researcher agent for the pi coding agent harness"
+arch=('any')
+url="https://github.com/hugolld/theta-agent"
+license=('MIT')
+depends=('nodejs>=22.19')
+optdepends=('python>=3.11: the fixed scripts of the compute skills')
+makedepends=('npm')
+source=("$pkgname-$pkgver.tgz::https://registry.npmjs.org/theta-agent/-/theta-agent-$pkgver.tgz")
+sha256sums=('ec13c9d1820ab289daed2cbf949263607b924a61714db7f1c15c8b9d8995fa39')
+
+package() {
+  npm install --prefix "$pkgdir/usr/lib/theta-agent" \
+    --registry=https://registry.npmjs.org --no-audit --no-fund \
+    --ignore-scripts \
+    "$srcdir/$pkgname-$pkgver.tgz"
+
+  install -d "$pkgdir/usr/bin"
+  cat > "$pkgdir/usr/bin/theta" <<'EOF'
+#!/bin/bash
+export PATH="/usr/lib/theta-agent/node_modules/.bin:$PATH"
+exec /usr/bin/node /usr/lib/theta-agent/node_modules/theta-agent/bin/theta.mjs "$@"
+EOF
+  chmod 755 "$pkgdir/usr/bin/theta"
+}

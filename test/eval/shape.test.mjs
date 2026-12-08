@@ -681,3 +681,69 @@ test("planReviewStop — the approved stop and its plan citation (spec #204)", a
 		);
 	});
 });
+
+// --- routed: the virtual-model footprint (spec #212) ------------------------
+
+// A routed session's records carry the models both sides of the route: the
+// model_change names the virtual selection (provider + modelId), the
+// assistant records name the physical model the route policy picked
+// (provider + model on the message). The entries here carry no system
+// skills section and no SKILL.md read — the routed scenario's shape omits
+// the skill half, so this section's pass is also the exemption's proof.
+const changeEntry = (provider, modelId) => ({ type: "model_change", provider, modelId });
+const routedFinal = (provider, model) => ({
+	type: "message",
+	message: {
+		role: "assistant",
+		provider,
+		model,
+		content: [{ type: "text", text: "done" }],
+		stopReason: "stop",
+	},
+});
+const routedShape = { routed: { virtual: "theta auto", pool: ["zai-coding-cn/glm-5.3-flash"] } };
+const routedEntries = (change, final = routedFinal("zai-coding-cn", "glm-5.3-flash")) => [
+	change,
+	userEntry(),
+	final,
+];
+
+test("routed passes on one model_change and assistant records inside the pool", () => {
+	assertShape(routedEntries(changeEntry("theta", "auto")), routedShape);
+});
+
+test("routed reds when an assistant record names a model outside the pool", () => {
+	assert.throws(
+		() => assertShape(routedEntries(changeEntry("theta", "auto"), routedFinal("other-provider", "other-model")), routedShape),
+		/outside the declared routing pool/,
+	);
+});
+
+test("routed reds when the model_change names a different virtual selection", () => {
+	assert.throws(
+		() => assertShape(routedEntries(changeEntry("theta", "other")), routedShape),
+		/names model other, expected auto/,
+	);
+	assert.throws(
+		() => assertShape(routedEntries(changeEntry("other", "auto")), routedShape),
+		/names provider other, expected theta/,
+	);
+});
+
+test("routed reds on zero and on two model_change records", () => {
+	assert.throws(
+		() => assertShape([userEntry(), routedFinal("zai-coding-cn", "glm-5.3-flash")], routedShape),
+		/expected exactly 1 model_change record, found 0/,
+	);
+	const twice = routedEntries(changeEntry("theta", "auto"));
+	twice.unshift(changeEntry("theta", "auto"));
+	assert.throws(() => assertShape(twice, routedShape), /found 2/);
+});
+
+// The skill half's together-guard: the malformed entry — one half named
+// without the other — refuses, while a routed shape (this section) and a
+// skill shape (the base) are each legal.
+test("a shape naming one skill half without the other reds", () => {
+	assert.throws(() => assertShape(baseEntries(), { advertisesSkill: "demo" }), /together/);
+	assert.throws(() => assertShape(baseEntries(), { opensSkill: "skills/demo/SKILL.md" }), /together/);
+});

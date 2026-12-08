@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rigArgs, scenarioById } from "./capture.mjs";
 import { SCENARIOS } from "./scenarios.mjs";
+import { ROUTED_ID, ROUTED_PROVIDER, RIG_MODEL_REFERENCE } from "../rig/run.mjs";
 
 // The --leg pairs the invocation carries, in list order.
 function legsOf(args) {
@@ -93,5 +94,32 @@ test("exactly the rpc scenarios pass --rpc", () => {
 			scenario.rpc === true ? 1 : 0,
 			`${scenario.id}: --rpc must ride exactly when the scenario declares it`,
 		);
+	}
+});
+
+// The routing pass-through (spec #212): --routing rides exactly when the
+// scenario declares it, and a routed shape's literals are the rig's own
+// staged constants — one home for each literal, pinned across the two
+// surfaces, so the net's pool can never drift from the staged file.
+test("exactly the routing scenarios pass --routing with the rig's staged constants", () => {
+	for (const scenario of SCENARIOS) {
+		const args = rigArgs(scenario, "/tmp/ev");
+		assert.equal(
+			args.filter((arg) => arg === "--routing").length,
+			scenario.routing === true ? 1 : 0,
+			`${scenario.id}: --routing must ride exactly when the scenario declares it`,
+		);
+		const routed = scenario.shape?.routed;
+		if (routed === undefined) {
+			assert.equal(
+				scenario.routing,
+				undefined,
+				`${scenario.id}: the routing flag needs a routed shape — a virtual selection with no declared footprint pins nothing`,
+			);
+			continue;
+		}
+		assert.equal(scenario.routing, true, `${scenario.id}: a routed shape needs the routing flag`);
+		assert.equal(routed.virtual, `${ROUTED_PROVIDER} ${ROUTED_ID}`, `${scenario.id}: the routed shape's virtual selection is not the rig's`);
+		assert.deepEqual(routed.pool, [RIG_MODEL_REFERENCE], `${scenario.id}: the routed shape's pool is not the rig's staged reference`);
 	}
 });

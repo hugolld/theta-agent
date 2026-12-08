@@ -1,9 +1,9 @@
 ---
 name: theta-research-loop
-description: Walks a research task through Theta's six-stage co-researcher loop — frame, search, hypothesize, design, execute, report — routes each stage into the skill library, and records each stage's output into the project notebook. Use when starting or structuring research. Literature reviews route to literature-review, searches and lookups on PubMed, arXiv, and Semantic Scholar route to theta-lit-search, hypothesis work routes to hypothesis-generation, design work routes to experimental-design, and recording at any stage routes to theta-notebook, whose recorder appends dated provenance entries to the research project's notebook. Frame and Report still run inline and gain dedicated skills in later milestones.
+description: Walks a research task through Theta's six-stage co-researcher loop — frame, search, hypothesize, design, execute, report — routes each stage into the skill library, and records each stage's output into the project notebook. Use when starting or structuring research. Literature reviews route to literature-review, searches and lookups on PubMed, arXiv, and Semantic Scholar route to theta-lit-search, hypothesis work routes to hypothesis-generation, design work routes to experimental-design, framing work routes to scientific-brainstorming, report work routes to scientific-writing, and recording at any stage routes to theta-notebook, whose recorder appends dated provenance entries to the research project's notebook.
 license: MIT
 metadata:
-  version: "0.6.0"
+  version: "0.7.0"
   authorship: self-authored
 ---
 
@@ -23,12 +23,12 @@ dying with the transcript.
 
 | Stage | Question answered | Routed skill | Records |
 |---|---|---|---|
-| 1. Frame | What is being asked, and what counts as an answer? | — (inline for now) | — (scoping calls become decision entries) |
+| 1. Frame | What is being asked, and what counts as an answer? | `scientific-brainstorming` | — (scoping calls become decision entries) |
 | 2. Search | What is already known? | `literature-review`, `theta-lit-search` | evidence items |
 | 3. Hypothesize | Which candidate explanations survive? | `hypothesis-generation` | hypotheses |
 | 4. Design | What test would discriminate? | `experimental-design` | methods; the plan object, and the plan-review gate's plan citation |
 | 5. Execute | What do the data say? | `hebmu-cluster-slurm` (cluster jobs; other execution inline for now) | observations; the compute run's method entry (its evidence item is the job record) |
-| 6. Report | What follows, with what uncertainty? | — (inline for now) | — (reports read what earlier stages recorded) |
+| 6. Report | What follows, with what uncertainty? | `scientific-writing` | — (reports read what earlier stages recorded) |
 
 Routing and recording rule: at each stage, invoke the routed skill by name
 before improvising, and record the stage's output through `theta-notebook`
@@ -41,10 +41,13 @@ can pick them up without rework.
 
 ## Stage discipline
 
-1. **Frame** — restate the question in the scientist's terms. Name success
-   criteria, constraints, and what would count as a negative result. Record the
-   frame before any searching starts; a scoping call made here is a decision
-   entry.
+1. **Frame** — route to `scientific-brainstorming` before Search. Restate the
+   question in the scientist's terms. Name success criteria, constraints, and
+   what would count as a negative result. Record the frame before any
+   searching starts; a scoping call made here is a decision entry.
+   Appraisal-shaped asks (critique of an existing claim or paper without a new
+   search campaign) close-call to `scientific-critical-thinking` — that is not
+   the Frame default.
 2. **Search** — route to `literature-review` for systematic or scoping
    reviews, and to `theta-lit-search` for searches and lookups on PubMed,
    arXiv, and Semantic Scholar (its doctrine keeps `paper-lookup` general for
@@ -96,10 +99,11 @@ can pick them up without rework.
    versions, commands, outputs. Each result read off an output is an
    observation; when it backs a recorded hypothesis, link its evidence to
    that hypothesis.
-6. **Report** — results with uncertainty, limitations, and citations. Separate
-   what the data show from what the scientist should decide. Every claim in
-   the report traces to a recorded entry; a direction set here is a decision
-   entry, a judgment on a hypothesis a confidence entry.
+6. **Report** — route to `scientific-writing`. Results with uncertainty,
+   limitations, and citations. Separate what the data show from what the
+   scientist should decide. Every claim in the report traces to a recorded
+   entry; a direction set here is a decision entry, a judgment on a hypothesis
+   a confidence entry.
 
 ## Provenance discipline
 

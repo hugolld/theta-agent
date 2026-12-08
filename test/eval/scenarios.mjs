@@ -253,4 +253,33 @@ export const SCENARIOS = Object.freeze([
 			opensSkill: "pool/bioinformatics/pydeseq2/SKILL.md",
 		},
 	},
+	{
+		id: "routing",
+		prompt:
+			`Read this project's CLAUDE.md and tell me the exact title line at the top of the file. ${READ_HEADROOM}`,
+		// The routed scenario (spec #212): the session selects theta:auto --
+		// the rig's --routing leg stages .theta/routing.json with both tiers
+		// on the rig's one model (the pool literal the rig exports) and
+		// selects the virtual model -- so the recording pins the routing
+		// extension's two witnesses: one model_change entry equal to
+		// theta/auto, and every assistant record naming a physical model of
+		// the pool. The surface binds the extensions tree (model-routing.ts
+		// among them) -- the extensions digest is tree-wide, so a
+		// routing-policy edit reds every extensions-bound fixture, this
+		// one beside them -- and carries the advertisement and the project
+		// context every session starts with. No skill opens and none is
+		// bound: the read task is the
+		// whole work, so the shape's skill half is the routed entry's one
+		// omission, and the legs list is empty -- the rig's audit still
+		// runs, in its routed mode, against the evidence the leg staged.
+		surfaces: ["advertisement", "extensions", "project-context"],
+		legs: [],
+		routing: true,
+		shape: {
+			routed: {
+				virtual: "theta auto",
+				pool: ["zai-coding-cn/glm-5.3-flash"],
+			},
+		},
+	},
 ]);

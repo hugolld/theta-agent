@@ -49,6 +49,7 @@ import {
 	SESSION_FILES,
 	TRANSCRIPT_NAME,
 	readSessionEvidence,
+	suffixedPrompt,
 } from "../scripts/session-evidence.mjs";
 import { escapeRegExp } from "./helpers/escape-regexp.mjs";
 import { initHardenedGitRepo } from "./helpers/git-repo.mjs";
@@ -359,8 +360,8 @@ function buildSession(t, repo, overrides = {}) {
 		{ type: "session", cwd: overrides.sessionCwd ?? fs.realpathSync(repo) },
 		{
 			type: "model_change",
-			provider: "zai-coding-cn",
-			modelId: "glm-5.3-flash",
+			provider: overrides.modelChange?.provider ?? "zai-coding-cn",
+			modelId: overrides.modelChange?.modelId ?? "glm-5.3-flash",
 		},
 		{
 			type: "message",
@@ -459,6 +460,33 @@ function buildSession(t, repo, overrides = {}) {
 		if (overrides.bashBeforePrompt) records.splice(3, 0, ...bashPair);
 		else records.push(...bashPair);
 	}
+	// The zero-record refusal's shape (spec #213's pins): a transcript
+	// whose only user record is removed — the routed gate's found-0 arm.
+	if (overrides.noPromptRecord) {
+		const at = records.findIndex((r) => r.type === "message" && r.message?.role === "user");
+		records.splice(at, 1);
+	}
+	// The routed multi-turn shape (spec #213): each extra turn carries its
+	// own user record and final assistant record before the one-shot's
+	// close, and its prompt rides the suffixed evidence file — unless the
+	// override skips the file, which is the missing-evidence refusal's
+	// shape.
+	for (const turn of overrides.extraTurns ?? []) {
+		records.push({
+			type: "message",
+			message: { role: "user", content: [{ type: "text", text: turn.prompt }] },
+		});
+		records.push({
+			type: "message",
+			message: {
+				role: "assistant",
+				provider: turn.provider ?? "zai-coding-cn",
+				model: turn.model ?? "glm-5.3-flash",
+				stopReason: "stop",
+				content: [{ type: "text", text: turn.answer ?? "follow-up response\n" }],
+			},
+		});
+	}
 	// a completed one-shot ends with the assistant's response
 	records.push(
 		({
@@ -487,6 +515,20 @@ function buildSession(t, repo, overrides = {}) {
 				.join("\n") + "\n",
 		);
 	writeProcessFiles(dir, repo, overrides);
+	// The routed leg's staged pool (spec #212): a JSON array of references,
+	// written when the override names one — absent otherwise, the physical
+	// leg's shape.
+	if (overrides.routingPool !== undefined) {
+		fs.writeFileSync(
+			path.join(dir, SESSION_FILES.expectedRoutingPool),
+			`${JSON.stringify(overrides.routingPool)}\n`,
+		);
+	}
+	if (!overrides.skipExtraPromptFiles) {
+		(overrides.extraTurns ?? []).forEach((turn, i) => {
+			fs.writeFileSync(path.join(dir, suffixedPrompt(i + 1)), turn.prompt);
+		});
+	}
 	if (overrides.watchdog) fs.writeFileSync(path.join(dir, SESSION_FILES.watchdog), "fired");
 	return dir;
 }
@@ -1492,6 +1534,176 @@ test("auditSession fails on corrupt, mismatched, or stale evidence", (t) => {
 	assert.throws(
 		() => auditIn(skipped, () => auditSession(skippedDir, skipped)),
 		/skip-worktree|assume-unchanged/,
+	);
+});
+
+// The routed mode (spec #212): a virtual expectation (provider theta)
+// keeps the model_change equality and checks the assistant records
+// against the run's staged routing pool instead of against the
+// expectation itself. The physical path is the bytes above — the wrongModel
+// and default-pass asserts in the stale-evidence test behave as on main.
+test("auditSession's routed mode attests a virtual expectation against the run's pool", (t) => {
+	const repo = makeTempRepo(t);
+
+	// A routed session passes: the model_change names theta/auto, every
+	// assistant record names a model of the staged pool.
+	const routedPass = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+	});
+	assert.doesNotThrow(() => auditIn(repo, () => auditSession(routedPass, repo)));
+
+	// A model outside the pool fails: the pool names another reference,
+	// the assistant records stay on the rig's model.
+	const routedOffPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.4"],
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedOffPool, repo)),
+		/outside the run's routing pool/,
+	);
+
+	// A virtual expectation without the staged pool refuses — the rig
+	// writes the file on every --routing leg; its absence is not a pass.
+	const routedNoPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedNoPool, repo)),
+		/expected-routing-pool/,
+	);
+
+	// A malformed staged pool refuses loudly, never silently passes.
+	const routedBadPool = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: "not-an-array",
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedBadPool, repo)),
+		/non-empty JSON array/,
+	);
+});
+
+// The routed discriminator is the routing extension's registered provider
+// name, not a stray literal (spec #212): the auditor routes on whatever
+// the extension registers — captured here through its own API — so a
+// rename reds this pin instead of silently demoting routed sessions to
+// the physical path (which would fail loudly as a model contradiction,
+// but stale until someone connected the red to the auditor).
+test("the routed discriminator is the extension's registered provider name", async (t) => {
+	const repo = makeTempRepo(t);
+	const { default: registerModelRouting } = await createJiti(import.meta.url).import(
+		"../extensions/model-routing.ts",
+	);
+	let registered;
+	registerModelRouting({ registerVirtualModel: (definition) => (registered = definition) });
+	const routedByRegisteredName = buildSession(t, repo, {
+		expectedModel: `${registered.provider} ${registered.id}\n`,
+		modelChange: { provider: registered.provider, modelId: registered.id },
+	});
+	// The virtual expectation takes the routed path: no pool file staged,
+	// so the routed mode's first refusal fires — proof the discriminator
+	// matched the extension's own name.
+	assert.throws(
+		() => auditIn(repo, () => auditSession(routedByRegisteredName, repo)),
+		/expected-routing-pool/,
+	);
+});
+
+// The routed multi-turn shape (spec #213): the dial moves between turns,
+// so the session records one user record per turn and the auditor binds
+// each to its recorded prompt file, in order.
+test("auditSession's routed mode attests a two-turn session against its recorded prompts", (t) => {
+	const repo = makeTempRepo(t);
+	const routedTwoTurn = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash", "magpie/zhipu/glm-5.4"],
+		extraTurns: [{ prompt: "condense the previous answer", provider: "magpie", model: "zhipu/glm-5.4" }],
+	});
+	assert.doesNotThrow(() => auditIn(repo, () => auditSession(routedTwoTurn, repo)));
+});
+
+test("a routed multi-turn session without its recorded second prompt refuses", (t) => {
+	const repo = makeTempRepo(t);
+	const missing = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		extraTurns: [{ prompt: "condense the previous answer" }],
+		skipExtraPromptFiles: true,
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(missing, repo)),
+		/missing recorded prompt for turn 2/,
+	);
+});
+
+test("a physical session keeps the one-prompt shape", (t) => {
+	const repo = makeTempRepo(t);
+	const physicalTwoTurn = buildSession(t, repo, {
+		extraTurns: [{ prompt: "a second turn" }],
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(physicalTwoTurn, repo)),
+		/expected exactly 1 user record, found 2/,
+	);
+});
+
+test("a routed session with an unbound extra prompt file refuses", (t) => {
+	const repo = makeTempRepo(t);
+	const stale = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		extraTurns: [{ prompt: "condense the previous answer" }],
+	});
+	fs.writeFileSync(path.join(stale, suffixedPrompt(2)), "an orphan turn prompt");
+	assert.throws(
+		() => auditIn(repo, () => auditSession(stale, repo)),
+		/unbound recorded prompt/,
+	);
+});
+
+test("a routed session with a gapped orphan prompt file refuses naming the orphan", (t) => {
+	const repo = makeTempRepo(t);
+	const gapped = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		extraTurns: [{ prompt: "condense the previous answer" }],
+	});
+	fs.writeFileSync(path.join(gapped, suffixedPrompt(3)), "an orphan turn prompt");
+	assert.throws(
+		() => auditIn(repo, () => auditSession(gapped, repo)),
+		/unbound recorded prompt \(prompt-4\.txt\)/,
+	);
+});
+
+test("a routed session with zero user records refuses naming the shape", (t) => {
+	const repo = makeTempRepo(t);
+	const empty = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		noPromptRecord: true,
+	});
+	assert.throws(
+		() => auditIn(repo, () => auditSession(empty, repo)),
+		/a routed session records one user record per turn, found 0/,
 	);
 });
 

@@ -1,9 +1,11 @@
 // The replay net's shape assertion (spec #133, generalized by #134): the
 // scenario's expected session shape, checked structurally against a
-// parsed recording. The base shape — the skill advertised, its SKILL.md
-// opened with a paired non-error read, the session ended in final
-// assistant text — is every scenario's; the optional fields add what a
-// scenario declares:
+// parsed recording. The final assistant text is every scenario's; the
+// skill half — the skill advertised, its SKILL.md opened with a paired
+// non-error read — is every scenario's but the routed capture's, whose
+// exemption the skill-half block at assertShape's head and the net's
+// registry pin (test/eval/replay-net.test.mjs) own; the optional fields
+// add what a scenario declares:
 //
 //   opensSkillsToo  further skill opens, each with a paired non-error
 //                   read — the orchestrator's routed vendored skill
@@ -44,10 +46,20 @@
 //                   capture is keyless, no MCP server connects, so pi
 //                   never registers codemode and nothing nests.
 //
+//   routed         { virtual, pool }: the routed session's footprint
+//                   (spec #212) — exactly one model_change entry equal to
+//                   the virtual selection, every assistant record naming a
+//                   physical model of the declared pool. The same facts the
+//                   dogfood auditor's routed mode attests live; the
+//                   scenario that declares it is the one --routing leg.
+//
 // The net-side shape is half the expectation; the capture-time half is
 // the auditor legs the rig run passes live (docs/agents/eval.md). Shape
 // paths the auditor can attest (opensSkill, runsScript) must be legs;
-// the rest are the net's alone.
+// the rest are the net's alone. A scenario whose session opens no skill —
+// the routed capture, whose whole work is a read task — omits
+// advertisesSkill and opensSkill together; every other scenario keeps the
+// skill half, and the final-assistant base below stays every scenario's.
 
 import assert from "node:assert/strict";
 import { createJiti } from "jiti";
@@ -136,16 +148,27 @@ function refusedCall(calls, results, entries, judged, marker) {
 }
 
 export function assertShape(entries, shape) {
-	// pi advertises with pretty-printed XML — whitespace between the
-	// tags varies, the structure does not.
-	const skillRecord = new RegExp(`<skill>\\s*<name>${shape.advertisesSkill}</name>`);
-	const advertised = entries.some(
-		(entry) =>
-			entry.message?.role === "system" &&
-			typeof entry.message.sections?.skills === "string" &&
-			skillRecord.test(entry.message.sections.skills),
-	);
-	assert.ok(advertised, `the system record never advertised skill ${shape.advertisesSkill}`);
+	// The skill half is conditional (spec #212): the routed scenario's
+	// session opens no skill, so its entry omits the pair — a scenario that
+	// names one without the other is a malformed entry the presence of
+	// exactly one of them refuses below. pi advertises with
+	// pretty-printed XML — whitespace between the tags varies, the
+	// structure does not.
+	const skillHalf = shape.advertisesSkill !== undefined || shape.opensSkill !== undefined;
+	if (skillHalf) {
+		assert.ok(
+			shape.advertisesSkill !== undefined && shape.opensSkill !== undefined,
+			"a scenario shape declares advertisesSkill and opensSkill together",
+		);
+		const skillRecord = new RegExp(`<skill>\\s*<name>${shape.advertisesSkill}</name>`);
+		const advertised = entries.some(
+			(entry) =>
+				entry.message?.role === "system" &&
+				typeof entry.message.sections?.skills === "string" &&
+				skillRecord.test(entry.message.sections.skills),
+		);
+		assert.ok(advertised, `the system record never advertised skill ${shape.advertisesSkill}`);
+	}
 
 	const { calls, results } = indexCalls(entries);
 	const readNonError = (skillPath) =>
@@ -156,10 +179,12 @@ export function assertShape(entries, shape) {
 				call.arguments.path.endsWith(`/${skillPath}`) &&
 				results.get(call.id)?.isError === false,
 		);
-	assert.ok(
-		readNonError(shape.opensSkill),
-		`no paired non-error read of ${shape.opensSkill} in the recording`,
-	);
+	if (skillHalf) {
+		assert.ok(
+			readNonError(shape.opensSkill),
+			`no paired non-error read of ${shape.opensSkill} in the recording`,
+		);
+	}
 	for (const skillPath of shape.opensSkillsToo ?? []) {
 		assert.ok(readNonError(skillPath), `no paired non-error read of ${skillPath} in the recording`);
 	}
@@ -277,6 +302,42 @@ export function assertShape(entries, shape) {
 			assert.ok(
 				typeof line === "string" && parseProvenanceEntry(line) !== undefined,
 				`a ${ENTRY_CUSTOM_TYPE} custom entry carries a line that is not a typed, dated provenance entry`,
+			);
+		}
+	}
+
+	if (shape.routed !== undefined) {
+		// The routed session's footprint (spec #212), the recording-side
+		// twin of the auditor's routed mode: exactly one model_change entry
+		// equal to the virtual selection, and every assistant record naming
+		// a physical model of the declared pool — the selection is virtual,
+		// so no assistant record can name it, and one naming a model the
+		// pool does not admit means a tier leaked.
+		const { virtual, pool } = shape.routed;
+		const [wantProvider, wantId] = virtual.split(" ");
+		const changes = entries.filter((entry) => entry?.type === "model_change");
+		assert.equal(
+			changes.length,
+			1,
+			`expected exactly 1 model_change record, found ${changes.length}`,
+		);
+		assert.equal(
+			changes[0].provider,
+			wantProvider,
+			`the model_change record names provider ${changes[0].provider}, expected ${wantProvider}`,
+		);
+		assert.equal(
+			changes[0].modelId,
+			wantId,
+			`the model_change record names model ${changes[0].modelId}, expected ${wantId}`,
+		);
+		const poolSet = new Set(pool);
+		for (const entry of entries) {
+			if (entry.message?.role !== "assistant") continue;
+			const reference = `${entry.message.provider}/${entry.message.model}`;
+			assert.ok(
+				poolSet.has(reference),
+				`an assistant record names ${reference}, outside the declared routing pool`,
 			);
 		}
 	}
