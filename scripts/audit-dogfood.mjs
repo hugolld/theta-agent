@@ -4,7 +4,14 @@ import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { manifestSha256, requireCleanTree } from "./dogfood-gates.mjs";
-import { NODE_FLOOR, PI_FLOOR, readExtraPrompt, readSessionEvidence, suffixedPrompt } from "./session-evidence.mjs";
+import {
+	NODE_FLOOR,
+	PI_FLOOR,
+	findUnboundPrompt,
+	readExtraPrompt,
+	readSessionEvidence,
+	suffixedPrompt,
+} from "./session-evidence.mjs";
 
 // SemVer comparison: true when a >= b. Prereleases follow SemVer precedence
 // (a release outranks its own prerelease; numeric identifiers compare
@@ -2197,11 +2204,13 @@ export function auditSession(dir, rootArg, legs = []) {
 		// A stale suffixed prompt file beyond the recorded turns is an
 		// evidence-shape mismatch — a re-run's leftover, or a turn whose
 		// user record was lost — and fails loudly like every other shape
-		// mismatch: the next index's file must not exist.
-		const stale = readExtraPrompt(dir, userRecs.length);
-		if (stale !== undefined) {
+		// mismatch. The scan runs over the whole directory, not the next
+		// name alone, so an orphan is refused whatever gaps the bound
+		// names below it carry.
+		const orphan = findUnboundPrompt(dir, userRecs.length);
+		if (orphan !== undefined) {
 			throw new Error(
-				`unbound recorded prompt (${suffixedPrompt(userRecs.length)}) — more prompt files than the session's ${userRecs.length} user record${userRecs.length === 1 ? "" : "s"}`,
+				`unbound recorded prompt (${orphan}) — more prompt files than the session's ${userRecs.length} user record${userRecs.length === 1 ? "" : "s"}`,
 			);
 		}
 	}

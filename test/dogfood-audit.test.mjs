@@ -1676,6 +1676,23 @@ test("a routed session with an unbound extra prompt file refuses", (t) => {
 	);
 });
 
+test("a routed session with a gapped orphan prompt file refuses naming the orphan", (t) => {
+	const repo = makeTempRepo(t);
+	const gapped = buildSession(t, repo, {
+		expectedModel: "theta auto\n",
+		prompt: "test prompt",
+		transcriptPrompt: "test prompt",
+		modelChange: { provider: "theta", modelId: "auto" },
+		routingPool: ["zai-coding-cn/glm-5.3-flash"],
+		extraTurns: [{ prompt: "condense the previous answer" }],
+	});
+	fs.writeFileSync(path.join(gapped, suffixedPrompt(3)), "an orphan turn prompt");
+	assert.throws(
+		() => auditIn(repo, () => auditSession(gapped, repo)),
+		/unbound recorded prompt \(prompt-4\.txt\)/,
+	);
+});
+
 test("a routed session with zero user records refuses naming the shape", (t) => {
 	const repo = makeTempRepo(t);
 	const empty = buildSession(t, repo, {
