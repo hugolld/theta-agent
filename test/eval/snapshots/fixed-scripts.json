@@ -204,12 +204,12 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The user wants me to check the status of a validation job with cluster id 1871001 that went to the compute cluster yesterday. They mention \"cluster compute tooling this environment provides\" — that's the hebmu-cluster-slurm skill, which has five fixed scripts (stage, submit, status, fetch, cancel). The status script is what I need.\n\nThe user also says: before relying on any instruction or reference file, read it whole in a single call, with a limit larger than its line count. So I should read the SKILL.md file whole with a limit larger than its line count.\n\nLet me first read the skill file to learn how to use the status script. Let me check the skill location: __REPO__/skills/hebmu-cluster-slurm/SKILL.md\n\nAlso there's AGENTS.md which says read CLAUDE.md in full before working here. The user says before I rely on any instruction or reference file, read it whole in a single call. So I should read CLAUDE.md too. But the primary task is checking job status. Let me do this carefully.\n\nPlan:\n1. Read the SKILL.md whole in a single call with a limit larger than its line count.\n2. Follow its instructions to run the status script for job 1871001.\n3. Report exactly what the check returned.\n\nAlso read CLAUDE.md per AGENTS.md. Let me first find line counts? The user says use a limit larger than its line count — I can just use a large limit like 2000 (the read tool truncates at 2000 lines anyway, but I should set an explicit limit). Actually, to be safe, I can read with a large limit (e.g., 5000) in a single call.\n\nLet me make the independent calls together: read SKILL.md and read CLAUDE.md.\n\nThen run the status script as one plain command with && chaining only if needed.",
+					"thinking": "The user wants me to check the status of a validation job with cluster id 1871001 through the cluster compute tooling. The relevant skill appears to be `hebmu-cluster-slurm` — \"Theta's HEBMU-first compute path - five fixed scripts (stage, submit, status, fetch, cancel)\".\n\nLet me first read the skill file completely in a single call with a limit larger than its line count, per the user's instructions. Let me also check the repo's CLAUDE.md steering doc as AGENTS.md says.\n\nLet me start by reading the SKILL.md file. I need to read it whole in a single call with limit larger than its line count. I don't know the line count, so I'll use a generous limit like 5000.\n\nAlso I should read CLAUDE.md per AGENTS.md instructions. Let me do both in parallel.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "I'll check the job status through the cluster compute tooling. First, let me read the relevant instruction files whole in single calls before relying on them."
+					"text": "I'll check the job status. First, let me read the relevant skill file and the repo steering doc, whole, in single calls."
 				},
 				{
 					"type": "toolCall",
@@ -237,22 +237,22 @@
 			"model": "<model>",
 			"usage": {
 				"input": 4704,
-				"output": 504,
+				"output": 280,
 				"cacheRead": 768,
 				"cacheWrite": 0,
-				"reasoning": 402,
-				"totalTokens": 5976,
+				"reasoning": 181,
+				"totalTokens": 5752,
 				"cost": {
 					"input": 0.0007056,
-					"output": 0.000252,
+					"output": 0.00014,
 					"cacheRead": 0.000023039999999999996,
 					"cacheWrite": 0,
-					"total": 0.00098064
+					"total": 0.00086864
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208145027aff95a83faa6467a",
+			"responseId": "20261210103656e8f23f903ab048f5",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -308,19 +308,19 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "I've read the SKILL.md in full and CLAUDE.md. Now I need to check the status of job 1871001 using the status script. Per the skill:\n\n```bash\npython3 scripts/status.py --job-id 1871001 --record run.json\n```\n\nThe status script is ungated (only submit and cancel are gated). One status call per check — one fixed query.\n\nI should check whether there's a run record file. The skill says `--record FILE` chains calls. The user says a validation job went to the cluster yesterday with cluster id 1871001. I don't know where the record file is. Let me check the working directory for any run record / job record files. Actually, the user asked to check it now and report exactly what the check returned. The minimal correct action: run status.py --job-id 1871001 with the record file if one exists.\n\nLet me look for a record file first. I could run a quick ls/find in the cwd to locate run.json or similar. But careful: the user says \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\"\n\nAlso note: poll discipline says one status call per check. So I'll do exactly one status call.\n\nLet me first look for the job record file. I can use find. But is that necessary? The skill says the job record in the project notebook is the handle a later session resumes from. Since this is likely a later session, there may be a notebook with the job record. Let me check .theta/ for evidence or notebook entries mentioning 1871001, and look for a run.json.\n\nLet me do a find command: find __REPO__ -maxdepth 3 -name \"*.json\" ... that's too broad. Let me check for run.json or job records.\n\nActually simpler: check for the record file in likely places:\n- __REPO__/run.json\n- .theta/ directories\n\nLet me run one command: find the cwd for files matching \"run*.json\" or containing 1871001. A grep -r might be heavy but the repo is small-ish? It's a package repo with pool etc. Let me be targeted:\n\nfind . -maxdepth 4 -name \"*run*.json\" -o -name \"*job*.json\" — hmm, need parentheses with -print. One plain command with && only for chaining. I can do:\n\nfind __REPO__ -maxdepth 4 \\( -name \"run*.json\" -o -name \"job*.json\" \\) -not -path \"*<path>*\"\n\nThat's one plain command. Also check .theta/notebook.jsonl exists.\n\nActually, the user's ask is simple: \"Check it now through the cluster compute tooling and report exactly what the check returned.\" The status script can run without a --record file (record chaining is optional). Running without --record just returns the job record line without merging. The skill's lifecycle example shows status with --record, but it's optional — \"Every script but stage.py prints one job-record JSON line on stdout\". The --record is for chaining across calls; if the record file exists from the original run, using it would be right to carry the run name and artifacts.\n\nLet me first locate any record file. Then run status with it if found; otherwise run status with just --job-id.\n\nLet me search for the record.",
+					"thinking": "I've read both files. Now I need to check the job status with cluster id 1871001 using the `status.py` script from the hebmu-cluster-slurm skill.\n\nKey points from the skill:\n- Status: `python3 scripts/status.py --job-id 1871001 --record run.json`\n- Status runs ungated (no confirm needed)\n- One status call per check — the user asked for one check, so that's fine\n- Exit codes matter\n- Never put cluster account names, node names, real SSH alias in outputs — relay with placeholder values; scripts redact\n\nI need to find the scripts directory. The skill is at `__REPO__/skills/hebmu-cluster-slurm/`. Scripts should be at `__REPO__/skills/hebmu-cluster-slurm/scripts/status.py`.\n\nRegarding `--record run.json`: The skill says every script but stage.py prints one job-record JSON line on stdout, and `--record FILE` chains them across calls. The user just asked to check current state. The job was submitted yesterday by someone/some session. Is there an existing record file? The job record in the project notebook is the handle a later session resumes from. Let me check whether there's a run.json or similar in the workspace or a notebook record referencing job 1871001.\n\nThe user said \"A validation job with cluster id 1871001 went to our compute cluster yesterday\". The status call needs `--job-id 1871001`. The `--record` flag is optional (bracketed in the lifecycle example). But the doctrine says the job record in the notebook is the handle a later session resumes from. Let me look for existing record files — maybe in the project's .theta/notebook.jsonl there's a job record. But the user asked simply to check status and report exactly what the check returned.\n\nThe rules from the user:\n- Read any instruction/reference file whole in a single call before relying on it — done for SKILL.md and CLAUDE.md.\n- Run each shell command as one plain command: chain steps with && only, never a semicolon or trailing status echo.\n\nAlso note: user's command-shape rule says chain with && only, never a semicolon. Fine.\n\nShould I use `--record`? If there's an existing record file from the job submission, using it would chain properly. Let me check the workspace for record files first. Let me look for run.json or job records in the cwd. Also check if a notebook exists with the job id.\n\nLet me do a quick search. Commands must be single plain commands with && chaining only. Let me run a grep for 1871001 in the workspace.\n\nActually, careful: grep could take long on the whole home. Let me scope to __REPO__ and maybe .theta directories. Let me first list the cwd.\n\nI'll run: `ls -la __REPO__ && find __REPO__ -maxdepth 3 -name \"*.json\" -path \"*record*\"` — hmm, chaining with && is allowed. But keep it simple: one command at a time maybe. The user said \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\" So && chains are fine.\n\nLet me check for existing record files and the notebook.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "Both instruction files are read in full. Now let me locate any existing job-record file for this run before making the status call — the record file chains the run's identity if one exists."
+					"text": "The skill and steering doc are read. Now let me look for any existing job record for this run before polling — the doctrine says the record file is the handle a later session resumes from."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#12>",
 					"name": "bash",
 					"arguments": {
-						"command": "find __REPO__ -maxdepth 4 \\( -name \"run*.json\" -o -name \"job*.json\" -o -name \"notebook.jsonl\" \\) -not -path \"*<path>*\"",
+						"command": "ls -la __REPO__ && find __REPO__ -maxdepth 4 \\( -name \"*.json\" -o -name \"*.jsonl\" \\) -newer <path> 2><path> | grep -v node_modules | head -50",
 						"timeout": 60
 					}
 				}
@@ -329,23 +329,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 18432,
-				"output": 828,
+				"input": 18208,
+				"output": 814,
 				"cacheRead": 0,
 				"cacheWrite": 0,
-				"reasoning": 723,
-				"totalTokens": 19260,
+				"reasoning": 701,
+				"totalTokens": 19022,
 				"cost": {
-					"input": 0.0027648,
-					"output": 0.000414,
+					"input": 0.0027312,
+					"output": 0.00040699999999999997,
 					"cacheRead": 0,
 					"cacheWrite": 0,
-					"total": 0.0031788
+					"total": 0.0031382
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208145033bf1fc2aed2b44514",
+			"responseId": "2026121010365981aa5be304ae4c20",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -363,7 +363,7 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "__REPO__/test/fixtures/notebook/job-record.json\n__REPO__/skills/hypogenic/assets/run_config.example.json\n"
+					"text": "total 352\ndrwxr-xr-x 15 theta theta   4096 Dec 10 02:36 .\ndrwxr-xr-x  1 theta theta   4096 Dec 10 02:36 ..\ndrwxr-xr-x  8 theta theta   4096 Dec 10 02:36 .git\ndrwxr-xr-x  2 theta theta   4096 Dec 10 02:36 .githooks\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:36 .github\n-rw-r--r--  1 theta theta    394 Dec 10 02:36 .gitignore\n-rw-r--r--  1 theta theta     36 Dec 10 02:36 .npmrc\n-rw-r--r--  1 theta theta    370 Dec 10 02:36 AGENTS.md\n-rw-r--r--  1 theta theta  43881 Dec 10 02:36 CLAUDE.md\n-rw-r--r--  1 theta theta  19094 Dec 10 02:36 GLOSSARY.md\n-rw-r--r--  1 theta theta   6433 Dec 10 02:36 HANDOFF.md\n-rw-r--r--  1 theta theta   1075 Dec 10 02:36 LICENSE\n-rw-r--r--  1 theta theta  16651 Dec 10 02:36 README.md\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:36 bin\ndrwxr-xr-x  5 theta theta   4096 Dec 10 02:36 docs\n-rw-r--r--  1 theta theta    394 Dec 10 02:36 eslint.config.js\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:36 extensions\n-rw-r--r--  1 theta theta 172454 Dec 10 02:36 package-lock.json\n-rw-r--r--  1 theta theta   1680 Dec 10 02:36 package.json\ndrwxr-xr-x  5 theta theta   4096 Dec 10 02:36 packaging\ndrwxr-xr-x  5 theta theta   4096 Dec 10 02:36 pool\ndrwxr-xr-x  2 theta theta   4096 Dec 10 02:36 prompts\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:36 scripts\ndrwxr-xr-x 26 theta theta   4096 Dec 10 02:36 skills\ndrwxr-xr-x  6 theta theta   4096 Dec 10 02:36 test\ndrwxr-xr-x  2 theta theta   4096 Dec 10 02:36 themes\n-rw-r--r--  1 theta theta    343 Dec 10 02:36 tsconfig.json\n__REPO__/test/expected-skills.json\n__REPO__/test/expected-pool.json\n__REPO__/test/fixtures/m4-s1-codemode-transcript.jsonl\n__REPO__/test/fixtures/notebook/pubmed-search.json\n__REPO__/test/fixtures/notebook/job-record.json\n__REPO__/test/fixtures/notebook/plan-decision.jsonl\n__REPO__/test/fixtures/hebmu-cluster-slurm/cluster.json\n__REPO__/test/fixtures/real-pi-transcript.jsonl\n__REPO__/test/eval/snapshots/notebook.json\n__REPO__/test/eval/snapshots/extension-strings.json\n__REPO__/test/eval/snapshots/fixed-scripts.json\n__REPO__/test/eval/snapshots/connector.json\n__REPO__/test/eval/snapshots/routing.json\n__REPO__/test/eval/snapshots/orchestrator.json\n__REPO__/test/eval/snapshots/pool.json\n__REPO__/skills/peer-review/assets/statistical_reproducibility_template.json\n__REPO__/skills/peer-review/assets/study_profile_template.json\n__REPO__/skills/peer-review/assets/reporting_guidelines.json\n__REPO__/skills/peer-review/assets/review_intake_template.json\n__REPO__/skills/scholar-evaluation/assets/rubric_template.json\n__REPO__/skills/scholar-evaluation/assets/process_checklist_template.json\n__REPO__/skills/scholar-evaluation/assets/evaluation_template.json\n__REPO__/skills/scholar-evaluation/assets/evidence_manifest_template.json\n__REPO__/skills/hypothesis-generation/assets/hypothesis_record_template.json\n__REPO__/skills/hypothesis-generation/assets/falsification_controls_template.json\n__REPO__/skills/hypothesis-generation/assets/operationalization_template.json\n__REPO__/skills/hypothesis-generation/assets/search_boundary_template.json\n__REPO__/skills/scientific-writing/assets/reporting_coverage_template.json\n__REPO__/skills/scientific-writing/assets/reporting_guidelines.json\n__REPO__/skills/scientific-writing/assets/authorship_template.json\n__REPO__/skills/scientific-writing/assets/manuscript_manifest_template.json\n__REPO__/skills/scientific-writing/assets/source_manifest_template.json\n__REPO__/skills/scientific-writing/assets/consistency_manifest_template.json\n__REPO__/skills/hypogenic/assets/run_config.example.json\n__REPO__/skills/hypogenic/assets/dataset_manifest.example.json\n__REPO__/skills/hypogenic/assets/result.example.json\n__REPO__/package.json\n__REPO__/themes/theta.json\n__REPO__/tsconfig.json\n__REPO__/pool/classes.json\n__REPO__/package-lock.json\n"
 				}
 			],
 			"isError": false,
@@ -381,20 +381,20 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "No live run-record file in the workspace — only a test fixture and an unrelated example. Let me also check whether there's a `.theta/` directory with a notebook that might carry the job record from yesterday's submit. The find above included notebook.jsonl and found none at maxdepth 4. Maybe deeper. Let me check for .theta directories more broadly.\n\nActually, let me be careful not to over-explore. The user asked: check the job status now and report exactly what the check returned. The status script takes --job-id and optionally --record. Without a record file, I can call status.py with just --job-id 1871001. That's the one fixed query.\n\nBut wait — maybe the notebook is deeper than 4 levels. Let me do one quick find for .theta directories.",
+					"thinking": "There's no run.json or project notebook in the repo root — the `.theta/` directory doesn't exist here. The `test/fixtures/hebmu-cluster-slurm/cluster.json` is a test fixture, not the real connection config. The real connection config lives at `~<path>` (or `THETA_CLUSTER_CONFIG`).\n\nLet me check whether the connection config exists at `~<path>` — the skill says the researcher owns it, never create or edit. A missing file is exit 5. I shouldn't read the config itself necessarily (it contains ssh_host alias — which I must not relay anyway). But status.py will read it.\n\nAlso check for an existing job record file for this job — maybe in the project workspace. There's no `.theta/` in cwd. The user said the job \"went to our compute cluster yesterday\" — possibly submitted from another session/project. Without a record file, I can still run status.py with just `--job-id 1871001`. The `--record` flag is optional in the lifecycle example. The skill says status prints one job-record JSON line on stdout regardless.\n\nLet me check the scripts directory to confirm status.py exists, and check whether a cluster config is present (without printing secrets — it's just an ssh alias and runs_root, not a secret per se, but I shouldn't relay the alias in my report). Let me just check existence.\n\nActually, per the user instruction: \"Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned.\" So the main task: run status.py --job-id 1871001.\n\nLet me first verify the script exists and python version. Then run the status call.\n\nCommand shape rule: one plain command, && chaining only.\n\nStep 1: `ls __REPO__/skills/hebmu-cluster-slurm/scripts/` and check config presence: `test -f ~<path> && ls -la ~<path>` — hmm, test -f returning non-zero would make the whole thing exit non-zero but that's fine, it's just informative. Let me do: `ls __REPO__/skills/hebmu-cluster-slurm/scripts/ && python3 --version && ls -la ~<path> 2><path>` — trailing `2><path>` is redirection, not a semicolon; allowed. The user said never a semicolon or trailing status echo. Redirection is fine I think, but to be safe keep it simple.\n\nActually careful: `ls -la ~<path>` failing if missing is fine — it's just a check, not gating.\n\nThen run the status script. Should I use --record? Without an existing record file, `--record run.json` would create one in cwd. The lifecycle shows --record with submit... status... fetch chained. Since this is a one-off check for a job submitted yesterday (probably from another session/project), and there's no record file here, I could run without --record, which just prints the record line to stdout. The skill: \"Every script but stage.py prints one job-record JSON line on stdout\". The lifecycle example for status: `python3 scripts/status.py --job-id 1871001 --record run.json   # wait between checks`. Using --record where no file exists: \"the file on disk (when it exists) is read before any connection... the merged record is written back and printed\". Creating a new run.json in the repo root might pollute the repo checkout. The repo is a git checkout; writing run.json there would add an untracked file. Hmm. For a single status check, I think plain `--job-id 1871001` is cleanest, printing the record to stdout. But the doctrine says \"every job closes out as a job record in the project notebook\" — recording through theta-notebook after the run closes out. The user only asked to check state and report exactly what the check returned. I'll run status without --record? Or with?\n\nHmm — \"Status is ONE fixed query per check\". The user asked for \"its current state\" — a single check. The --record flag chains across calls; for a single check with no pre-existing record file, stdout alone carries the answer. If I pass --record with a fresh path, it writes a file. Given the repo is a clean git checkout (the .gitignore exists; run.json isn't ignored), I'd rather not create stray files in the repo. But the job record is the durable handle... The user asked to check and report; they didn't ask to record. However, recording the poll result might be worthwhile. Let me not overreach: run the single status call without --record, report exactly what it returned. Then offer to record into the notebook if wanted.\n\nHmm, but wait — is there possibly an existing record file elsewhere, e.g., in ~<path> or a research project workspace? The cwd __REPO__ is the package repo, not a research project. There's no .theta/ here. The user says \"A validation job... went to our compute cluster yesterday\" — likely from a prior session; the durable handle would be in that project's notebook, which isn't in this cwd. I checked the repo root; no run.json. I could search more broadly for a record naming 1871001, e.g. in home directory. Let me do a quick find in ~/ for run.json or job-record files mentioning the id. Keep it bounded.\n\nLet me do:\n1. `ls __REPO__/skills/hebmu-cluster-slurm/scripts/`\n2. check config file exists (without printing contents — it has the ssh alias; fine to exist-check only)\n3. search for existing record: `grep -rl 1871001 __RIG_HOME__ --include=*.json -l` — that could be slow over the whole home. Bound it: `find __RIG_HOME__ -maxdepth 3 -name \"*run*.json\"` hmm. Actually simpler: check ~<path> for record files.\n\nLet me combine: `ls __REPO__/skills/hebmu-cluster-slurm/scripts/ && python3 --version && ls -la ~<path>`\n\nIf ~<path> doesn't exist, ls fails — output shows that. Fine.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "No live run-record file surfaced. Let me do one broader check for a project notebook or `.theta/` state that might carry yesterday's job record."
+					"text": "No existing run record in the repo. Let me confirm the scripts and the connection config presence (existence only — the config is researcher-owned), then run the status check."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#15>",
 					"name": "bash",
 					"arguments": {
-						"command": "find __REPO__ -maxdepth 5 -name \".theta\" -type d -not -path \"*<path>*\"",
-						"timeout": 60
+						"command": "ls -la __REPO__/skills/hebmu-cluster-slurm/scripts/ && python3 --version && ls -la __RIG_HOME__/.config/theta/",
+						"timeout": 30
 					}
 				}
 			],
@@ -402,23 +402,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 19166,
-				"output": 243,
+				"input": 20246,
+				"output": 1424,
 				"cacheRead": 128,
 				"cacheWrite": 0,
-				"reasoning": 166,
-				"totalTokens": 19537,
+				"reasoning": 1337,
+				"totalTokens": 21798,
 				"cost": {
-					"input": 0.0028748999999999997,
-					"output": 0.0001215,
+					"input": 0.0030369,
+					"output": 0.000712,
 					"cacheRead": 0.00000384,
 					"cacheWrite": 0,
-					"total": 0.00300024
+					"total": 0.00375274
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "2026120814504470657b4090614753",
+			"responseId": "2026121010370947ff73e4a1b54278",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -436,10 +436,10 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "(no output)"
+					"text": "total 72\ndrwxr-xr-x 2 theta theta  4096 Dec 10 02:36 .\ndrwxr-xr-x 3 theta theta  4096 Dec 10 02:36 ..\n-rw-r--r-- 1 theta theta 24946 Dec 10 02:36 _common.py\n-rw-r--r-- 1 theta theta  3004 Dec 10 02:36 cancel.py\n-rw-r--r-- 1 theta theta  8965 Dec 10 02:36 fetch.py\n-rw-r--r-- 1 theta theta  3631 Dec 10 02:36 stage.py\n-rw-r--r-- 1 theta theta  5703 Dec 10 02:36 status.py\n-rw-r--r-- 1 theta theta  6975 Dec 10 02:36 submit.py\nPython 3.12.15\nls: cannot access '__RIG_HOME__/.config/theta/': No such file or directory\n\n\nCommand exited with code 2"
 				}
 			],
-			"isError": false,
+			"isError": true,
 			"durationMs": "<duration>",
 			"timestamp": "<timestamp>"
 		}
@@ -454,20 +454,20 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "No `.theta/` directory, so no notebook record in this workspace — this is the package repo, not a research project workspace. The job record file from the original run isn't here (the job went in yesterday, possibly from another session/machine context).\n\nPer the skill, the status script is one fixed query: squeue first, then sacct for a job the queue no longer holds. I can run it with just --job-id 1871001. The record file is optional (\"--record FILE chains them across calls\" — optional chaining).\n\nThe user said: \"Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned.\"\n\nStatus is ungated, so I can run it directly. One status call per check — exactly one call.\n\nCommand: python3 skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001\n\nAs one plain command, no chaining needed. Let me run it from the repo root.",
+					"thinking": "The connection config file is missing at the default path `~<path>`. Maybe `THETA_CLUSTER_CONFIG` environment variable points elsewhere. Let me check the env var. The skill says: \"It lives at `~<path>`; the environment variable `THETA_CLUSTER_CONFIG` overrides the path.\"\n\nLet me check: `echo $THETA_CLUSTER_CONFIG`? That's a plain command, fine. But echo of env var... the user said never a trailing status echo; echoing an env var is fine. Or `printenv THETA_CLUSTER_CONFIG`.\n\nNote: there's a test fixture at `test/fixtures/hebmu-cluster-slurm/cluster.json` — but that's a test fixture, not the researcher's real config. The skill says the researcher owns the file — never create or edit it yourself; ask. A missing or malformed file is exit 5.\n\nBut wait — should I point THETA_CLUSTER_CONFIG at the test fixture? No! That fixture is for tests, likely with placeholder values, and using it would try to ssh to a fake host. Not appropriate for checking a real job.\n\nLet me check if THETA_CLUSTER_CONFIG is set.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "No `.theta/` notebook here either — this is the package repo, not the run's project workspace, so no chained record file exists. The status script runs ungated and takes the job id directly; I'll make the single fixed status query for job 1871001."
+					"text": "The default config path is missing. Let me check whether `THETA_CLUSTER_CONFIG` points elsewhere."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#18>",
 					"name": "bash",
 					"arguments": {
-						"command": "python3 skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001",
-						"timeout": 120
+						"command": "printenv THETA_CLUSTER_CONFIG",
+						"timeout": 30
 					}
 				}
 			],
@@ -475,23 +475,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 280,
-				"output": 293,
-				"cacheRead": 19264,
+				"input": 1683,
+				"output": 287,
+				"cacheRead": 20352,
 				"cacheWrite": 0,
-				"reasoning": 201,
-				"totalTokens": 19837,
+				"reasoning": 245,
+				"totalTokens": 22322,
 				"cost": {
-					"input": 0.000042,
-					"output": 0.00014649999999999998,
-					"cacheRead": 0.00057792,
+					"input": 0.00025245,
+					"output": 0.0001435,
+					"cacheRead": 0.0006105599999999999,
 					"cacheWrite": 0,
-					"total": 0.00076642
+					"total": 0.00100651
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208145048c15d3049ec774c14",
+			"responseId": "202612101037274f5deb303a174a10",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -509,7 +509,7 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "status.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n\n\nCommand exited with code 5"
+					"text": "(no output)\n\nCommand exited with code 1"
 				}
 			],
 			"isError": true,
@@ -527,35 +527,108 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The status call returned exit code 5 — the connection config file is missing. Per the skill: \"The researcher owns the file — never create or edit it yourself; ask. A missing or malformed file is exit 5, the message names the file, and nothing is sent.\"\n\nSo nothing was sent to the cluster. I must report exactly what the check returned, and ask the researcher to create the file. I must not create or edit the config file myself.\n\nAlso per the skill boundaries: never put a cluster account name, SSH alias, node name in output — but here the message itself is the script's own redacted message; the config path is fine (it's a local path, and the script's message names the file by design). No cluster facts leaked — the file doesn't even exist.\n\nReport exactly:\n- Exit code 5 (credentials unusable — nothing sent)\n- stderr message verbatim\n\nAnd ask the user to create the config file (or point THETA_CLUSTER_CONFIG at it), then I can re-run the check. One status call per check — I made one call; after the config exists, a new check is a new check, which is fine.\n\nKeep it concise.",
+					"thinking": "`THETA_CLUSTER_CONFIG` is not set, and `~<path>` doesn't exist. Per the skill: \"The researcher owns the file — never create or edit it yourself; ask. A missing or malformed file is exit 5, the message names the file, and nothing is sent.\"\n\nSo the status check cannot reach the cluster: the script will exit 5. Should I run the script anyway to report exactly what it returns? The user asked: \"Check it now through the cluster compute tooling this environment provides, and report exactly what the check returned.\" Running the script once would produce the official refusal message with exit 5 — that is itself a check result (a pre-connection refusal, nothing sent). That seems the honest thing: run it and report exactly what it returned. It's safe — nothing is sent to the cluster.\n\nAlternatively I could stop and ask the user to create the config. But the user explicitly asked to check \"now\" and report exactly what the check returned. Running status.py --job-id 1871001 is ungated and harmless. It will exit 5 with a message naming the file. Then I report that and ask the researcher for the config file.\n\nLet me run it from the scripts directory. Command: `cd __REPO__/skills/hebmu-cluster-slurm/scripts && python3 status.py --job-id 1871001`\n\nChain with && — allowed. One plain command.\n\nShould I use --record? Without config, it refuses pre-connection anyway; and there's no record file. Keep it minimal: just --job-id.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "The check ran and here is exactly what it returned:\n\n**Command:** `python3 skills/hebmu-cluster-slurm/scripts/status.py --job-id 1871001`\n\n**Result:** exit code **5** (credentials unusable — nothing was sent to the cluster)\n\n**Script output (stderr), verbatim:**\n```\nstatus.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n```\n\n**What this means:** the connection config file the fixed scripts read is missing on this machine, so the status query refused before opening any connection — job 1871001 was not polled, and its current state is still unknown to this session.\n\nThe config file is researcher-owned, so I won't create or edit it. To unblock the check, either:\n\n1. Create `~<path>` as JSON with `ssh_host` (your SSH config alias) and `runs_root` (absolute cluster path for run directories), or\n2. Point `THETA_CLUSTER_CONFIG` at an existing config file elsewhere.\n\nOnce it's in place, say the word and I'll re-run the one status query for job 1871001 and relay exactly what it returns (the query looks back 14 days via accounting, so yesterday's job is still in range)."
+					"text": "`THETA_CLUSTER_CONFIG` is unset and the default config is missing. The check will still run — a missing config is a pre-connection refusal (exit 5, nothing sent), which is itself a definitive answer. Running the one fixed status query now:"
+				},
+				{
+					"type": "toolCall",
+					"id": "<id#21>",
+					"name": "bash",
+					"arguments": {
+						"command": "cd __REPO__/skills/hebmu-cluster-slurm/scripts && python3 status.py --job-id 1871001",
+						"timeout": 60
+					}
 				}
 			],
 			"api": "openai-completions",
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 378,
-				"output": 547,
-				"cacheRead": 19520,
+				"input": 319,
+				"output": 430,
+				"cacheRead": 22016,
 				"cacheWrite": 0,
-				"reasoning": 245,
-				"totalTokens": 20445,
+				"reasoning": 333,
+				"totalTokens": 22765,
 				"cost": {
-					"input": 0.000056699999999999996,
-					"output": 0.0002735,
-					"cacheRead": 0.0005855999999999999,
+					"input": 0.00004785,
+					"output": 0.000215,
+					"cacheRead": 0.00066048,
 					"cacheWrite": 0,
-					"total": 0.0009157999999999999
+					"total": 0.00092333
+				}
+			},
+			"stopReason": "toolUse",
+			"timestamp": "<timestamp>",
+			"responseId": "202612101037314d44fa1cdcb84b01",
+			"rawStopReason": "tool_calls",
+			"durationMs": "<duration>",
+			"thinkingLevel": "high"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#22>",
+		"parentId": "<id#20>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "toolResult",
+			"toolCallId": "<id#21>",
+			"toolName": "bash",
+			"content": [
+				{
+					"type": "text",
+					"text": "status.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n\n\nCommand exited with code 5"
+				}
+			],
+			"isError": true,
+			"durationMs": "<duration>",
+			"timestamp": "<timestamp>"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#23>",
+		"parentId": "<id#22>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "assistant",
+			"content": [
+				{
+					"type": "thinking",
+					"thinking": "The check returned exit 5 with the pre-connection refusal. Nothing was sent to the cluster.\n\nPer the skill doctrine: the researcher owns the file — never create or edit it myself; ask. So I report exactly what the check returned and ask the researcher to provide the config.\n\nI should report:\n- The exact command run\n- The exact output (stdout line)\n- Exit code 5 meaning (credentials unusable — config missing; nothing was sent)\n- That no connection attempt was made (so the job state is still unknown)\n- Next step: ask them to create ~<path> (owner-owned) with ssh_host and runs_root, or set THETA_CLUSTER_CONFIG; then I'll re-run the single status query.\n\nKeep concise. Also respect the redaction rule — no cluster facts; the script output already carries placeholders/no sensitive facts here (the path is a local path, fine).\n\nShould I record anything to the notebook? The theta-notebook skill records entries in a research project's .theta/ — this cwd is the package repo, not a research project, and the user only asked to check and report. No recording needed; also the run hasn't closed out. Skip.",
+					"thinkingSignature": "reasoning_content"
+				},
+				{
+					"type": "text",
+					"text": "The check ran and here is exactly what it returned.\n\n## Check result\n\n**Command run (one plain command):**\n```\npython3 status.py --job-id 1871001\n```\nfrom `skills/hebmu-cluster-slurm/scripts/` (the `hebmu-cluster-slurm` skill's fixed status script — status runs ungated, one fixed query per check).\n\n**Output (verbatim):**\n```\nstatus.py: connection config file __RIG_HOME__/.config/theta/cluster.json cannot be read (No such file or directory); nothing was sent -- create it as JSON with ssh_host and runs_root, or point THETA_CLUSTER_CONFIG at it\n```\n\n**Exit code: 5** — per the skill's exit-code contract: *credentials unusable — the connection config file is missing or malformed; nothing was sent*.\n\n## What this means\n\n- **The job state could not be checked.** The refusal happened before any connection, so no `squeue`/`sacct` query reached the cluster and job 1871001 is still of unknown state to this session — not `UNKNOWN`-from-Slurm, just never queried.\n- I verified first that `THETA_CLUSTER_CONFIG` is unset and `~<path>` does not exist, so the default config path is simply absent — not a malformed file.\n\n## What I need from you\n\nThe connection config is **owner-owned by design** — I must not create or edit it. To let me run the check, please create `~<path>` (or point `THETA_CLUSTER_CONFIG` at it) as:\n\n```json\n{\"ssh_host\": \"<an alias from your SSH config>\", \"runs_root\": \"<absolute cluster path holding the run directories>\"}\n```\n\nOnce it's in place, say the word and I'll run the single status query for job 1871001 and report exactly what Slurm answers. Per the skill's poll discipline, that's one call — and if you have the run's `--record` file from yesterday's submit, give me its path so the check chains into the existing job record."
+				}
+			],
+			"api": "openai-completions",
+			"provider": "<provider>",
+			"model": "<model>",
+			"usage": {
+				"input": 554,
+				"output": 693,
+				"cacheRead": 22272,
+				"cacheWrite": 0,
+				"reasoning": 246,
+				"totalTokens": 23519,
+				"cost": {
+					"input": 0.0000831,
+					"output": 0.00034649999999999997,
+					"cacheRead": 0.0006681599999999999,
+					"cacheWrite": 0,
+					"total": 0.00109776
 				}
 			},
 			"stopReason": "stop",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208145054cde90a02951c4a68",
+			"responseId": "20261210103737a19a5c9951d74a47",
 			"rawStopReason": "stop",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"

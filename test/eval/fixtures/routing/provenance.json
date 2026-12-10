@@ -1,12 +1,12 @@
 {
 	"scenario": "routing",
-	"sessionPreHead": "6d3fb443b0ae4eb3de310cf74460e53834c0e1de",
-	"landedHead": "6d3fb443b0ae4eb3de310cf74460e53834c0e1de",
+	"sessionPreHead": "54b0db72caf835dc72e05b2177b2d3a298436877",
+	"landedHead": "e7673057e259a142204efd8287976de7ce243fc2",
 	"piVersion": "1.4.0",
 	"nodeVersion": "v22.23.4",
 	"surfaces": {
 		"advertisement": "2aaccd4ad0f580d200a791b16c3654340b8e7eafbfb4ee995927bef09be77403",
-		"extensions": "5cd9413662edf87c112f8dfe5d83b3bca69ab8b1bd59ac4998596b602b6a0468",
+		"extensions": "f63ed2f98ad94663c3148d541fae456622db08cefbdd02fc254969b029ccb923",
 		"project-context": "7901e0256329c4b7b10c19e5e496279743c2a9850ecdff634c623aff8fa2d3e8"
 	}
 }

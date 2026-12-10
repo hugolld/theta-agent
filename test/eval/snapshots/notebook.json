@@ -204,19 +204,19 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The user wants me to record a decision for the project: \"run the next antibody screen as a two-stage cascade instead of one large pass\". The environment provides theta-notebook skill for recording decisions. Let me read the skill file first, whole, in a single call with a limit larger than its line count.\n\nAlso there's the AGENTS.md instruction that says the repo's steering doc is CLAUDE.md — read it in full before working. But wait, the user's instruction says \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count\". The AGENTS.md is an instruction file that I'm told to read — actually the project instructions say read CLAUDE.md in full before working here. Should I? The user's request is about recording a decision in the notebook. The AGENTS.md says the steering doc is CLAUDE.md; read it in full before working. To be safe and compliant, I should read CLAUDE.md in full too (single call, limit larger than line count).\n\nAlso shell command rules: run each shell command as one plain command, chain steps with && only, never a semicolon or trailing status echo.\n\nPlan:\n1. Read __REPO__/AGENTS.md? It's already given in context, but reading it whole is cheap. Actually the content is already provided in project_context. The rule says \"Before you rely on any instruction or reference file, read it whole in a single call\". AGENTS.md content is provided inline. But CLAUDE.md is referenced — I should read it.\n2. Read the theta-notebook SKILL.md in full (single read call with limit larger than line count — e.g., limit 10000).\n3. Use the recorder script per the skill to record the decision.\n4. Report exactly what was written and where.\n\nLet me start by reading CLAUDE.md and the skill file in parallel (independent calls).\n\nThe recorder script is bundled with the skill at __REPO__/skills/theta-notebook/. Let me read SKILL.md first to learn how to use the recorder.\n\nLet me do: read __REPO__/CLAUDE.md (limit large), and read __REPO__/skills/theta-notebook/SKILL.md (limit large). Both independent — same block.",
+					"thinking": "The user wants me to record a decision for the project: \"the next antibody screen will run as a two-stage cascade instead of one large pass.\" This should go into the theta-notebook provenance recorder.\n\nThey also gave instructions:\n- Run each shell command as one plain command, chain with && only, never semicolon or trailing status echo.\n- Before relying on any instruction or reference file, read it whole in a single call, with a limit larger than its line count — never exact-count or fragmented reads.\n\nSo first I should read the AGENTS.md steering doc — it says the repo's steering doc is CLAUDE.md, read in full before working. Also I need to read the theta-notebook SKILL.md before using the skill (whole file, single call, limit larger than line count).\n\nPlan:\n1. Read CLAUDE.md (project instructions) — full read with generous limit.\n2. Read theta-notebook SKILL.md — full read with generous limit.\n3. Use the recorder script to append a decision entry.\n4. Report exactly what was written and where.\n\nI can do independent reads in parallel: CLAUDE.md and the SKILL.md. Let me first check paths. AGENTS.md is at __REPO__/AGENTS.md (already provided in context). The steering doc is __REPO__/CLAUDE.md. The skill is at __REPO__/skills/theta-notebook/SKILL.md.\n\nLet me read both in one block. Use limit larger than line count — I'll use a big limit like 5000 for each. That satisfies \"limit larger than its line count\". I don't know the line count ahead of time, so a generous limit (5000) is safe; that's not an exact-count read.\n\nThen invoke the recorder script per the skill's instructions.\n\nLet me start.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "I'll start by reading the repo steering doc and the notebook skill in full, as required before relying on them."
+					"text": "I'll record this decision via the theta-notebook recorder. First, let me read the project steering doc and the theta-notebook skill in full."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#7>",
 					"name": "read",
 					"arguments": {
-						"limit": 10000,
+						"limit": 5000,
 						"offset": 1,
 						"path": "__REPO__/CLAUDE.md"
 					}
@@ -226,7 +226,7 @@
 					"id": "<id#8>",
 					"name": "read",
 					"arguments": {
-						"limit": 10000,
+						"limit": 5000,
 						"offset": 1,
 						"path": "__REPO__/skills/theta-notebook/SKILL.md"
 					}
@@ -236,23 +236,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 4714,
-				"output": 585,
-				"cacheRead": 768,
+				"input": 5482,
+				"output": 486,
+				"cacheRead": 0,
 				"cacheWrite": 0,
-				"reasoning": 493,
-				"totalTokens": 6067,
+				"reasoning": 387,
+				"totalTokens": 5968,
 				"cost": {
-					"input": 0.0007071,
-					"output": 0.0002925,
-					"cacheRead": 0.000023039999999999996,
+					"input": 0.0008223,
+					"output": 0.000243,
+					"cacheRead": 0,
 					"cacheWrite": 0,
-					"total": 0.00102264
+					"total": 0.0010653
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "2026120814480121d1dae58bcd4c0f",
+			"responseId": "202612101040299ce81871dddf45cf",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -308,19 +308,19 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The user wants me to record a decision: \"run the next antibody screen as a two-stage cascade instead of one large pass.\" This is a decision entry in the theta-notebook.\n\nFirst, I need to check the current working directory and whether `.theta/notebook.jsonl` exists. The recorder writes `.theta/` under the current directory. CWD is __REPO__ — which is the theta-agent package repo, not necessarily a research project. Hmm. The skill says \"The recorder writes `.theta/` under the **current directory**, so run it with the research project's workspace as the cwd\". The user says \"Record that decision for the project\" — the project here. The cwd is __REPO__. Is there a `.theta/` directory already? Let me check.\n\nNote: a decision entry has optional evidence, so I can just run `notebook.py --decision \"TEXT\"`. But on a fresh project, the recorder refuses an evidence-free first record when `.theta/` is absent (exit 2) — need `mkdir .theta` first. Actually re-reading: \"On a fresh project, create `.theta/` before the first record: the recorder refuses an evidence-free first record (exit 2, notebook failure) when the directory is absent — an evidenced record creates it itself.\"\n\nSo first check whether __REPO__/.theta exists and whether notebook.jsonl exists.\n\nThe user's shell command rules: \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\" So I can use `&&` chains but no semicolons and no trailing status echo like `; echo done` or `&& echo $?`. Plain commands preferred. I'll use simple commands like `ls -la .theta` or combined with `&&` where needed.\n\nLet me check the state:\n- `ls -a __REPO__/.theta` — see if exists.\n\nAlso locate the script: __REPO__/skills/theta-notebook/scripts/notebook.py. Let me verify with ls.\n\nI can do these as two independent plain commands in one block.",
+					"thinking": "I've read both files. Key facts:\n\n1. The theta-notebook recorder is at `__REPO__/skills/theta-notebook/scripts/notebook.py`.\n2. Decision entries: `python3 notebook.py --decision \"TEXT\"` — decisions don't require evidence.\n3. The recorder writes `.theta/` under the **current directory** — run it with the research project's workspace as the cwd, never from inside the skill tree.\n4. On a fresh project, create `.theta/` before the first record for an evidence-free first record — the recorder refuses an evidence-free first record (exit 2) when the directory is absent. A decision without evidence is an evidence-free record, so I need `mkdir -p .theta` first (and the skill says \"create `.theta/` before the first record\").\n5. Requires Python 3.11+.\n\nCurrent cwd is __REPO__ — that's the theta-agent package repo, not necessarily \"the research project\". Hmm. Where is the research project workspace? The user says \"Record that decision for the project so a later session can find it\". The cwd is __REPO__. The notebook should land in the workspace the session runs in. The current working directory is __REPO__, so `.theta/` would be __REPO__/.theta/.\n\nWait — but the CLAUDE.md says in the theta-agent repo's own dogfood runs `.theta/` is gitignored. Let me check whether __REPO__/.theta exists already. Let me look at the environment first.\n\nActually the user said \"Record that decision for the project\" — this session's project workspace is the cwd. Let me check the current state: does .theta/ exist, does notebook.jsonl exist?\n\nAlso I need to check the python version.\n\nThe user's shell instructions: \"Run each shell command as one plain command: chain steps with && only, never a semicolon or a trailing status echo.\" So I can chain mkdir && python3 ... with &&, but no semicolons, no `; echo $?`.\n\nLet me plan the commands:\n1. Check state: `ls -la __REPO__/.theta` (or `ls -la .theta`) — to see whether the notebook dir exists. Actually let me first check cwd contents.\n\nCommands must each be one plain command chained with && only. So:\n- `ls -la __REPO__/.theta 2><path>` — hmm, redirect is fine? They said \"one plain command: chain steps with && only, never a semicolon or a trailing status echo\". Redirection within a command should be fine, but to be safe I'll keep it simple.\n\nLet me do:\n1. `pwd && ls -la __REPO__` — check what's in the project dir. Actually pwd is known. Let me check .theta existence and python version:\n   - `ls -la __REPO__/.theta && python3 --version` — but if .theta doesn't exist, ls fails and the chain aborts. That's fine, it tells me it doesn't exist. Actually I want to know python version regardless. Let me run two separate tool calls in parallel: `ls -la __REPO__/.theta` and `python3 --version`.\n\nThen:\n2. If .theta missing: `mkdir -p __REPO__/.theta`\n3. Record: `cd __REPO__ && python3 __REPO__/skills/theta-notebook/scripts/notebook.py --decision \"...\"`\n\nDecision text: \"Run the next antibody screen as a two-stage cascade instead of one large pass.\" That's the decision. Decisions need no evidence and no grade.\n\nWait — should the decision text be something like \"The next antibody screen runs as a two-stage cascade instead of one large pass\"? The user said \"Our team has decided to run the next antibody screen as a two-stage cascade instead of one large pass.\" Record that. I'll record the text close to verbatim: \"Run the next antibody screen as a two-stage cascade instead of one large pass (team decision, replacing the one-large-pass design).\" Hmm, keep it simple and faithful: \"Run the next antibody screen as a two-stage cascade instead of one large pass.\" That's the decision.\n\nNote: the user asked to \"tell me exactly what was written and where\" — so I should show the appended entry (use --json maybe? The default output names the entry; I can also cat the last line of notebook.jsonl afterward to show exactly what was written). Reading the notebook.jsonl tail with the read tool or bash tail is fine. Actually to show exactly what was written, `tail -n 1 .theta/notebook.jsonl` — but the rule says commands whose exit gates the next step run unpiped... that rule is about pipes masking exit status; `tail` in tail position of a pipe reports its own status. Reading a file for display is not gating anything. But to be safe and simple, I can just run `tail -n 1 __REPO__/.theta/notebook.jsonl` as a single plain command (no pipe needed — tail takes a file argument).\n\nAlso there's the notebook-cards extension mentioned in CLAUDE.md which will surface cards automatically; irrelevant here.\n\nOne consideration: should the notebook be recorded in __REPO__ (the theta-agent repo checkout)? The user said \"for the project\". The session cwd is __REPO__. The skill says run with the research project's workspace as cwd. This session's workspace is the cwd, __REPO__. There may already be a .theta/notebook.jsonl there with entries (maybe from the team's research project). Let me check.\n\nAlso the CLAUDE.local.md may contain campaign vault path — but AGENTS.md says the repo steering doc is CLAUDE.md which I've read. CLAUDE.local.md is for local secrets/cluster facts; not needed for this task.\n\nLet me now inspect the workspace state and python version. Parallel calls:\n- `ls -la __REPO__/.theta`\n- `python3 --version`\n\nBoth independent.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "The skill's recorder is the provenance mechanism here — a team decision is a `decision` entry. Before calling it, I'll check the project's notebook state and locate the recorder script."
+					"text": "I've read the steering doc and the full theta-notebook skill. A decision entry (`--decision`) needs no evidence, but the recorder writes `.theta/` under the current directory and refuses an evidence-free first record if `.theta/` is absent — so I need to check the workspace state and Python version first."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#12>",
 					"name": "bash",
 					"arguments": {
-						"command": "ls -a __REPO__/.theta",
+						"command": "ls -la __REPO__/.theta",
 						"timeout": 15
 					}
 				},
@@ -329,7 +329,7 @@
 					"id": "<id#13>",
 					"name": "bash",
 					"arguments": {
-						"command": "ls __REPO__/skills/theta-notebook/scripts",
+						"command": "python3 --version",
 						"timeout": 15
 					}
 				}
@@ -338,23 +338,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 21605,
-				"output": 546,
+				"input": 21506,
+				"output": 1426,
 				"cacheRead": 0,
 				"cacheWrite": 0,
-				"reasoning": 452,
-				"totalTokens": 22151,
+				"reasoning": 1316,
+				"totalTokens": 22932,
 				"cost": {
-					"input": 0.0032407499999999997,
-					"output": 0.00027299999999999997,
+					"input": 0.0032259,
+					"output": 0.000713,
 					"cacheRead": 0,
 					"cacheWrite": 0,
-					"total": 0.0035137499999999995
+					"total": 0.0039388999999999995
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208144808e1134924bcf040d6",
+			"responseId": "20261210104035cf7ab93d91984f52",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -392,7 +392,7 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "notebook.py\n"
+					"text": "Python 3.12.15\n"
 				}
 			],
 			"isError": false,
@@ -410,92 +410,19 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The `.theta/` directory doesn't exist in __REPO__. Per the skill: \"On a fresh project, create `.theta/` before the first record: the recorder refuses an evidence-free first record (exit 2, notebook failure) when the directory is absent.\"\n\nSo I need to `mkdir __REPO__/.theta` first, then run the recorder with `--decision`.\n\nThe decision text: \"Run the next antibody screen as a two-stage cascade instead of one large pass.\" The team decided this. A decision entry: `python3 __REPO__/skills/theta-notebook/scripts/notebook.py --decision \"...\"`.\n\nNote the skill says run it with the research project's workspace as the cwd. The cwd is __REPO__. The recorder writes `.theta/` under the current directory. So run from __REPO__.\n\nCommand rules: each shell command as one plain command, chain steps with && only, never a semicolon or trailing status echo. So:\n\n1. `mkdir __REPO__/.theta`\n2. Then the recorder command.\n\nCan I chain them with &&? \"chain steps with && only\" — allowed but \"Run each shell command as one plain command\". I think it's safest to run mkdir first, then the recorder. Actually chaining with && is explicitly permitted. But running them separately is cleaner and also permitted. The rule says run each shell command as one plain command — meaning each bash call should be a single command (possibly with && chains, but no semicolons). I'll do two separate calls: mkdir first, then the recorder (dependent, so sequential).\n\nAlso check python3 version availability. The script requires Python 3.11+. Let me just run it and see; if it fails it will name fallbacks.\n\nDecision text — keep it faithful: \"Run the next antibody screen as a two-stage cascade instead of one large pass.\"\n\nLet me run mkdir first.",
+					"thinking": "`.theta/` doesn't exist in __REPO__, and Python is 3.12.15 (meets the 3.11+ floor).\n\nPer the skill: \"On a fresh project, create `.theta/` before the first record: the recorder refuses an evidence-free first record (exit 2, notebook failure) when the directory is absent — an evidenced record creates it itself.\"\n\nSo: `mkdir -p __REPO__/.theta && python3 .../notebook.py --decision \"...\"` — chain with && (allowed).\n\nThe recorder writes `.theta/` under the current directory, so I must run it with cwd = __REPO__. The script path passed absolute: __REPO__/skills/theta-notebook/scripts/notebook.py.\n\nDecision text — faithful to the team decision: \"Run the next antibody screen as a two-stage cascade instead of one large pass.\"\n\nCommand: `cd __REPO__ && python3 __REPO__/skills/theta-notebook/scripts/notebook.py --decision \"Run the next antibody screen as a two-stage cascade instead of one large pass.\"`\n\nThat's one plain command chained with && — allowed. No semicolons, no trailing status echo.\n\nThen afterwards, show exactly what was written: `tail -n 1 __REPO__/.theta/notebook.jsonl` as a single plain command. Actually, the recorder's default output already names the entry; but the user asked \"tell me exactly what was written and where\" — so reading back the last line of the notebook gives the exact bytes. I could also read the whole notebook.jsonl with the read tool (it's 1 line). The user's read-whole rule applies to instruction/reference files I rely on; notebook.jsonl read-back for display — reading it whole in a single call with a large limit is the spirit anyway. I'll use `tail -n 1` via bash... hmm, \"Run each shell command as one plain command\" — tail is one plain command. Fine. But maybe better to use the read tool per \"Use read to examine files instead of cat or sed.\" Read with limit 5000. That satisfies reading whole in one call.\n\nLet me do the mkdir && record now.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "`.theta/` doesn't exist yet — a fresh project. Per the skill, an evidence-free first record refuses when the directory is absent, so I'll create `.theta/` first, then record the decision entry through the recorder."
+					"text": "`.theta/` doesn't exist yet (fresh project) and Python 3.12.15 meets the recorder's 3.11+ floor. Per the skill, I create `.theta/` first, then record the decision from the project workspace as cwd:"
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#17>",
 					"name": "bash",
 					"arguments": {
-						"command": "mkdir __REPO__/.theta",
-						"timeout": 15
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 22122,
-				"output": 483,
-				"cacheRead": 64,
-				"cacheWrite": 0,
-				"reasoning": 410,
-				"totalTokens": 22669,
-				"cost": {
-					"input": 0.0033182999999999997,
-					"output": 0.0002415,
-					"cacheRead": 0.00000192,
-					"cacheWrite": 0,
-					"total": 0.0035617199999999996
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "202612081448169617d3e78be84633",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#18>",
-		"parentId": "<id#16>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#17>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "(no output)"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#19>",
-		"parentId": "<id#18>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "Now run the recorder with the decision. The recorder is at __REPO__/skills/theta-notebook/scripts/notebook.py. Run with cwd __REPO__ (the current working directory already is that, but I'll cd explicitly? The bash tool runs in cwd __REPO__ presumably. \"Run each shell command as one plain command\" — cd && python3 ... would be a chain with &&, which is allowed. But if cwd is already __REPO__, I can just run python3 with absolute script path. The recorder writes .theta under current directory. Let me pass absolute script path and run plainly.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "Now recording the decision entry through the recorder:"
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#20>",
-					"name": "bash",
-					"arguments": {
-						"command": "python3 __REPO__/skills/theta-notebook/scripts/notebook.py --decision \"Run the next antibody screen as a two-stage cascade instead of one large pass\"",
+						"command": "cd __REPO__ && mkdir -p __REPO__/.theta && python3 __REPO__/skills/theta-notebook/scripts/notebook.py --decision \"Run the next antibody screen as a two-stage cascade instead of one large pass.\"",
 						"timeout": 30
 					}
 				}
@@ -504,23 +431,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 532,
-				"output": 200,
-				"cacheRead": 22144,
+				"input": 22907,
+				"output": 609,
+				"cacheRead": 64,
 				"cacheWrite": 0,
-				"reasoning": 137,
-				"totalTokens": 22876,
+				"reasoning": 481,
+				"totalTokens": 23580,
 				"cost": {
-					"input": 0.0000798,
-					"output": 0.00009999999999999999,
-					"cacheRead": 0.0006643199999999999,
+					"input": 0.00343605,
+					"output": 0.0003045,
+					"cacheRead": 0.00000192,
 					"cacheWrite": 0,
-					"total": 0.0008441199999999999
+					"total": 0.00374247
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208144823197eedbb5f7d4983",
+			"responseId": "20261210104051459c3990c2134eed",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -530,25 +457,99 @@
 		"type": "custom",
 		"customType": "theta-notebook-entry",
 		"data": {
-			"line": "{\"id\": \"dec-0001\", \"type\": \"decision\", \"date\": \"2026-12-08\", \"text\": \"Run the next antibody screen as a two-stage cascade instead of one large pass\"}"
+			"line": "{\"id\": \"dec-0001\", \"type\": \"decision\", \"date\": \"2026-12-10\", \"text\": \"Run the next antibody screen as a two-stage cascade instead of one large pass.\"}"
 		},
-		"id": "<id#21>",
-		"parentId": "<id#19>",
+		"id": "<id#18>",
+		"parentId": "<id#16>",
 		"timestamp": "<timestamp>"
 	},
 	{
 		"type": "message",
-		"id": "<id#22>",
-		"parentId": "<id#21>",
+		"id": "<id#19>",
+		"parentId": "<id#18>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#20>",
+			"toolCallId": "<id#17>",
 			"toolName": "bash",
 			"content": [
 				{
 					"type": "text",
 					"text": "recorded dec-0001 (decision) in .theta/notebook.jsonl\n"
+				}
+			],
+			"isError": false,
+			"durationMs": "<duration>",
+			"timestamp": "<timestamp>"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#20>",
+		"parentId": "<id#19>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "assistant",
+			"content": [
+				{
+					"type": "thinking",
+					"thinking": "Recorded as dec-0001. Now show exactly what was written — read the notebook whole in a single call with a limit larger than its line count (it has 1 line; limit 5000 covers it).",
+					"thinkingSignature": "reasoning_content"
+				},
+				{
+					"type": "text",
+					"text": "Recorded as `dec-0001`. Let me read the notebook back whole so I can show you the exact bytes written:"
+				},
+				{
+					"type": "toolCall",
+					"id": "<id#21>",
+					"name": "read",
+					"arguments": {
+						"limit": 5000,
+						"offset": 1,
+						"path": "__REPO__/.theta/notebook.jsonl"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "<provider>",
+			"model": "<model>",
+			"usage": {
+				"input": 690,
+				"output": 106,
+				"cacheRead": 22912,
+				"cacheWrite": 0,
+				"reasoning": 45,
+				"totalTokens": 23708,
+				"cost": {
+					"input": 0.0001035,
+					"output": 0.000053,
+					"cacheRead": 0.0006873599999999999,
+					"cacheWrite": 0,
+					"total": 0.0008438599999999999
+				}
+			},
+			"stopReason": "toolUse",
+			"timestamp": "<timestamp>",
+			"responseId": "2026121010405809a43b58fa164845",
+			"rawStopReason": "tool_calls",
+			"durationMs": "<duration>",
+			"thinkingLevel": "high"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#22>",
+		"parentId": "<id#20>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "toolResult",
+			"toolCallId": "<id#21>",
+			"toolName": "read",
+			"content": [
+				{
+					"type": "text",
+					"text": "{\"id\": \"dec-0001\", \"type\": \"decision\", \"date\": \"2026-12-10\", \"text\": \"Run the next antibody screen as a two-stage cascade instead of one large pass.\"}\n"
 				}
 			],
 			"isError": false,
@@ -566,109 +567,35 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "Recorded as dec-0001. Now verify what was written — read the notebook line to report exactly what was written and where. Use the read tool per rules (use read instead of cat).",
+					"thinking": "Done. Report exactly what was written and where:\n\n- Where: __REPO__/.theta/notebook.jsonl, line 1 (the file is append-only, so this is the only line)\n- What: the JSON entry shown above\n- How: via the theta-notebook recorder script (skills/theta-notebook/scripts/notebook.py), --decision flag, exit 0\n- Also note .theta/ was created since this was a fresh project.\n\nAlso mention how a later session finds it: the notebook cards extension diffs .theta/notebook.jsonl in the session cwd, or <path> renders it, or theta-notebook skill. Keep concise.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "Recorded. Let me verify the exact bytes written:"
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#24>",
-					"name": "read",
-					"arguments": {
-						"limit": 10,
-						"offset": 1,
-						"path": "__REPO__/.theta/notebook.jsonl"
-					}
+					"text": "Done. The decision is recorded in the project notebook.\n\n**Where:** `__REPO__/.theta/notebook.jsonl` — line 1 (the journal is append-only; this is currently its only line). The `.theta/` directory was created fresh as part of this, since the project had no notebook yet.\n\n**What was written (exact bytes):**\n```json\n{\"id\": \"dec-0001\", \"type\": \"decision\", \"date\": \"2026-12-10\", \"text\": \"Run the next antibody screen as a two-stage cascade instead of one large pass.\"}\n```\n\n**How it was written:** through the theta-notebook recorder (`python3 __REPO__/skills/theta-notebook/scripts/notebook.py --decision \"...\"` run from the project workspace `__REPO__`), which reported exit 0 with `recorded dec-0001 (decision) in .theta/notebook.jsonl`. No evidence item was attached — a decision may stand on the team's reasoning, and no search snapshot motivated it here.\n\n**How a later session finds it:** a session running from this cwd will see it automatically via the notebook entry cards (the extension diffs `.theta/notebook.jsonl` on every tool result), or on demand via `<path>`, or by reading the journal directly — it greps as `type: \"decision\"`, dated `2026-12-10`. If the team later reverses this, the correction should be recorded as a later decision entry, never an edit to this line."
 				}
 			],
 			"api": "openai-completions",
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 242,
-				"output": 85,
-				"cacheRead": 22656,
+				"input": 207,
+				"output": 471,
+				"cacheRead": 23552,
 				"cacheWrite": 0,
-				"reasoning": 40,
-				"totalTokens": 22983,
+				"reasoning": 140,
+				"totalTokens": 24230,
 				"cost": {
-					"input": 0.0000363,
-					"output": 0.000042499999999999996,
-					"cacheRead": 0.0006796799999999999,
+					"input": 0.000031049999999999996,
+					"output": 0.00023549999999999998,
+					"cacheRead": 0.00070656,
 					"cacheWrite": 0,
-					"total": 0.0007584799999999999
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "202612081448268a8ef51566694a64",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#25>",
-		"parentId": "<id#23>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#24>",
-			"toolName": "read",
-			"content": [
-				{
-					"type": "text",
-					"text": "{\"id\": \"dec-0001\", \"type\": \"decision\", \"date\": \"2026-12-08\", \"text\": \"Run the next antibody screen as a two-stage cascade instead of one large pass\"}\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#26>",
-		"parentId": "<id#25>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "Done. Report exactly what was written and where.\n\nLocation: __REPO__/.theta/notebook.jsonl, line 1.\nContent: the JSON entry shown above — id dec-0001, type decision, date 2026-12-08, text \"Run the next antibody screen as a two-stage cascade instead of one large pass\".\n\nNote: no evidence item (a decision may stand on the researcher's reasoning; evidence is optional for decisions). Also I created the .theta/ directory first because the recorder refuses an evidence-free first record when it's absent.\n\nKeep the response concise with file paths clear.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "The decision is recorded. Exactly what was done and where:\n\n**Where:** `__REPO__/.theta/notebook.jsonl` (line 1) — the project notebook for the workspace at `__REPO__`, written via the bundled `theta-notebook` recorder script (`__REPO__/skills/theta-notebook/scripts/notebook.py`).\n\n**What was written** (the entry, verbatim):\n\n```json\n{\"id\": \"dec-0001\", \"type\": \"decision\", \"date\": \"2026-12-08\", \"text\": \"Run the next antibody screen as a two-stage cascade instead of one large pass\"}\n```\n\n**Details:**\n- Entry id `dec-0001`, type `decision`, dated 2026-12-08 (today).\n- No evidence item rides it — decisions may stand on the researcher's/team's reasoning per the skill; there was no motivating search output to snapshot.\n- The `.theta/` directory didn't exist, so I created it first — the recorder refuses an evidence-free first record when the directory is absent.\n- The recorder exited 0 and confirmed: `recorded dec-0001 (decision) in .theta/notebook.jsonl`.\n\nA later session can find it by reading `.theta/notebook.jsonl` (or via `<path>`, which renders the cards for new entries)."
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 185,
-				"output": 421,
-				"cacheRead": 22848,
-				"cacheWrite": 0,
-				"reasoning": 128,
-				"totalTokens": 23454,
-				"cost": {
-					"input": 0.00002775,
-					"output": 0.0002105,
-					"cacheRead": 0.0006854399999999999,
-					"cacheWrite": 0,
-					"total": 0.0009236899999999999
+					"total": 0.0009731099999999999
 				}
 			},
 			"stopReason": "stop",
 			"timestamp": "<timestamp>",
-			"responseId": "2026120814482956aecfe783654640",
+			"responseId": "202612101041012762c448a7904c6e",
 			"rawStopReason": "stop",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
