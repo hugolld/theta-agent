@@ -8,7 +8,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
  * owner-reviewed prose (settled 2026-11-19, the workbench line
  * re-reviewed 2026-11-21, the M8 beat and the M9 beat re-approved
  * 2026-12-10 under #253, every line vault-grounded):
- * no calendar dates — qualitative status only — future-only, milestone
+ * no calendar dates — qualitative status only, milestone
  * tags on the milestone beats, the cloud beat a study with its explicit
  * no-commitment line, packaging framed as researcher benefit. Static
  * bytes: no file reads, no dynamic state — the reviewed words are the

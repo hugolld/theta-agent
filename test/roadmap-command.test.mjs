@@ -23,8 +23,8 @@ const { default: registerRoadmapCommand, roadmapCard, ROADMAP_COMMAND_NAME } = a
 // line re-reviewed 2026-11-21 (issue #198), the M8 beat rewritten to
 // shipped fact and the M9 beat added on the owner's 2026-12-10
 // approval (issue #253): every line vault-grounded, no calendar dates,
-// future-only — the bytes this suite freezes against the source's
-// mapping.
+// qualitative status only — the bytes this suite freezes against the
+// source's mapping.
 const REVIEWED_CARD = [
 	"Theta - the road ahead",
 	"",
