@@ -8,7 +8,7 @@
 
 ## Status
 
-**Very early development (0.7.0).** The architecture, skill-selection plan, and
+**Very early development (0.8.0).** The architecture, skill-selection plan, and
 milestones are being designed in the open. M1 through M6 are built: the `theta`
 launcher plus the Tier-1 research-loop skill library — K-Dense skills vendored
 verbatim plus the self-authored `theta-research-loop` orchestrator (see
@@ -38,6 +38,9 @@ Tier-3 domain packs at `pool/`, vendored verbatim and loaded per research
 project through a keyed, gated loader, and the M7a demo slice shipped the
 demo surfaces — the notebook entry cards, the `/notebook` and `/roadmap`
 commands, the `/demo-lit-triage` prompt template, and the Theta theme.
+M8 packaged the shipped npm form: the Homebrew tap, the deb and AUR
+packaging, and Windows support — the CI leg, the Windows launcher, and
+the doctrine pass.
 The milestones below continue from there.
 
 ## What Theta will be
@@ -70,19 +73,31 @@ engine — on macOS, Linux, and Windows (the Windows launcher landed in M8).
 - [x] M5 — safety gates + containerized execution
 - [x] M6 — eval suite (MCP client is built into pi)
 - [ ] M7 — standalone `theta` shell on pi's headless core (macOS/Linux)
-- [ ] M8 — installers & release channel: Homebrew, deb/AUR, Windows
+- [x] M8 — installers & release channel: Homebrew, deb/AUR, Windows
 
 ## Install
 
 ```sh
-pi install npm:theta-agent@0.7.0
+pi install npm:theta-agent@0.8.0
 ```
 
-Requires theta-agent ≥ 0.7.0 on the registry — 0.3.0 and earlier predate the
+Requires theta-agent ≥ 0.8.0 on the registry — 0.3.0 and earlier predate the
 compute gateway, 0.4.0 predates the M5 safety gates, 0.5.0 predates the eval
-suite, 0.6.0 predates the HEBMU-first compute path, and a version-pinned
-install fails loudly until 0.7.0 is visible. If the registry is not there
-yet, run Theta from a checkout instead — see [Try it](#try-it).
+suite, 0.6.0 predates the HEBMU-first compute path, 0.7.0 predates the M8
+install channels, and a version-pinned install fails loudly until 0.8.0 is
+visible. If the registry is not there yet, run Theta from a checkout instead —
+see [Try it](#try-it).
+
+Other channels install the same shipped npm form:
+
+- **Homebrew** (macOS): `brew install hugolld/theta/theta`
+- **deb** (Debian/Ubuntu): download `theta-agent_0.8.0_all.deb` from the
+  [releases page](https://github.com/hugolld/theta-agent/releases) and run
+  `apt install ./theta-agent_0.8.0_all.deb`. The deb needs `nodejs (>= 22.19)`;
+  stock Debian and Ubuntu repos ship older Node, so install Node 22 from
+  NodeSource first.
+- **AUR** (Arch): build `packaging/arch/PKGBUILD` from this repository with
+  `makepkg -si`.
 
 ## Try it
 
@@ -102,14 +117,14 @@ from a checkout you can also name another directory with
 this way). Theta targets pi ≥ 1.4.0; if the launcher reports
 `pi not found`, install pi with the command above and retry.
 
-Once theta-agent ≥ 0.7.0 is on the registry (0.3.0 and earlier predate
+Once theta-agent ≥ 0.8.0 is on the registry (0.3.0 and earlier predate
 the compute gateway, 0.4.0 predates the M5 safety gates, 0.5.0
-predates the eval suite, and 0.6.0 predates the HEBMU-first compute
-path — until 0.7.0 is visible, stay on the checkout path above), the
-installed form is:
+predates the eval suite, 0.6.0 predates the HEBMU-first compute path,
+and 0.7.0 predates the M8 install channels — until 0.8.0 is visible,
+stay on the checkout path above), the installed form is:
 
 ```sh
-npm i -g theta-agent@0.7.0
+npm i -g theta-agent@0.8.0
 theta
 ```
 

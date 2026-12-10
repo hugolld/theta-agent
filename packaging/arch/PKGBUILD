@@ -11,7 +11,7 @@
 # untouched: the launcher resolves the package root from its own location
 # and spawns `pi` by name.
 pkgname=theta-agent
-pkgver=0.7.0
+pkgver=0.8.0
 pkgrel=1
 pkgdesc="Theta - a science co-researcher agent for the pi coding agent harness"
 arch=('any')
@@ -21,7 +21,7 @@ depends=('nodejs>=22.19')
 optdepends=('python>=3.11: the fixed scripts of the compute skills')
 makedepends=('npm')
 source=("$pkgname-$pkgver.tgz::https://registry.npmjs.org/theta-agent/-/theta-agent-$pkgver.tgz")
-sha256sums=('ec13c9d1820ab289daed2cbf949263607b924a61714db7f1c15c8b9d8995fa39')
+sha256sums=('83317bee194c7f9acc2bc7ff508c9fb7e70e6e6259a413c356bb60e3de2f45c3')
 
 package() {
   npm install --prefix "$pkgdir/usr/lib/theta-agent" \
