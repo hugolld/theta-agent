@@ -74,6 +74,7 @@ engine — on macOS, Linux, and Windows (the Windows launcher landed in M8).
 - [x] M6 — eval suite (MCP client is built into pi)
 - [ ] M7 — standalone `theta` shell on pi's headless core (macOS/Linux)
 - [x] M8 — installers & release channel: Homebrew, deb/AUR, Windows
+- [ ] M9 — science delivery: first real research run (RNA-seq differential expression)
 
 ## Install
 
@@ -83,10 +84,10 @@ pi install npm:theta-agent@0.8.0
 
 Requires theta-agent ≥ 0.8.0 on the registry — 0.3.0 and earlier predate the
 compute gateway, 0.4.0 predates the M5 safety gates, 0.5.0 predates the eval
-suite, 0.6.0 predates the HEBMU-first compute path, 0.7.0 predates the M8
-install channels, and a version-pinned install fails loudly until 0.8.0 is
-visible. If the registry is not there yet, run Theta from a checkout instead —
-see [Try it](#try-it).
+suite, 0.6.0 predates the HEBMU-first compute path, and 0.7.0 predates the
+M8 install channels. 0.8.0 is that floor, and it is published, so the
+pinned install above works as written. To run from a checkout instead, see
+[Try it](#try-it).
 
 Other channels install the same shipped npm form:
 
@@ -117,11 +118,10 @@ from a checkout you can also name another directory with
 this way). Theta targets pi ≥ 1.4.0; if the launcher reports
 `pi not found`, install pi with the command above and retry.
 
-Once theta-agent ≥ 0.8.0 is on the registry (0.3.0 and earlier predate
-the compute gateway, 0.4.0 predates the M5 safety gates, 0.5.0
-predates the eval suite, 0.6.0 predates the HEBMU-first compute path,
-and 0.7.0 predates the M8 install channels — until 0.8.0 is visible,
-stay on the checkout path above), the installed form is:
+0.8.0 is on the registry (0.3.0 and earlier predate the compute
+gateway, 0.4.0 predates the M5 safety gates, 0.5.0 predates the eval
+suite, 0.6.0 predates the HEBMU-first compute path, and 0.7.0 predates
+the M8 install channels), so the installed form is:
 
 ```sh
 npm i -g theta-agent@0.8.0
