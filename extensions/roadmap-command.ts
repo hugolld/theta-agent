@@ -6,7 +6,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
  * docs/agents/demo.md): the future-plans card drawn on demand — the
  * seminar script's step 5, the demo's closing beat. The card is the
  * owner-reviewed prose (settled 2026-11-19, the workbench line
- * re-reviewed 2026-11-21, every line vault-grounded):
+ * re-reviewed 2026-11-21, the M8 beat and the M9 beat re-approved
+ * 2026-12-10 under #253, every line vault-grounded):
  * no calendar dates — qualitative status only — future-only, milestone
  * tags on the milestone beats, the cloud beat a study with its explicit
  * no-commitment line, packaging framed as researcher benefit. Static
@@ -37,7 +38,7 @@ interface RoadmapBeat {
 	lines: string[];
 }
 
-/** The reviewed card's three beats, in review order. */
+/** The reviewed card's four beats, in review order. */
 const ROADMAP_BEATS: RoadmapBeat[] = [
 	{
 		title: "Web workbench (M7b)",
@@ -59,7 +60,15 @@ const ROADMAP_BEATS: RoadmapBeat[] = [
 		title: "Packaging (M8)",
 		lines: [
 			"One-command install on the lab's own machines,",
-			"with Windows support after that.",
+			"shipped - Homebrew, deb, AUR, and Windows.",
+		],
+	},
+	{
+		title: "Science delivery (M9)",
+		lines: [
+			"The first real research run through the full loop,",
+			"from question to evidence report.",
+			"Under way.",
 		],
 	},
 ];
@@ -99,7 +108,8 @@ export function roadmapCard(): string[] {
 
 export default function registerRoadmapCommand(pi: Pick<ExtensionAPI, "registerCommand">): void {
 	pi.registerCommand(ROADMAP_COMMAND_NAME, {
-		description: "Show the road ahead: the web workbench, the cloud deployment study, packaging",
+		description:
+			"Show the road ahead: the web workbench, the cloud deployment study, packaging, science delivery",
 		handler: async (_args, ctx) => {
 			if (ctx.mode === "tui") {
 				await ctx.ui.custom((_tui, theme, keybindings, done) => {
