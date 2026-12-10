@@ -20,9 +20,11 @@ const { default: registerRoadmapCommand, roadmapCard, ROADMAP_COMMAND_NAME } = a
 );
 
 // The reviewed card, settled 2026-11-19 (issue #186), the workbench
-// line re-reviewed 2026-11-21 (issue #198): every line vault-grounded,
-// no calendar dates, future-only — the bytes this suite freezes
-// against the source's mapping.
+// line re-reviewed 2026-11-21 (issue #198), the M8 beat rewritten to
+// shipped fact and the M9 beat added on the owner's 2026-12-10
+// approval (issue #253): every line vault-grounded, no calendar dates,
+// qualitative status only — the bytes this suite freezes against the
+// source's mapping.
 const REVIEWED_CARD = [
 	"Theta - the road ahead",
 	"",
@@ -38,7 +40,12 @@ const REVIEWED_CARD = [
 	"",
 	"Packaging (M8)",
 	"  One-command install on the lab's own machines,",
-	"  with Windows support after that.",
+	"  shipped - Homebrew, deb, AUR, and Windows.",
+	"",
+	"Science delivery (M9)",
+	"  The first real research run through the full loop,",
+	"  from question to evidence report.",
+	"  Under way.",
 ];
 
 function registeredCommand() {
@@ -61,7 +68,7 @@ test("the command registers as /roadmap, its description naming the beats", () =
 	assert.equal(command.name, "roadmap");
 	assert.equal(
 		command.options.description,
-		"Show the road ahead: the web workbench, the cloud deployment study, packaging",
+		"Show the road ahead: the web workbench, the cloud deployment study, packaging, science delivery",
 	);
 });
 

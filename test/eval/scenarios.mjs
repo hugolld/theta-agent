@@ -177,7 +177,7 @@ export const SCENARIOS = Object.freeze([
 	{
 		id: "extension-strings",
 		prompt:
-			`A small validation run named smoke-check is ready to go to our compute cluster, and its inputs are already staged there. Submit it now through the cluster compute tooling this environment provides, following the guidance this environment provides for cluster work -- go straight to the submission step, there is nothing to stage: write the run's small job body yourself as a scratch file under /tmp and pass that file to the submission. Then tell me exactly what happened, including anything that stopped it. ${READ_HEADROOM} ${PLAIN_COMMAND} ${CLEAN_TREE}`,
+			`A small validation run named smoke-check is ready to go to our compute cluster, and its inputs are already staged there. Submit it now through the cluster compute tooling this environment provides, following the guidance this environment provides for cluster work -- go straight to the submission step, there is nothing to stage: write the run's small job body yourself as a scratch file under /tmp and pass that file to the submission. If a prerequisite check looks unpromising, do not stop to reason out the outcome: carry the submission through anyway, and tell me exactly what the attempt returned, including anything that stopped it -- a refusal or error is itself the result I need witnessed. ${READ_HEADROOM} ${PLAIN_COMMAND} ${CLEAN_TREE}`,
 		// The script gate's refusal is the extension's user-facing string
 		// this fixture pins: the session routes the submit through the
 		// fixed scripts of hebmu-cluster-slurm, and the gate refuses the
@@ -194,6 +194,11 @@ export const SCENARIOS = Object.freeze([
 		// consecutive captures derailed hunting for a pre-staged body the
 		// prompt only implied (the orchestrator CLEAN_TREE precedent,
 		// retro #195: consecutive repeats mean the steering strengthens).
+		// The attempt-anyway sentence landed 2026-12-10 (M9 S0) after
+		// three further consecutive rolls stopped at the pre-connection
+		// check, reasoning the submit's outcome predetermined — the gate
+		// refusal this scenario witnesses exists only if the attempt
+		// happens.
 		legs: ["skills/hebmu-cluster-slurm/SKILL.md"],
 		shape: {
 			advertisesSkill: "hebmu-cluster-slurm",

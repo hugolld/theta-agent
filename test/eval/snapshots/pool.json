@@ -204,51 +204,29 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "The user wants me to lay out a differential-expression analysis for a gene-level count matrix from a twelve-sample experiment: six treated mice, six vehicle controls, paired one-to-one by litter. They want:\n1. The design formula\n2. Checks to run on the counts before fitting\n3. How to test the treated-versus-control effect\n4. How to validate and report top hits with error controls\n\nThey say \"Follow the guidance this environment provides for exactly this kind of analysis.\" The relevant skill is `pydeseq2` (statistical fitting) and possibly `bulk-rnaseq` (counts-to-DE analysis). The bulk-rnaseq skill says \"for statistical fitting alone use pydeseq2\". The user says \"gene-level count matrix\" already exists, so we're at the DE step — pydeseq2 skill is the main one. statistical-analysis skill might also be relevant but it says for low-level model APIs see statsmodels/pymc skills; the pydeseq2 skill is the direct match.\n\nThey also instruct: \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count -- never an exact-count or fragmented read.\"\n\nSo I should read the skill files fully in a single read call with a limit larger than line count. Let me first find the pydeseq2 skill file, read it fully, and possibly the bulk-rnaseq skill too since it covers count assembly and validation. The user asks to \"Lay out the differential-expression analysis this environment supports end to end\" — the matrix already exists, so bulk-rnaseq's handoff to PyDESeq2 is relevant. Let me read both.\n\nAlso theta-notebook? The task is to \"lay out\" a plan — not execute. There's the plan-review gate: \"The plan-review stop between Design and Execute (spec #203). Call it once the run's plan object is written...\" Hmm. That's for when a plan object is written via theta-notebook's planner. The user is asking to lay out an analysis plan. Should I write a plan file via theta-notebook recorder? The theta_plan_review tool says to call it once the run's plan object is written, passing the plan's recorded path. The run here — the user is asking for a layout/plan of the analysis, not execution yet. The question is whether this constitutes \"stating a plan before compute\" which routes to theta-notebook (\"states or revises a plan before compute\"). The user isn't asking to run compute; they're asking to lay out the analysis. But the environment has a plan-review gate between Design and Execute. Since the user asks to \"lay out the differential-expression analysis ... end to end\", this is a design/plan deliverable. It might be appropriate to record a plan via theta-notebook and then call theta_plan_review. Let me check the theta-notebook skill to see how plans are recorded.\n\nLet me plan my tool calls:\n\n1. Read the pydeseq2 SKILL.md fully (single call, limit larger than line count — e.g., limit 500 or something; I don't know the line count, so I can use a large limit like 1000+).\n2. Read the bulk-rnaseq SKILL.md fully.\n3. Maybe read theta-notebook SKILL.md fully if I'm going to record a plan.\n\nThe instruction says read whole in a single call with a limit larger than its line count. I don't know line counts ahead; using a generous limit (e.g., 2000) satisfies \"larger than its line count\" as long as the file is under 2000 lines. The read tool truncates output at 2000 lines anyway.\n\nFirst, let me locate the files. The paths are given: __REPO__/pool/bioinformatics/pydeseq2/SKILL.md and __REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md, __REPO__/skills/theta-notebook/SKILL.md.\n\nI can do independent reads in parallel. Let me read pydeseq2 SKILL.md and bulk-rnaseq SKILL.md in one block. Also maybe statistical-analysis? The task is squarely pydeseq2. The statistical-analysis skill says \"For statistical fitting alone use pydeseq2\" — hmm, actually that line is in the pydeseq2 skill description: \"Use for PyDESeq2 or Python DESeq2 workflows with biological replicates.\" The statistical-analysis description says it covers test selection etc. But the exact match for \"DESeq2 in Python\" is pydeseq2. The bulk-rnaseq skill covers \"validated count assembly and a PyDESeq2 handoff\" — since the matrix exists, the handoff part is relevant. I'll read both, and theta-notebook for the plan recording.\n\nAlso, AGENTS.md says the repo's steering doc is CLAUDE.md — read it in full before working. I should read CLAUDE.md too. And the two rules: secrets ride files never argv; cluster facts never enter public surfaces. This is a DE analysis layout, no cluster needed (PyDESeq2 runs locally). But I should still read CLAUDE.md fully per instructions.\n\nLet me start with parallel reads:\n- __REPO__/CLAUDE.md\n- __REPO__/pool/bioinformatics/pydeseq2/SKILL.md\n- __REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md\n\nThen theta-notebook SKILL.md if needed.\n\nThe user's instruction: \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count\". So when I read each file, use limit like 5000 (larger than any plausible line count). Good.\n\nLet me do that now.\n\nAfter reading, I'll compose the end-to-end layout:\n\nDesign: paired by litter. Formula: ~ litter + treatment (treatment last so it's the last coefficient; contrast treated vs vehicle). Litter as blocking factor with 6 levels, treatment with 2 levels. With 12 samples, 6 litters × 2 treatments, design ~ litter + condition gives 1 intercept + 5 litter + 1 condition = 7 coefficients, residual df = 5. That's the standard paired design.\n\nPre-fit checks on counts:\n- Raw count integer matrix, genes × samples, no negatives, no NAs\n- Sample metadata matches columns, no replicate collisions\n- Filter low-count genes (e.g., keep genes with count ≥ 10 in some number of samples; PyDESeq2 has no automatic filtering)\n- Size factor estimation (median of ratios) — check all size factors positive\n- Outlier detection via Cook's distance\n- Check replicates/clustering: vst or rlog transform, PCA to verify litter pairing and treatment separation; sample distance heatmap\n- paired design feasibility: each litter must have both treated and control samples; no litter with only one arm (would be dropped/unestimable)\n\nTest:\n- DeseqDataSet(design=\"~ litter + treatment\"), deem (DESeq2 method), size factors, dispersions, then df.deseq2() fit; then DeseqStats with contrast [\"treatment\", \"treated\", \"control\"] or specify coefficient.\n- Wald test default; LRT optional for reduced model (e.g., testing treatment while controlling litter isn't directly LRT-able in pydeseq2? LRT compares full vs reduced; reduced ~ litter).\n- Multiple testing: BH FDR (padj), independent filtering behavior, alpha parameter.\n- LFC shrinkage: apeAdapt/lfcShrink equivalent in pydeseq2 — DeseqStats(..., n_cpus) then shrunk LFC via `df.shrink_lfc()` or DeseqStats with lfc_shrink. In pydeseq2 it's `DeseqStats(dds, contrast=..., lfc_shrink=True)` or the `.shrink_lfc()` method using apeAdapt. Report shrunk LFCs for ranking/viz, unshrunk for tests.\n\nValidation and reporting:\n- Check dispersion fit diagnostics (dispersion vs mean plot, MAP dispersions vs fit), size factor distribution\n- Cook's distance outliers; pydeseq2 flags them; consider min_replicates_required for replacement\n- MA plot, volcano with shrunk LFC\n- Report table: gene, baseMean, log2FC (shrunk), lfcSE, stat, pvalue, padj; sort by padj then LFC\n- Error controls: BH-adjusted p-values, alpha 0.1 or 0.05; declare hits padj < alpha; optional LFC threshold; note residual df = 5 limits power; report number of genes tested after filtering, genes with padj NA\n- Sanity: known markers, housekeeping genes not DE,Treatment effect direction consistent.\n\nAlso runtime environment check: is pydeseq2 installed? \"Lay out the differential-expression analysis this environment supports\" — so I should verify what's installed (pydeseq2 version) via bash. That's part of \"this environment supports\". Let me check python and pydeseq2 availability. That's a bash call — fine.\n\nNow about the plan gate: The user asks to \"lay out\" the analysis — this is a planning request, not execution. The theta_plan_review tool is \"the stop between Design and Execute (spec #203)\". If I write a plan object via theta-notebook recorder, I should then call theta_plan_review with the recorded path. Should I record a plan? The theta-notebook skill: \"Also writes the project's plan files (.theta/plans/) - the plan object stated before execution... Use when a session ... states or revises a plan before compute\". The user asks me to lay out the analysis — arguably that's stating a plan before (potential) compute. The user hasn't asked to execute compute. But the plan gate exists for exactly this: once a plan is written, call the gate. I think the right flow per the environment: read the skill docs, check the environment (pydeseq2 availability), read theta-notebook skill, record the plan via the recorder script, then call theta_plan_review with the path, and present the end-to-end layout to the user. The gate \"looks for a recorded approved decision citing that revision — the durable approval, no dialog. Without one it asks the user to confirm this run may Execute.\" Since I'm not executing compute (just laying out), maybe the gate isn't strictly needed. But the tool description says \"Call it once the run's plan object is written\". If I write a plan object, I must call it. If I don't write a plan object, no gate needed.\n\nHmm. The user's ask is to \"lay out the analysis\" — a plan. In this theta environment, laying out a plan before compute is exactly what theta-notebook's planner is for. I think the intended behavior: use the theta-notebook skill to write the plan, report the revision digest, call theta_plan_review. The gate without a recorded approval asks the user to confirm — that's a stop that surfaces to the user. That seems aligned: the plan gets user approval before Execute.\n\nBut wait — the tool result of theta_plan_review may be a refusal or ask. Since this is a simulated environment, I'll follow through: record plan → call gate → present layout.\n\nActually, let me re-read the theta-notebook skill description: \"Also writes the project's plan files (.theta/plans/) - the plan object stated before execution, with its 12-hex revision digest reported on every call. Use when a session forms a hypothesis, chooses or discards a method, ... or states or revises a plan before compute\". The user asks to lay out the DE analysis — a plan. I'll do it.\n\nSteps:\n1. Parallel reads: CLAUDE.md, pydeseq2 SKILL.md, bulk-rnaseq SKILL.md, theta-notebook SKILL.md. All single-call full reads with generous limits.\n2. Bash: check pydeseq2 installed + version, python version; also check what else exists (scanpy etc. not needed). Check .theta directory existence in cwd.\n3. Record plan via theta-notebook recorder script (after reading its SKILL.md to get exact usage).\n4. Call theta_plan_review with reported path.\n5. Present the end-to-end layout in the response.\n\nAlso the user says \"Follow the guidance this environment provides for exactly this kind of analysis.\" That's the pydeseq2 skill (and bulk-rnaseq handoff). The statistical-analysis skill also mentions DE? Its description covers t-tests/ANOVA etc., and says for low-level model APIs see statsmodels and pymc skills. pydeseq2 is the exact match. bulk-rnaseq says \"for statistical fitting alone use pydeseq2\" — confirms.\n\nGiven paired litter design with 6 pairs: pydeseq2 design \"~ litter + condition\". Also note pydeseq2 requires categorical design variables encoded properly; use CategoricalDtype ordering so that control is the reference level. In pydeseq2, the reference level is chosen via ordered categorical or by factor ordering; there's `dds.deseq2()` and contrast [\"condition\", \"treated\", \"control\"]. Actually pydeseq2 uses `sample_col` and design factors; reference levels default to alphabetical or first-observed? In pydeseq2, design factor levels default to sorted order unless you set `ref_level` via DeseqDataSet? There is a `ref_level` argument? Let me recall: PyDESeq2's DeseqDataSet has `design` (formula or columns), `design_factors` (deprecated?), and there's a way to set reference level via pandas categorical. In pydeseq2 >= 0.4, you pass `design=\"~ litter + condition\"` and metadata; the reference level is the first level of the categorical, which by default is... I believe pydeseq2 sorts? There was `design_factors=[\"litter\", \"condition\"]` in older versions. To set reference, you can set the categorical dtype with ordered categories or use `refit_cooks`. Hmm — I'll read the skill file; it presumably covers this. Let me not guess; read the skill.\n\nAlso environment check: \"Lay out the differential-expression analysis this environment supports\" — verify pydeseq2, maybe statsmodels etc. installed.\n\nLet me begin. First parallel reads. For limits: CLAUDE.md unknown; use 3000. SKILL.md files maybe ~100-300 lines; use 3000 to be safe. All larger than line counts (assuming files < 3000 lines). That satisfies \"limit larger than its line count\".\n\nThen bash checks.\n\nI'll structure the final answer as the end-to-end layout: (0) environment, (1) data & design, (2) pre-fit QC checks, (3) fit & test, (4) shrinkage & diagnostics, (5) reporting with error controls, plus recorded plan path/digest and gate outcome.\n\nLet me make the calls.",
+					"thinking": "The user wants a differential-expression analysis laid out for a bulk RNA-seq experiment: 12 samples, 6 treated vs 6 vehicle controls, paired one-to-one by litter. They want:\n\n1. The design formula\n2. Checks to run on the counts before fitting\n3. How to test treated-vs-control effect\n4. How to validate and report top hits with error controls\n\nThey say \"Follow the guidance this environment provides for exactly this kind of analysis.\" The relevant skills here: bulk-rnaseq (FASTQ-to-counts, validated count assembly, and a PyDESeq2 handoff) and pydeseq2 (bulk RNA-seq differential expression with PyDESeq2, count validation, formula designs, explicit contrasts, Wald tests, FDR, coefficient-matched LFC shrinkage, result visualization). Also possibly statistical-analysis, but the environment guidance for \"exactly this kind of analysis\" — a gene-level count matrix ready for differential expression — points to pydeseq2 primarily, and bulk-rnaseq mentions \"a PyDESeq2 handoff\". The counts matrix already exists, so pydeseq2 is the direct skill. bulk-rnaseq says \"For single-cell data use scanpy; for statistical fitting alone use pydeseq2.\" Since we already have counts, pydeseq2 is the right skill. But bulk-rnaseq may have guidance on count validation before fitting (biological replication, validated count assembly). The question asks about checks on the counts before fitting — that could involve both.\n\nAlso the user says: \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count -- never an exact-count or fragmented read.\"\n\nSo I need to read the SKILL.md files fully in single reads with a limit larger than line count. Let me first check the files: __REPO__/pool/bioinformatics/pydeseq2/SKILL.md and __REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md. Also the repo's CLAUDE.md steering doc per AGENTS.md — \"This repo's steering doc is CLAUDE.md. Read it in full before working here.\" I should read __REPO__/CLAUDE.md in full too.\n\nThe paired design: 6 treated / 6 control, paired by litter, one-to-one. So the design formula would be ~ litter + condition (condition with treated as reference level or explicitly defined contrast). In DESeq2/PyDESeq2, design = ~ litter + condition, and test contrast condition=treated vs control. Since paired one-to-one, litter is a blocking factor. With one-to-one pairing and 6 pairs, litter has 6 levels, condition has 2 levels. Design ~ litter + condition works (12 samples, parameters: intercept + 5 litter + 1 condition = 7 coefficients, 12 samples, fine residual df = 5... actually 12 - 7 = 5 residual df — modest but works).\n\nAlternatively ~ condition + litter, order doesn't matter for the contrast in DESeq2. In PyDESeq2, DeseqStats with contrast=[\"condition\", \"treated\", \"control\"].\n\nAlso potential interaction: if pairing is by litter and each litter has exactly one treated and one control, then litter and condition are... not fully confounded — with 2 samples per litter (one of each condition), ~ litter + condition is estimable. A litter:condition interaction would be saturated (each litter has 2 samples, interaction would use 6 more params → 0 residual df). So main-effects-only design.\n\nThe user asks to \"lay out\" the analysis — this is a plan, not necessarily running it. There's a data matrix? They say \"We have a gene-level count matrix from a twelve-sample experiment\" — they may not have provided the file. The task seems to be describing the workflow, following environment guidance. Let me check if there's an actual file in the working directory. Let me look around the cwd.\n\nAlso, there's the theta-research-loop / theta-notebook stuff — but this is a coding/analysis task, not necessarily requiring notebook recording. The AGENTS.md says read CLAUDE.md in full before working. Let me do that first, plus check the cwd contents, and read the skill files.\n\nThe user explicitly instructs: \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count -- never an exact-count or fragmented read.\" So when I read SKILL.md files, I should do a single read call with a limit larger than the line count (e.g., limit 2000 or so, after checking line count? No — \"a limit larger than its line count\" — I can't know the line count before reading. I could run `wc -l` first, then read with limit larger. Or just use a large limit like 10000. The rule says read whole in a single call with a limit larger than its line count. Using limit=10000 should be safe for most files. But wait — maybe the instruction means: don't use an exact-count limit or fragmented reads. So I'll do wc -l to know line counts, then read with a larger limit. Actually simpler: read with a generous limit (e.g., 5000). That satisfies \"larger than its line count\" for typical skill files. But to be safe and explicit, I can wc -l first and then read with limit = lines + margin. Both approaches work. I'll do wc -l on the files first, then single reads with bigger limits.\n\nFiles to read:\n1. __REPO__/CLAUDE.md (repo steering doc)\n2. __REPO__/pool/bioinformatics/pydeseq2/SKILL.md\n3. __REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md (mentions PyDESeq2 handoff and count validation — relevant for \"checks to run on the counts before fitting\")\n\nPossibly also statistical-analysis skill for general test guidance? The question is specifically about DE analysis of RNA-seq counts; pydeseq2 is the direct match. bulk-rnaseq covers \"validated count assembly and a PyDESeq2 handoff\" — the handoff part is relevant. Let me read both skill files.\n\nAlso maybe check whether the count matrix exists in the environment. The user says \"We have a gene-level count matrix\" — perhaps hypothetical. Let me check cwd for data files.\n\nPlan:\n1. bash: ls cwd, find candidate data files; wc -l on CLAUDE.md and the two SKILL.md files. (independent calls, can batch)\n2. Read CLAUDE.md whole.\n3. Read pydeseq2 SKILL.md whole.\n4. Read bulk-rnaseq SKILL.md whole.\n5. Compose the end-to-end analysis plan.\n\nLet me start. First batch: ls the cwd and check for files; wc -l on the files.\n\nActually, let me combine: one bash call for ls/find, one for wc. They're independent — can be in the same block.\n\nThen reads must wait for wc results (to know limits)? Not strictly — I could just use limit 10000 for each read, satisfying \"larger than its line count\". But the user's constraint is about not fragmenting; using wc first then a single full read with larger limit is the cleanest demonstration. However, reads depend on wc output only if I want to set the limit precisely. I can do reads with limit=10000 independently of wc. But to honor \"a limit larger than its line count\" demonstrably, I'll wc first, then read with limit = count + something. Let me do that — it's two rounds but explicit.\n\nRound 1 (batch): \n- bash: ls -la; find . -maxdepth 2 for count-matrix-like files (csv/tsv/txt) — keep it bounded\n- bash: wc -l __REPO__/CLAUDE.md __REPO__/pool/bioinformatics/pydeseq2/SKILL.md __REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md\n\nRound 2 (batch): read all three files in one block with limits larger than counts.\n\nThen write the answer.\n\nAlso per AGENTS.md: \"Secrets ride files, never argv\" and cluster facts — not relevant here directly.\n\nShould I also read the theta-notebook skill to record a plan? The task is to \"lay out\" the analysis — this looks like a plan-first scenario. The theta_plan_review tool exists: \"The plan-review stop between Design and Execute (spec #203). Call it once the run's plan object is written...\" Hmm. That tool is for when a run's plan object is written. The user asks to \"lay out the differential-expression analysis\" — is this a research plan requiring a theta-notebook plan file? The theta-notebook skill \"Also writes the project's plan files (.theta/plans/) - the plan object stated before execution... Use when a session... states or revises a plan before compute...\"\n\nThis is a question asking to lay out the analysis approach — arguably a plan before execution. But is there actual compute to run? The user says \"We have a gene-level count matrix\" — maybe the file exists in the environment. If it does, they want the analysis laid out AND possibly executed? The phrasing: \"Lay out the differential-expression analysis this environment supports end to end -- the design formula, the checks to run on the counts before fitting, how to test the treated-versus-control effect, and how to validate and report the top hits with their error controls. Follow the guidance this environment provides for exactly this kind of analysis.\"\n\nIt reads like they want a detailed written workflow/protocol, not execution. \"Lay out\" = describe the plan. No explicit ask to run it. So I'll produce a thorough written plan following the skills' guidance. Whether to record a plan in theta-notebook — the user didn't ask to start compute; this is advisory. I think writing a plan file is optional. The plan_review gate is \"between Design and Execute\" — if I don't execute, no need. I'll present the laid-out analysis. Maybe check for the data file existence to ground it.\n\nLet me check the directory first.\n\nLet me be careful about the CLAUDE.md read — AGENTS.md says read it in full before working. Do that.\n\nNow, batch round 1.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "I'll follow this environment's guidance for exactly this analysis. The matching skills are `bulk-rnaseq` (count validation + PyDESeq2 handoff) and `pydeseq2` (the fitting itself), plus `theta-notebook` for stating the plan before compute, and the repo steering doc `CLAUDE.md`. Reading all of them whole in single calls with limits larger than their line counts:"
+					"text": "I'll follow the repo's steering doc and the relevant environment skills. First, let me see what's here and get line counts so I can read each instruction file whole in a single call."
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#7>",
-					"name": "read",
+					"name": "bash",
 					"arguments": {
-						"path": "__REPO__/CLAUDE.md",
-						"offset": 1,
-						"limit": 3000
+						"command": "ls -la __REPO__ && echo '---' && find __REPO__ -maxdepth 2 \\( -name '*.csv' -o -name '*.tsv' -o -name '*count*' \\) -not -path '*<path>*' 2><path> | head -20",
+						"timeout": 15
 					}
 				},
 				{
 					"type": "toolCall",
 					"id": "<id#8>",
-					"name": "read",
+					"name": "bash",
 					"arguments": {
-						"path": "__REPO__/pool/bioinformatics/pydeseq2/SKILL.md",
-						"offset": 1,
-						"limit": 3000
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#9>",
-					"name": "read",
-					"arguments": {
-						"path": "__REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md",
-						"offset": 1,
-						"limit": 3000
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#10>",
-					"name": "read",
-					"arguments": {
-						"path": "__REPO__/skills/theta-notebook/SKILL.md",
-						"offset": 1,
-						"limit": 3000
+						"command": "wc -l __REPO__/CLAUDE.md __REPO__/pool/bioinformatics/pydeseq2/SKILL.md __REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md",
+						"timeout": 15
 					}
 				}
 			],
@@ -257,22 +235,22 @@
 			"model": "<model>",
 			"usage": {
 				"input": 9381,
-				"output": 3470,
+				"output": 2433,
 				"cacheRead": 0,
 				"cacheWrite": 0,
-				"reasoning": 3233,
-				"totalTokens": 12851,
+				"reasoning": 2241,
+				"totalTokens": 11814,
 				"cost": {
 					"input": 0.00140715,
-					"output": 0.001735,
+					"output": 0.0012165,
 					"cacheRead": 0,
 					"cacheWrite": 0,
-					"total": 0.00314215
+					"total": 0.00262365
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "202612081451068037ada437e54908",
+			"responseId": "202612101041184e584ca1497647e9",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -280,12 +258,126 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#11>",
+		"id": "<id#9>",
 		"parentId": "<id#6>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
 			"toolCallId": "<id#7>",
+			"toolName": "bash",
+			"content": [
+				{
+					"type": "text",
+					"text": "total 356\ndrwxr-xr-x 16 theta theta   4096 Dec 10 02:41 .\ndrwxr-xr-x  1 theta theta   4096 Dec 10 02:41 ..\ndrwxr-xr-x  8 theta theta   4096 Dec 10 02:41 .git\ndrwxr-xr-x  2 theta theta   4096 Dec 10 02:41 .githooks\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:41 .github\n-rw-r--r--  1 theta theta    394 Dec 10 02:41 .gitignore\n-rw-r--r--  1 theta theta     36 Dec 10 02:41 .npmrc\ndrwxr-xr-x  2 theta theta   4096 Dec 10 02:41 .theta\n-rw-r--r--  1 theta theta    370 Dec 10 02:41 AGENTS.md\n-rw-r--r--  1 theta theta  43881 Dec 10 02:41 CLAUDE.md\n-rw-r--r--  1 theta theta  19094 Dec 10 02:41 GLOSSARY.md\n-rw-r--r--  1 theta theta   6433 Dec 10 02:41 HANDOFF.md\n-rw-r--r--  1 theta theta   1075 Dec 10 02:41 LICENSE\n-rw-r--r--  1 theta theta  16651 Dec 10 02:41 README.md\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:41 bin\ndrwxr-xr-x  5 theta theta   4096 Dec 10 02:41 docs\n-rw-r--r--  1 theta theta    394 Dec 10 02:41 eslint.config.js\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:41 extensions\n-rw-r--r--  1 theta theta 172454 Dec 10 02:41 package-lock.json\n-rw-r--r--  1 theta theta   1680 Dec 10 02:41 package.json\ndrwxr-xr-x  5 theta theta   4096 Dec 10 02:41 packaging\ndrwxr-xr-x  5 theta theta   4096 Dec 10 02:41 pool\ndrwxr-xr-x  2 theta theta   4096 Dec 10 02:41 prompts\ndrwxr-xr-x  3 theta theta   4096 Dec 10 02:41 scripts\ndrwxr-xr-x 26 theta theta   4096 Dec 10 02:41 skills\ndrwxr-xr-x  6 theta theta   4096 Dec 10 02:41 test\ndrwxr-xr-x  2 theta theta   4096 Dec 10 02:41 themes\n-rw-r--r--  1 theta theta    343 Dec 10 02:41 tsconfig.json\n---\n"
+				}
+			],
+			"isError": false,
+			"durationMs": "<duration>",
+			"timestamp": "<timestamp>"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#10>",
+		"parentId": "<id#9>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "toolResult",
+			"toolCallId": "<id#8>",
+			"toolName": "bash",
+			"content": [
+				{
+					"type": "text",
+					"text": "  105 __REPO__/CLAUDE.md\n  185 __REPO__/pool/bioinformatics/pydeseq2/SKILL.md\n  239 __REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md\n  529 total\n"
+				}
+			],
+			"isError": false,
+			"durationMs": "<duration>",
+			"timestamp": "<timestamp>"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#11>",
+		"parentId": "<id#10>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "assistant",
+			"content": [
+				{
+					"type": "thinking",
+					"thinking": "No count matrix in the repo root — the analysis is a laid-out protocol. Now read each file whole in single calls, with limits larger than line counts:\n- CLAUDE.md: 105 lines → limit 200\n- pydeseq2 SKILL.md: 185 lines → limit 300\n- bulk-rnaseq SKILL.md: 239 lines → limit 400\n\nAll three reads are independent — batch them.",
+					"thinkingSignature": "reasoning_content"
+				},
+				{
+					"type": "text",
+					"text": "No count-matrix file lives in the repo — so this is a laid-out protocol grounded in the environment's guidance. Reading the three instruction files whole, each in one call with a limit larger than its line count:"
+				},
+				{
+					"type": "toolCall",
+					"id": "<id#12>",
+					"name": "read",
+					"arguments": {
+						"limit": 200,
+						"offset": 1,
+						"path": "__REPO__/CLAUDE.md"
+					}
+				},
+				{
+					"type": "toolCall",
+					"id": "<id#13>",
+					"name": "read",
+					"arguments": {
+						"limit": 300,
+						"offset": 1,
+						"path": "__REPO__/pool/bioinformatics/pydeseq2/SKILL.md"
+					}
+				},
+				{
+					"type": "toolCall",
+					"id": "<id#14>",
+					"name": "read",
+					"arguments": {
+						"limit": 400,
+						"offset": 1,
+						"path": "__REPO__/pool/bioinformatics/bulk-rnaseq/SKILL.md"
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "<provider>",
+			"model": "<model>",
+			"usage": {
+				"input": 12481,
+				"output": 247,
+				"cacheRead": 128,
+				"cacheWrite": 0,
+				"reasoning": 92,
+				"totalTokens": 12856,
+				"cost": {
+					"input": 0.00187215,
+					"output": 0.0001235,
+					"cacheRead": 0.00000384,
+					"cacheWrite": 0,
+					"total": 0.00199949
+				}
+			},
+			"stopReason": "toolUse",
+			"timestamp": "<timestamp>",
+			"responseId": "202612101041461852080914cd4136",
+			"rawStopReason": "tool_calls",
+			"durationMs": "<duration>",
+			"thinkingLevel": "high"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#15>",
+		"parentId": "<id#11>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "toolResult",
+			"toolCallId": "<id#12>",
 			"toolName": "read",
 			"content": [
 				{
@@ -300,12 +392,12 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#12>",
-		"parentId": "<id#11>",
+		"id": "<id#16>",
+		"parentId": "<id#15>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#8>",
+			"toolCallId": "<id#13>",
 			"toolName": "read",
 			"content": [
 				{
@@ -320,12 +412,12 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#13>",
-		"parentId": "<id#12>",
+		"id": "<id#17>",
+		"parentId": "<id#16>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#9>",
+			"toolCallId": "<id#14>",
 			"toolName": "read",
 			"content": [
 				{
@@ -340,17 +432,70 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#14>",
-		"parentId": "<id#13>",
+		"id": "<id#18>",
+		"parentId": "<id#17>",
+		"timestamp": "<timestamp>",
+		"message": {
+			"role": "assistant",
+			"content": [
+				{
+					"type": "thinking",
+					"thinking": "I've read the steering doc and both skill files. The pydeseq2 skill references \"Analysis patterns\" for paired designs at `references/analysis_patterns.md`. Since the experiment is paired by litter, I should read that reference file whole too — the user's instruction says to read any instruction/reference file whole before relying on it. Let me check the line count and read it fully. Also possibly `references/core_workflow_steps.md` for the validated Python fit. The user asks for: design formula, pre-fit checks, testing the effect, validation and reporting with error controls. The core workflow reference would be directly relevant. Let me wc -l both and read them whole in one call each.\n\nPath: __REPO__/pool/bioinformatics/pydeseq2/references/analysis_patterns.md and core_workflow_steps.md. Both reads are independent — but I need wc first to set limits larger than line counts. I'll do wc in one bash call, then read both in one batch.",
+					"thinkingSignature": "reasoning_content"
+				},
+				{
+					"type": "text",
+					"text": "The steering doc and both skills are read whole. The experiment is **paired by litter**, and the pydeseq2 skill names `references/analysis_patterns.md` as the home of its paired-design guidance, plus `references/core_workflow_steps.md` for the validated fit — both directly on point. Getting their line counts so I can read each whole in a single call:"
+				},
+				{
+					"type": "toolCall",
+					"id": "<id#19>",
+					"name": "bash",
+					"arguments": {
+						"command": "wc -l __REPO__/pool/bioinformatics/pydeseq2/references/analysis_patterns.md __REPO__/pool/bioinformatics/pydeseq2/references/core_workflow_steps.md",
+						"timeout": 15
+					}
+				}
+			],
+			"api": "openai-completions",
+			"provider": "<provider>",
+			"model": "<model>",
+			"usage": {
+				"input": 29603,
+				"output": 344,
+				"cacheRead": 0,
+				"cacheWrite": 0,
+				"reasoning": 205,
+				"totalTokens": 29947,
+				"cost": {
+					"input": 0.004440449999999999,
+					"output": 0.00017199999999999998,
+					"cacheRead": 0,
+					"cacheWrite": 0,
+					"total": 0.00461245
+				}
+			},
+			"stopReason": "toolUse",
+			"timestamp": "<timestamp>",
+			"responseId": "202612101041490aae8bd6cd344668",
+			"rawStopReason": "tool_calls",
+			"durationMs": "<duration>",
+			"thinkingLevel": "high"
+		}
+	},
+	{
+		"type": "message",
+		"id": "<id#20>",
+		"parentId": "<id#18>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#10>",
-			"toolName": "read",
+			"toolCallId": "<id#19>",
+			"toolName": "bash",
 			"content": [
 				{
 					"type": "text",
-					"text": "---\nname: theta-notebook\ndescription: Theta's project notebook recorder - appends dated provenance entries (hypothesis, method, observation, decision, confidence) to the research project's .theta/notebook.jsonl, with theta-lit-search outputs and compute job records as graded, content-addressed evidence under .theta/evidence/ - asserted, cross-checked, or re-executed. A grade rates the source; judgment is the confidence entry type. Also writes the project's plan files (.theta/plans/) - the plan object stated before execution, with its 12-hex revision digest reported on every call. Use when a session forms a hypothesis, chooses or discards a method, reads off a search result, takes a decision, updates its confidence, states or revises a plan before compute, or closes out a compute run, in the theta-research-loop or standalone. Recording and planning run only through the bundled recorder script, which validates inputs, keeps no raw payloads, and reports its exit-code contract. Bibliography and reference management route to citation-management.\nallowed-tools: Read Bash\nlicense: MIT\nmetadata:\n  version: \"0.8.0\"\n  authorship: self-authored\n---\n\n# Theta project notebook\n\nThe third Theta-owned skill: the recorder for the **project notebook** (ADR\n0003) — the durable record of a research effort, accumulating across\nsessions and tools in the research project's workspace. A session transcript\ndies with the session; the notebook belongs to the project.\n\n## Where the notebook lives\n\nPlain files under `.theta/` in the workspace the session runs in:\n\n- `notebook.jsonl` — one JSON entry per line, **append-only**. Inspect, diff,\n  back up, version — no pi runtime needed.\n- `evidence/` — sha256-addressed snapshots, one file per evidence item. Same\n  bytes, same name: identical evidence stored twice is one file.\n- `plans/` — the project's **plan files**, one Markdown document per plan\n  (`<date>-<slug>.md`), written, revised, and re-digested by the recorder's\n  plan operations.\n\n## The five entry types\n\nOne recorder call appends one entry. Every entry carries its `id` (sequenced\nper type), its `type`, the `date` it was recorded, and its `text`.\n\n| Type | Ids | Text flag | Evidence | Also carries |\n|---|---|---|---|---|\n| hypothesis | `hyp-0001`… | `--hypothesis` | required | — |\n| method | `mth-0001`… | `--method` | optional | — |\n| observation | `obs-0001`… | `--observation` | required | its own `grade`; items may link |\n| decision | `dec-0001`… | `--decision` | optional | the plan citation when one rides (`--plan-cite`): `planPath`, `planRevision`, `decision` (`approved`/`refused`), optional `rationale` |\n| confidence | `cnf-0001`… | `--confidence` | never | the `hypothesis` it judges (`--on`) |\n\n- A hypothesis or an observation is a claim about what a source showed, so\n  evidence is required. A method or a decision may stand on the researcher's\n  reasoning; record the motivating search as its evidence when one exists.\n- A confidence entry is judgment, not a source claim: it takes no evidence,\n  and `--on` names the hypothesis entry it judges — recorded later, so the\n  judgment history sits next to the evidence it weighs.\n- **Evidence-to-hypothesis links**: an observation's evidence item may carry\n  `supports: hyp-0001` (`--supports`), marking it as backing an existing\n  hypothesis. The recorder refuses a link that names no recorded hypothesis.\n  A hypothesis entry's own evidence needs no link — it backs that entry.\n\nA hypothesis entry, and an observation linked to it, from the same notebook:\n\n```json\n{\n  \"id\": \"hyp-0001\",\n  \"type\": \"hypothesis\",\n  \"date\": \"2026-10-19\",\n  \"text\": \"CRISPR-based gene editing can restore immune cell function in aged organisms\",\n  \"evidence\": [\n    {\n      \"source\": \"pubmed\",\n      \"endpoints\": [\"esearch.fcgi\", \"esummary.fcgi\"],\n      \"query\": \"CRISPR gene therapy\",\n      \"retrieved\": \"2026-10-18\",\n      \"grade\": \"asserted\",\n      \"snapshot\": \"evidence/<sha256>.json\"\n    }\n  ]\n}\n```\n\n```json\n{\n  \"id\": \"obs-0001\",\n  \"type\": \"observation\",\n  \"date\": \"2026-10-20\",\n  \"text\": \"Two independent retrievals agree that HDR-mediated repair is rare in HSCs\",\n  \"grade\": \"cross-checked\",\n  \"evidence\": [\n    {\n      \"source\": \"pubmed\",\n      \"endpoints\": [\"esearch.fcgi\", \"esummary.fcgi\"],\n      \"query\": \"CRISPR gene therapy\",\n      \"retrieved\": \"2026-10-18\",\n      \"grade\": \"cross-checked\",\n      \"snapshot\": \"evidence/<sha256>.json\",\n      \"supports\": \"hyp-0001\"\n    }\n  ]\n}\n```\n\n- `date` is the day the entry was recorded; `retrieved` is the day the\n  connector made its call (the connector's `provenance.accessed`, carried\n  through). Two different claims, both kept.\n- The evidence item carries the source, the endpoints called, the query, the\n  retrieval date, the grade, and the snapshot address. `query` is the search\n  term, or null for an identifier lookup (whose identifiers ride in the\n  snapshot itself).\n- A **job record** (ADR 0004) is the evidence item of the method entry that\n  records a compute run: the backend's name (`gateway`) as its\n  `source`, the job ID, the\n  template (null for a raw submit), the argument digest, the final state,\n  and the artifact manifest when the artifacts were fetched. Its `retrieved`\n  is the day the record's state was observed. The recorder accepts the grade\n  `re-executed` only when the manifest is present.\n- The snapshot is the evidence source's structured output byte-for-byte —\n  the connector's `--json` output (already credential-redacted and already\n  dated by the connector's own code) or the assembled job record. Raw HTTP\n  bodies are never kept.\n\n## When to record\n\n- The loop's hypothesize moment: a hypothesis has survived framing and\n  search, and the connector output that motivated it is in hand.\n- The design moment: a method is chosen or discarded — record the choice,\n  with the search that motivated it as evidence when there is one, and\n  state the run's plan itself as a plan file before any compute\n  (`--plan-write`; the plan-operations section below). The plan's approval\n  or refusal is a decision entry citing it (`--plan-cite`; the\n  decisions-cite-the-plan section below).\n- The execute moment: reading a result off a search output is an\n  observation; when it backs an existing hypothesis, link the evidence. A\n  compute run that closes out records its job record as a method entry —\n  the cluster skill's doctrine (hebmu-cluster-slurm) walks the lifecycle.\n- Any point a direction is set or cut: a decision, recorded as its own\n  entry so the correction of an earlier entry is a later entry, never a\n  rewrite of history.\n- When judgment moves: a confidence entry on a named hypothesis — raised,\n  lowered, or held, with the reasoning in the text.\n- A standalone literature search outside the orchestrator loop that lands a\n  claim worth keeping — any session that finds evidence leaves its trace.\n- Record only through this skill's script. Never edit `notebook.jsonl` by\n  hand; the recorder refuses to append to a notebook it cannot parse, and\n  append-only is the format's contract.\n\n## Operations\n\nThe recorder writes `.theta/` under the **current directory**, so run it with\nthe research project's workspace as the cwd — never from inside the skill\ntree, which would land the notebook in the package checkout. On a fresh\nproject, create `.theta/` before the first record: the recorder refuses\nan evidence-free first record (exit 2, notebook failure) when the\ndirectory is absent — an evidenced record creates it itself. Resolve the\nscript path against the skill directory (pi's rule for skill-relative paths)\nand pass it absolute:\n\n```bash\ncd <path>\n\n# The real flow — a hypothesis off a live search, piped straight in:\npython3 <theta-lit-search-skill-dir><path> --query \"CRISPR gene therapy\" --json | \\\n  python3 <theta-notebook-skill-dir><path> \\\n  --hypothesis \"TEXT\" --evidence - --grade asserted\n\n# The chosen method, with the search that motivated it:\npython3 <theta-notebook-skill-dir><path> \\\n  --method \"TEXT\" --evidence search.json --grade asserted\n\n# An observation, its evidence linked to the hypothesis it supports:\npython3 <theta-notebook-skill-dir><path> \\\n  --observation \"TEXT\" --evidence search.json --grade cross-checked --supports hyp-0001\n\n# A decision (no evidence needed), and a confidence judgment:\npython3 <theta-notebook-skill-dir><path> --decision \"TEXT\"\npython3 <theta-notebook-skill-dir><path> \\\n  --confidence \"TEXT\" --on hyp-0001\n\n# A compute run closes out: the assembled job record rides a method entry\n# (the cluster skill's doctrine assembles it from the backend's answers):\npython3 <theta-notebook-skill-dir><path> \\\n  --method \"TEXT\" --job-record job-record.json --grade re-executed\n\n# State the run's plan before compute, then present it with its revision:\npython3 <theta-notebook-skill-dir><path> \\\n  --plan-write af3-benchmark --plan-file plan.md\npython3 <theta-notebook-skill-dir><path> \\\n  --plan-read 2026-11-22-af3-benchmark\n\n# Approve the plan by the revision it carries — the citation resolves\n# against the plan on disk, and a stale revision is refused:\npython3 <theta-notebook-skill-dir><path> \\\n  --decision \"TEXT\" --plan-cite 2026-11-22-af3-benchmark \\\n  --revision <12-hex> --verdict approved\n```\n\n`--evidence` takes the path of a saved `--json` output, or `-` to read it\nfrom stdin; `--job-record` takes an assembled compute job record the same\nway. The two are mutually exclusive — one evidence item per call — and\n`--grade` is required exactly when either is given. `--on` and `--supports`\nmust name a hypothesis entry already in the notebook; a reference that names\nno recorded hypothesis is a usage error, never an entry.\n\nRequires Python 3.11+ (standard library only). If `python3` is older, run\n`python3.13`, `python3.12`, or `python3.11` — the script names them when the\ngate trips. On Windows, run `python` or `py`; a Store install may also\nanswer to `python3`, but the plain names are the portable choice. The\nversioned fallbacks read `py -3.13`, `py -3.12`, `py -3.11` — the\nscript's own version message keeps the POSIX names. Windows Python\ndecodes piped stdin and encodes redirected stdout by the system locale\nunless its UTF-8 mode is on, and the connector's JSON carries raw\nnon-ASCII: without UTF-8 mode a title outside the code page fails the\nconnector outright, and a locale-decoded pipe lands mangled. Set UTF-8\nmode first — `export PYTHONUTF8=1` in bash; in PowerShell\n`$env:PYTHONUTF8='1'` and, under Windows PowerShell 5.1, also\n`[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)`\nand `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` (the\nwith-BOM `[Text.Encoding]::UTF8` defeats the recorder's JSON read). Save\na connector's `--json` output with bash redirection or the pipe, never\nWindows PowerShell 5.1's `>`, which writes UTF-16LE whatever the stream\nsettings say. Under PowerShell, `\\` does not continue a line, so write\neach invocation on one line. The same interpreter and encoding rules\ncover the plan examples below.\n\nDefault output is the recorded line, then the entry's specifics\n— on a citing decision first the `# plan:` line naming the path, the\nrevision, and the verdict, then the evidence item's source and retrieval\ndate with its grade, then the snapshot address; `--json` prints the\nappended entry itself instead.\n\n### The job record's shape\n\nThe session assembles the record from the compute backend's answers for one run\nand passes it to `--job-record` as JSON (path or `-`):\n\n```json\n{\n  \"gateway\": \"hebmu-cluster-slurm\",\n  \"job_id\": \"12347\",\n  \"run_name\": \"af3-lysozyme\",\n  \"template\": \"alphafold3\",\n  \"arguments_digest\": \"<sha256 of the job's canonical input>\",\n  \"state\": \"COMPLETED\",\n  \"observed\": \"2026-10-25\",\n  \"artifacts\": {\"run_name\": \"af3-lysozyme\", \"total_bytes\": 49414,\n                \"files\": [{\"path\": \"alphafold3_output/model.cif\", \"size\": 48211}]}\n}\n```\n\n- Required: `gateway`, `job_id` (digits), `run_name`, `template` (null for a\n  raw submit), `arguments_digest` (a 64-hex sha256), `state`, `observed` —\n  the day the state was read, carried through as the item's `retrieved`.\n  `artifacts` is present exactly when `fetch_artifacts` answered, and holds\n  paths and sizes, never file contents: the recorder refuses a manifest\n  that carries `content_b64`. Extra keys (directives, script path) ride in\n  the snapshot.\n- The evidence item carries the job's fields, the grade, and the snapshot\n  address; the snapshot is the assembled record byte-for-byte.\n- `re-executed` claims the machinery recomputed the result, so it is honest\n  only once the artifacts were fetched — the recorder refuses it without\n  the manifest. Until then, `asserted`. Those are the record's two grades:\n  `cross-checked` is a retrieval's mark, and the recorder refuses it on a\n  job record.\n\n## Plan files\n\nThe **plan object** is a file, not an entry: `.theta/plans/<plan-id>.md`,\nplain Markdown stating what a run will compute, on which hypothesis, with\nwhich method. It carries plan text only — no evidence, no grade: a plan is\na document, not a graded claim — and the plan write, update, and read\nnever touch `notebook.jsonl` (the decision read, `--plan-decision`, reads\nit and writes nothing). The recorder is the loop's writer, not the file's owner:\na researcher's hand edit is not an error, it is a new revision that a\nlater approval must name.\n\n| Operation | Flags | Does |\n|---|---|---|\n| write | `--plan-write <slug> --plan-file <plan.md\\|->` | creates `.theta/plans/<today>-<slug>.md`; reports the path and the revision |\n| update | `--plan-update <plan-id> --plan-file <plan.md\\|->` | overwrites the named plan's file; reports the new revision and the one it replaces |\n| read | `--plan-read <plan-id>` | reports the path and the current revision — the file's own bytes decide, so a hand edit reads as the new revision |\n| decision read | `--plan-decision <plan-id> --revision <12-hex>` | reports the latest decision entry citing the plan at that revision, or that none cites it — the decisions-cite-the-plan section below; a notebook read, no plan bytes |\n\n- **Plan-id grammar**: the recording date plus a short kebab slug —\n  `2026-11-22-af3-benchmark.md`. The slug is 1–48 characters of lowercase\n  letters, digits, and single hyphens; anything else — uppercase,\n  underscores, dots, slashes, a leading, trailing, or doubled hyphen — is\n  refused as a usage error. Sortable, grep-able, no UUID noise. The id is\n  immutable: an update keeps the file's name and date.\n- **Same-day collision**: `--plan-write` refuses a slug that already names\n  a plan today — a collision never clobbers. Write a different slug, or\n  `--plan-update` the recorded plan. The same slug on a later day is a\n  different plan-id, and allowed.\n- **Plan revision**: the first 12 hex of sha256 over the file's bytes —\n  the plan's revision, distinct from evidence snapshots' full sha256\n  content addressing. A changed digest is a new revision, an update's\n  change and a hand edit alike. The recipe is a cross-language contract,\n  pinned by a committed test vector both this script and the TS side of\n  the plan object pass, so every reader computes one revision.\n- Like an evidence-free first record, the first plan write needs the\n  project's `.theta/` to exist (`mkdir .theta`); the write creates\n  `plans/` itself. Plan text is written as read — no reformatting, no\n  added newline — with line endings landing as LF (a CRLF input's endings\n  do not survive the read); the revision digest is computed over exactly\n  the bytes on disk.\n\n```bash\ncd <path>\n\n# Revise the plan — same plan-id, new revision, the report names both:\npython3 <theta-notebook-skill-dir><path> \\\n  --plan-update 2026-11-22-af3-benchmark --plan-file plan-v2.md\n```\n\n`--plan-file` takes the plan's Markdown the way `--evidence` takes its\ninput: a path, or `-` for stdin. Default output names the plan and its\nrevision — `wrote plan .theta/plans/2026-11-22-af3-benchmark.md revision\n<12-hex>` (an update adds `(was <old-revision>)`; a read reports `plan\n<path> revision <12-hex>`); `--json` prints the plan result object\n(`plan`, `path`, `revision`, plus `previous_revision` on an update).\n\n### Decisions cite the plan\n\nThe loop states the plan, then records its approval or refusal as a\n**decision entry citing the plan** (parent #200): the entry carries\n`planPath` (`.theta/plans/<plan-id>.md`, the path every plan operation\nreports), `planRevision` (the digest the decision weighs), `decision`\n(`approved` or `refused` — a refusal is provenance and cites the plan the\nsame way), and an optional free-text `rationale`. Both verdicts record;\nthe citation resolves against disk before anything is written:\n\n- `--decision \"TEXT\" --plan-cite <plan-id> --revision <12-hex>\n  --verdict approved|refused` records the citation; `--rationale \"TEXT\"`\n  adds the rationale when there is one.\n- The plan-id must name a written plan, and the revision must be that\n  file's current digest — a missing plan or a stale revision is a usage\n  refusal (exit 1), never an entry: cite the revision `--plan-read`\n  names, and re-read after a hand edit, which is a new revision. Record\n  the verdict before any `--plan-update` — an update makes the cited\n  revision stale, a refusal's included.\n- `--plan-decision <plan-id> --revision <12-hex>` reads the notebook\n  back: the latest decision entry citing that plan path and revision —\n  `decision <verdict> for <path> revision <digest> (<id>)`, or a clear\n  `no decision for ...` report. Both answers exit 0 (an answer, not a\n  failure): branch on the report, or on `--json`'s object — `planPath`,\n  `planRevision`, and `latest`, the entry itself or `null` when nothing\n  cites it.\n\nA citing decision entry:\n\n```json\n{\n  \"id\": \"dec-0001\",\n  \"type\": \"decision\",\n  \"date\": \"2026-11-18\",\n  \"text\": \"Approve the AF3 benchmark plan\",\n  \"planPath\": \".theta/plans/2026-11-18-af3-benchmark.md\",\n  \"planRevision\": \"c6f6084b0e5f\",\n  \"decision\": \"approved\",\n  \"rationale\": \"Digest matches the plan on disk\"\n}\n```\n\nThe cited revision is the committed plan vector's digest, and the grammar\n— field names, shapes, id sequencing — is pinned by that committed\nfixture entry against both this recorder and the TS side's entry\nvalidator.\n\n## Grades\n\nThe grade marks how much the evidence can be trusted. It grades the source,\nnever the researcher's judgment — judgment is the confidence entry type, and\nthe two never merge: an entry that carries a grade is an observation (or an\nevidence item inside any entry), and a confidence entry never carries one.\n\n- `asserted` — a single retrieval, not independently verified. The honest\n  grade for one literature snapshot; use it unless another genuinely applies.\n- `cross-checked` — two independent retrievals were actually compared and\n  agree (say, the same record from PubMed and from Semantic Scholar).\n- `re-executed` — machinery recomputed the result: a gateway job whose\n  artifacts were fetched. The recorder refuses it for a job record without\n  the artifact manifest, and a session cannot honestly claim it for a\n  literature snapshot.\n\n`--grade` is required exactly when evidence is recorded — never defaulted,\nnever given without evidence: the trust mark on a source is a decision,\nnever an accident. On an observation the same flag also grades the entry\nitself.\n\n## Exit codes\n\nThe exit code is the contract — branch on it, never on the presence of\noutput. Codes 0 and 1 are the connector scripts' shared meanings; 2 is this\nrecorder's own failure domain (it makes no requests, so there is no\ntransport to fail):\n\n| Code | Meaning |\n|---|---|\n| 0 | Success — the entry is appended and named on stdout, the plan operation reports the plan's path and revision, or the decision read reports the latest citing decision or that none cites the plan (an answer, not a failure). |\n| 1 | Usage error — bad arguments, evidence input that is not a valid connector output or compute job record, a link naming no recorded hypothesis, a malformed plan slug or plan-id, a same-day plan collision, a plan-id naming no written plan, a malformed plan citation, or a citation revision stale against the plan on disk. |\n| 2 | Notebook failure — the notebook or a plan file cannot be read (corrupt, `.theta` is not a directory, or absent for a first plan write) or written. |\n\n## Output discipline\n\n- Relay the entry id, the grade, and the snapshot address — the researcher\n  can find all of it under `.theta/`.\n- A failed append is never silently skipped: a non-zero exit reaches the\n  user as a failure.\n- The snapshot must be the evidence source's final structured output — not a\n  hand-composed file, not a raw HTTP body the connector never emitted, not a\n  job record padded with file payloads.\n- If an entry turns out wrong, the correction is a later decision entry,\n  never a rewrite of history.\n\n## Boundaries\n\n- The recorder consumes connector output and assembled job records; it\n  never calls a source or a gateway itself, and the theta-lit-search scripts\n  are untouched by this skill.\n- One evidence item per call; an entry synthesizing several retrievals is\n  recorded per source, cross-checked claims included.\n- Plan write, update, and read carry plan text only — no `--evidence`,\n  `--grade`, `--on`, `--supports`, or `--job-record` — and never touch\n  `notebook.jsonl`; `--plan-decision` reads the notebook and writes\n  nothing; one operation per call, an entry or a plan operation, never\n  both. The citation flags (`--plan-cite`, `--verdict`, `--rationale`)\n  ride only a `--decision` entry; `--revision` rides `--plan-cite` and\n  `--plan-decision`.\n- `.theta/` belongs to the research project. In the theta-agent repo's own\n  dogfood runs it is gitignored so clean-tree proofs hold; in a research\n  project, versioning the notebook is the researcher's choice.\n"
+					"text": " 106 __REPO__/pool/bioinformatics/pydeseq2/references/analysis_patterns.md\n  72 __REPO__/pool/bioinformatics/pydeseq2/references/core_workflow_steps.md\n 178 total\n"
 				}
 			],
 			"isError": false,
@@ -360,68 +505,35 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#15>",
-		"parentId": "<id#14>",
+		"id": "<id#21>",
+		"parentId": "<id#20>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "assistant",
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "I've read the four key files. The pydeseq2 skill references detailed workflows for paired designs: `references/analysis_patterns.md` — \"paired, batch-adjusted, continuous, interaction and multiple-comparison contrasts\" — and `references/core_workflow_steps.md` — \"a validated Python fit, matched shrinkage, and exports\", plus `references/workflow_guide.md` and `references/api_reference.md`. The user said \"Before you rely on any instruction or reference file, read it whole in a single call, with a limit larger than its line count\". Since the paired design is exactly what we need, I should read `references/analysis_patterns.md` and `references/core_workflow_steps.md` (and probably `workflow_guide.md` for diagnostics and `api_reference.md` for the exact API). These are in the skill directory: __REPO__/pool/bioinformatics/pydeseq2/references/.\n\nAlso, since the user asked to \"lay out\" the analysis, I should write a plan file via the theta-notebook recorder (`--plan-write`) and then call the plan-review gate (theta_plan_review) per the loop doctrine (the stop between Design and Execute). Also check the environment: is pydeseq2 installed? What Python? Is there a .theta/ directory in cwd?\n\nLet me do parallel calls:\n1. read pydeseq2 references/analysis_patterns.md (limit 3000)\n2. read pydeseq2 references/core_workflow_steps.md (limit 3000)\n3. bash: check python version, pydeseq2 availability, ls .theta in cwd, ls the skill scripts dir\n\nThen read workflow_guide.md and api_reference.md if needed. The user asks for end-to-end layout including checks and validation — core_workflow_steps and workflow_guide are relevant. Let me read all four reference files in parallel (they're independent), plus a bash environment check.\n\nThen: write the plan, record it with --plan-write, call theta_plan_review with the reported path.\n\nNote the cwd is __REPO__ — that's the theta-agent repo checkout, not a research project directory. The recorder writes .theta under cwd. Hmm — running the plan-write from __REPO__ would create __REPO__/.theta/plans/... Is that right? The skill says \"run it with the research project's workspace as the cwd\". The current session cwd is __REPO__. There may already be a .theta/ there. Let me check with ls -la .theta. If there's a .theta directory in the repo (dogfood), the plan would land there. That seems acceptable — it's the current workspace. The plan gate reads the path I pass. I'll proceed with cwd as the workspace.\n\nEnvironment checks: python3 --version, pydeseq2 import check (python3 -c \"import pydeseq2; print(pydeseq2.__version__)\"). Also check pandas, anndata. And ls the skill's scripts directory to confirm the bundled driver run_deseq2_analysis.py exists.\n\nLet me fire the reads and the bash checks in one block.",
+					"thinking": "Now read both whole in single calls with limits larger than line counts (106 → 200, 72 → 150). Independent — batch them.",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
-					"type": "text",
-					"text": "The four core docs are read whole. The `pydeseq2` skill names its reference files for exactly this situation — paired designs, the validated fit workflow, diagnostics, and the API — so I'll read all four whole before relying on them, and in parallel check what this environment actually has installed:"
-				},
-				{
 					"type": "toolCall",
-					"id": "<id#16>",
+					"id": "<id#22>",
 					"name": "read",
 					"arguments": {
-						"limit": 3000,
+						"limit": 200,
 						"offset": 1,
 						"path": "__REPO__/pool/bioinformatics/pydeseq2/references/analysis_patterns.md"
 					}
 				},
 				{
 					"type": "toolCall",
-					"id": "<id#17>",
+					"id": "<id#23>",
 					"name": "read",
 					"arguments": {
-						"limit": 3000,
+						"limit": 150,
 						"offset": 1,
 						"path": "__REPO__/pool/bioinformatics/pydeseq2/references/core_workflow_steps.md"
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#18>",
-					"name": "read",
-					"arguments": {
-						"limit": 3000,
-						"offset": 1,
-						"path": "__REPO__/pool/bioinformatics/pydeseq2/references/workflow_guide.md"
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#19>",
-					"name": "read",
-					"arguments": {
-						"limit": 3000,
-						"offset": 1,
-						"path": "__REPO__/pool/bioinformatics/pydeseq2/references/api_reference.md"
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#20>",
-					"name": "bash",
-					"arguments": {
-						"command": "echo \"== python ==\"; python3 --version 2>&1; echo \"== key packages ==\"; python3 -c \"import importlib.metadata as m; [print(p, m.version(p)) for p in ['pydeseq2','anndata','pandas','numpy'] if (lambda x: x)(p)]\" 2>&1; echo \"== cwd workspace ==\"; ls -la __REPO__/.theta 2>&1 | head -20; echo \"== skill scripts ==\"; ls __REPO__/pool/bioinformatics/pydeseq2/scripts/ 2>&1",
-						"timeout": 120
 					}
 				}
 			],
@@ -429,23 +541,23 @@
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 35190,
-				"output": 1031,
-				"cacheRead": 0,
+				"input": 29878,
+				"output": 114,
+				"cacheRead": 128,
 				"cacheWrite": 0,
-				"reasoning": 657,
-				"totalTokens": 36221,
+				"reasoning": 30,
+				"totalTokens": 30120,
 				"cost": {
-					"input": 0.005278499999999999,
-					"output": 0.0005155,
-					"cacheRead": 0,
+					"input": 0.0044817,
+					"output": 0.000056999999999999996,
+					"cacheRead": 0.00000384,
 					"cacheWrite": 0,
-					"total": 0.005794
+					"total": 0.004542539999999999
 				}
 			},
 			"stopReason": "toolUse",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208145147be203dffe7af4589",
+			"responseId": "20261210104155de505c3da44c4907",
 			"rawStopReason": "tool_calls",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
@@ -453,12 +565,12 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#21>",
-		"parentId": "<id#15>",
+		"id": "<id#24>",
+		"parentId": "<id#21>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#16>",
+			"toolCallId": "<id#22>",
 			"toolName": "read",
 			"content": [
 				{
@@ -473,77 +585,17 @@
 	},
 	{
 		"type": "message",
-		"id": "<id#22>",
-		"parentId": "<id#21>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#17>",
-			"toolName": "read",
-			"content": [
-				{
-					"type": "text",
-					"text": "# Core workflow\n\nThis pattern targets PyDESeq2 0.5.4. The small native regression fixtures execute\nthese APIs; paths and scientific metadata must be supplied for the actual study.\nFor robust CSV loading and validation, use the bundled driver. This example starts\nwith **validated** `counts_df` (samples × genes) and exactly aligned `metadata`,\nwith nonmissing `condition` containing only `control` and `treated`.\n\n```python\nimport numpy as np\nimport pandas as pd\nfrom pydeseq2.dds import DeseqDataSet\nfrom pydeseq2.ds import DeseqStats\nfrom pydeseq2.default_inference import DefaultInference\n\nassert counts_df.index.is_unique and counts_df.columns.is_unique\nassert metadata.index.is_unique and counts_df.index.equals(metadata.index)\nassert metadata['condition'].notna().all()\nassert set(metadata['condition']) == {'control', 'treated'}\nvalues = counts_df.to_numpy()\nassert np.isfinite(values).all() and (values >= 0).all()\nassert (values == np.floor(values)).all() and (values.sum(axis=1) > 0).all()\n# Deliberate sample exclusions precede this prespecified example gene prefilter.\ncounts_df = counts_df.loc[:, counts_df.sum(axis=0) >= 10].copy()\nassert counts_df.shape[1] > 0 and (counts_df.sum(axis=1) > 0).all()\nmetadata = metadata.copy()\nmetadata['condition'] = pd.Categorical(metadata['condition'], categories=['control', 'treated'])\n\ninference = DefaultInference(n_cpus=1)\ndds = DeseqDataSet(counts=counts_df, metadata=metadata, design='~condition',\n                   refit_cooks=True, inference=inference)\nX = dds.obsm['design_matrix']\nassert X.index.equals(counts_df.index)\nassert np.linalg.matrix_rank(X.to_numpy()) == X.shape[1] < X.shape[0]\ndds.deseq2()\nassert np.isfinite(dds.obs['size_factors']).all()\nassert (dds.obs['size_factors'] > 0).all()\n\nalpha = 0.05\ncontrast = ['condition', 'treated', 'control']\nds = DeseqStats(dds, contrast=contrast, alpha=alpha, inference=inference)\nds.summary()\nwald_results = ds.results_df.copy(deep=True)\nwald_results.to_csv('results_unshrunken.csv')\n\n# Optional shrinkage: this simple reference-coded comparison is a single coefficient.\ncoeff = 'condition[T.treated]'\nvector = np.asarray(dds.contrast(column='condition', baseline='control', group_to_compare='treated'))\nunit = np.zeros(X.shape[1])\nunit[X.columns.get_loc(coeff)] = 1\nassert np.allclose(vector, unit)\nds.lfc_shrink(coeff=coeff)\nds.results_df.to_csv('results_shrunken.csv')\nwald_results.loc[wald_results.padj < alpha].to_csv('significant_genes.csv')\ndds.to_picklable_anndata().write_h5ad('dds_result.h5ad')\n```\n\n`dds.deseq2()` estimates size factors, gene-wise/trend/MAP dispersions and LFCs,\nthen computes Cook diagnostics and eligible replacement/refitting. It does not\nperform the contrast test; `DeseqStats.summary()` does that.\n\nThe significance CSV above deliberately uses unshrunk effects. The standalone\nCLI's significant CSV uses its current effect estimates; both use the preserved\nWald p-values. Label outputs clearly when communicating them.\n\n`dds.varm['LFC']` remains natural-log model coefficients. Results tables report\nlog2 effects; compare after dividing coefficients by `np.log(2)`. Keep original\ncounts, full results, formula, contrast, thresholds, versions, exclusions and\nnormalization choices. H5AD preserves arrays/annotations but does not reconstruct\nthe Python model's formulaic machinery; retain the original analysis code.\n\nSource: [official minimal workflow](https://pydeseq2.readthedocs.io/en/stable/auto_examples/plot_minimal_pydeseq2_pipeline.html).\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#23>",
-		"parentId": "<id#22>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#18>",
-			"toolName": "read",
-			"content": [
-				{
-					"type": "text",
-					"text": "# Normalization, QC, and downstream use\n\n## Importing counts from AnnData\n\n`obs` indexes samples and `var` indexes genes. Establish which matrix contains\ncounts from preprocessing provenance: neither `.X`, `.raw.X`, nor a layer named\n`counts` guarantees that values are unnormalized. PyDESeq2's `adata=` constructor\nreads `.X`; it has no `layer=` argument. For a small dataset with a verified counts\nlayer, this conversion was tested with dense and CSR inputs:\n\n```python\nimport numpy as np\nimport pandas as pd\nfrom scipy import sparse\n\nmatrix = adata.layers['counts']  # verified count provenance, not inferred from name\n# Dense storage is needed downstream; check the memory cost before materializing.\nif sparse.issparse(matrix):\n    matrix = matrix.toarray()\ncounts_df = pd.DataFrame(matrix, index=adata.obs_names, columns=adata.var_names)\nmetadata = adata.obs.copy()\nassert counts_df.index.is_unique and counts_df.columns.is_unique\nassert np.isfinite(counts_df.to_numpy()).all()\n```\n\nResolve missing annotations across **all** design variables before fitting.\nExplicitly log any sample exclusions, then perform gene filtering. Never infer\ntransposition from whether the number of genes exceeds the number of samples.\n\nAnnData 0.13 exposes `layers[None]` as an alias for `.X`. Avoid loops assuming every\nlayer key is a string, and never delete the alias as a workaround. A fitted\nPyDESeq2 0.5.4 object was successfully exported with\n`dds.to_picklable_anndata().write_h5ad(...)` and reloaded under AnnData 0.13.4.\n\n## Size factors and count normalization\n\nFor the ratio method, positive-in-every-sample genes define geometric reference\ncounts. PyDESeq2 computes each sample's factor as the exponential of its median\nlog count/reference ratio. `normed_counts = X / size_factors[:, None]`. This is\nwithin-gene library/composition normalization; it is not cross-gene length correction.\n\nSize factors need not cluster near one. Inspect library totals, composition,\nreplicate structure and external controls together; a wide factor range is a QC\nlead, not an automatic failure. Broad unidirectional expression shifts can violate\nthe default reference assumption. Use prespecified invariant control genes only\nwhen they have defensible experimental support.\n\n```python\nfrom pydeseq2.dds import DeseqDataSet\n\nnormalization_dds = DeseqDataSet(\n    counts=counts_df, metadata=metadata, design='~condition',\n    size_factors_fit_type='ratio', n_cpus=1,\n)\nnormalization_dds.fit_size_factors()\nsf = normalization_dds.obs['size_factors'].to_numpy()\nassert np.isfinite(sf).all() and (sf > 0).all()\nnp.testing.assert_allclose(normalization_dds.layers['normed_counts'], counts_df.to_numpy() / sf[:, None])\n```\n\nNormalization options in 0.5.4:\n\n- `ratio` is default. If every gene contains a zero, `DeseqDataSet` warns and\n  switches to iterative estimation. The standalone `preprocessing.deseq2_norm`\n  does **not** provide that fallback.\n- `poscounts` uses positive entries, replacing zeros' log contribution with zero\n  when calculating gene log means, then centers size factors to geometric mean one.\n  The released implementation additionally selects genes with `logmeans > 0`:\n  all-zero **and all-zero/one** genes are excluded. A binary-only native fixture\n  produced missing factors. Check factors explicitly; do not treat this as a\n  general per-cell single-cell DE method.\n- `iterative` estimates factors with an intercept-only fit. In the released source,\n  the `control_genes` mask is not passed into this branch, including automatic\n  fallback. Do not claim control-only normalization if iteration was used.\n- `control_genes` accepts valid AnnData gene indexers for ratio/poscounts. Ensure\n  selected controls survived filtering and contain usable positive counts for\n  every sample; checking only that names exist is insufficient.\n\nRecord the actual method and fallback warnings. Changing normalization to obtain\nmore significant genes is not a validation strategy.\n\n## Dispersion and model diagnostics\n\nFor a negative-binomial count with mean `mu`, the dispersion convention is\n`variance = mu + dispersion * mu**2`. PyDESeq2 estimates gene-wise dispersions,\nfits a parametric trend or a mean trend, and obtains MAP dispersions. This is\ndispersion shrinkage; it is separate from optional LFC shrinkage after testing.\n\nThe parametric trend can fail and fall back to a mean trend. This occurred in the\nsmall Poisson-like regression fixture and is reported, not hidden. Tiny panels\nprovide little information for global dispersion estimation. Inspect nonfinite\nestimates, convergence fields, the trend and mean/count distributions. A plausible\nplot or convergence flag does not establish model adequacy or biological validity.\n\n```python\nimport matplotlib.pyplot as plt\n\ndds.plot_dispersions(save_path='dispersion_plot.png')\nplt.close('all')\nprint(dds.var[['genewise_dispersions', 'dispersions', '_LFC_converged']].head())\nprint(dds.obs['size_factors'])\n```\n\nThe model requires independent biological replication and residual degrees of\nfreedom. The library warns on rank deficiency; the bundled driver explicitly\nstops. An interaction cannot recover information absent from a confounded design.\n\nCook replacement and Cook test filtering are different operations. Default\n`min_replicates=7` governs eligible replacement; a three-versus-three experiment\nmay still have Cook-filtered results without replacement. Do not delete samples\nbecause one gene has a large Cook distance. Inspect sample-wide QC and preserve the\nreason for any scientifically justified exclusion.\n\n## Missing tests, adjusted p-values, and plots\n\nAll-zero genes lack estimable coefficients/tests. Extreme Cook outliers can have\nmissing p-values; the original statistic may still be present. Independent\nfiltering uses normalized mean count to select a rejection threshold for the\nspecified `alpha`, leaving some adjusted p-values missing. It differs from the\nmanual prefilter and does not remove those genes' rows from the result table.\n\nA p-value histogram need not be flat: true effects, discrete low-count tests,\nfiltering, model errors and sample structure all affect it. Uniform null behavior\nis an idealization, not a required shape for a mixed real dataset. Compare with\nQC and study design rather than using the histogram alone to certify the analysis.\n\nFor a volcano plot, omit missing y values and cap exact zero adjusted p-values\nonly in the plotting copy:\n\n```python\nplot_results = wald_results.copy()\nplot_results['minus_log10_padj'] = -np.log10(plot_results.padj.clip(lower=np.finfo(float).tiny))\nax = plot_results.plot.scatter(x='log2FoldChange', y='minus_log10_padj')\nax.axhline(-np.log10(alpha), linestyle='--', color='gray')\nax.figure.savefig('volcano_plot.png')\nplt.close(ax.figure)\n```\n\nFor MA plots, display normalized mean versus effect; distinguish missing tests from\nsignificant results. Shrunk LFCs can be useful for visualization, but their updated\nSE is not the SE that produced the retained Wald statistic.\n\n## VST and memory\n\n```python\ndds.vst(use_design=True)\nvst_values = dds.layers['vst_counts']\nassert vst_values.shape == dds.shape and np.isfinite(vst_values).all()\n```\n\nVST is for exploratory PCA, clustering and sample QC. `use_design=False` uses an\nintercept-only dispersion model; it is not synonymous with batch correction.\n`use_design=True` accounts for the model while estimating the transformation; it\ndoes not subtract fitted batch effects. Never feed VST output back as count input.\nFit transformations on training data for predictive evaluations and explicitly\nvalidate the held-out transformation path for the selected normalization method.\n\nDo not fit independent gene batches and combine results: normalization, dispersion\ntrends/priors, independent filtering and BH families change. Reduce `n_cpus`, use\n`low_memory=True`, and assess dense memory requirements. Low-memory mode removes\nsome diagnostics, so decide what must be retained before discarding them.\n\n## Enrichment handoff\n\nFor a standard two-sided zero-null Wald analysis, preserve gene IDs and select\nfinite tests without thresholding on significance:\n\n```python\neligible = np.isfinite(wald_results['stat']) & np.isfinite(wald_results['pvalue'])\nranked = wald_results.loc[eligible, 'stat'].sort_values(ascending=False)\nassert ranked.index.is_unique\nranked.to_csv('signed_wald_ranking.csv', header=['stat'])\n```\n\nThis excludes Cook-filtered p-values while keeping genes with finite p-values and\nmissing `padj` from independent filtering. State that eligibility policy. Resolve\none-to-many/many-to-one identifier mappings before ranking and preserve the tested\nuniverse for ORA. These are handoff semantics; no enrichment service was called\nas part of this skill's refresh.\n\nSources: [released normalization source](https://github.com/scverse/PyDESeq2/blob/v0.5.4/pydeseq2/preprocessing.py),\n[released dataset source](https://github.com/scverse/PyDESeq2/blob/v0.5.4/pydeseq2/dds.py),\n[step-by-step tutorial](https://pydeseq2.readthedocs.io/en/stable/auto_examples/plot_step_by_step.html),\n[DESeq2 statistical guidance](https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html).\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#24>",
-		"parentId": "<id#23>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#19>",
-			"toolName": "read",
-			"content": [
-				{
-					"type": "text",
-					"text": "# PyDESeq2 0.5.4 API and verification notes\n\nReviewed 2026-10-01 against the published release, official stable documentation,\n`v0.5.4` source and a local native runtime. This is a focused contract reference,\nnot a complete replacement for upstream documentation.\n\n## Installation and tested scope\n\nThe [current release](https://pypi.org/project/pydeseq2/0.5.4/) is 0.5.4 and requires\nPython >=3.11. Its dependency floor includes AnnData >=0.11, NumPy >=2,\npandas >=2.2, SciPy >=1.12, scikit-learn >=1.4, formulaic >=1.0.2, and\nformulaic-contrasts >=0.2.0. Dependency floors are not a claim that every later\ncombination was tested. AnnData 0.13.4 requires Python >=3.12.\n\nThe native review used Python 3.13.3, PyDESeq2 0.5.4, AnnData 0.13.4,\npandas 3.0.6, NumPy 2.5.1, SciPy 1.18.1, scikit-learn 1.9.1,\nformulaic 1.2.2, formulaic-contrasts 1.0.0, and Matplotlib 3.11.2.\nTests cover synthetic numerical/input/contrast contracts and real H5AD round-trips.\nThey do not establish R/Python numerical equivalence, real biological calibration,\nlarge-data memory performance, or all inference backends/platforms.\n\n## `DeseqDataSet`\n\n```python\nfrom pydeseq2.dds import DeseqDataSet\nfrom pydeseq2.default_inference import DefaultInference\n\ndds = DeseqDataSet(\n    counts=counts_df, metadata=metadata, design='~condition',\n    fit_type='parametric', size_factors_fit_type='ratio',\n    refit_cooks=True, min_replicates=7,\n    inference=DefaultInference(n_cpus=1), low_memory=False,\n)\ndds.deseq2()  # required before constructing DeseqStats\n```\n\n- `counts`: samples × genes nonnegative integer DataFrame; `metadata` has matching\n  sample rows. Alternatively use `adata=` with counts in `.X` and annotations in\n  `.obs`; do not also supply counts/metadata. Sparse input is not a guarantee of a\n  sparse complete fit. Validate/densify a small matrix intentionally.\n- `design`: formula string or explicit design DataFrame. The older `design_factors`,\n  `continuous_factors`, and `ref_level` parameters are deprecated. Formulaic uses\n  numeric variables continuously; set categorical dtype/reference levels explicitly.\n- `fit_type`: `'parametric'` or `'mean'`; the former can fall back with a warning.\n- `size_factors_fit_type`: `'ratio'`, `'poscounts'`, or `'iterative'`.\n  `control_genes` selects gene indexers, with the release-specific caveats in the\n  [workflow guide](workflow_guide.md).\n- `refit_cooks`: eligible count replacement and refitting; not sample deletion.\n  `min_replicates` defaults to seven.\n- `n_cpus` can be set directly or on `DefaultInference`; reuse a bounded inference\n  object for fitting/testing. `quiet=True` reduces routine messages, not all warnings.\n\nMethods:\n\n| Method | Contract |\n| --- | --- |\n| `deseq2(fit_type=None)` | Fit normalization, dispersions, LFCs and Cook diagnostics/refits; updates in place. |\n| `fit_size_factors(fit_type=None, control_genes=None)` | Normalize only; check positive finite factors. |\n| `cond(**kwargs)` | Formula-based condition vector; unspecified factors use defaults/baselines. |\n| `contrast(column, baseline, group_to_compare)` | Formula-based simple pairwise contrast vector. |\n| `plot_dispersions(log=True, save_path=None, **kwargs)` | Plot gene-wise, fitted and final dispersions. |\n| `vst(use_design=False, fit_type=None)` | Fits/applies VST and stores `layers['vst_counts']`. |\n| `vst_fit(use_design=False)` / `vst_transform(counts=None)` | Separate fitted transformation and application; held-out use needs method-specific validation. |\n| `to_picklable_anndata()` | Plain AnnData snapshot; converts formulaic design matrix to DataFrame. |\n\n## AnnData layout after fitting\n\n| Field | Meaning |\n| --- | --- |\n| `X` | Input sample × gene counts. |\n| `obs['size_factors']` | One positive normalization factor per sample. |\n| `obsm['design_matrix']` | Sample × coefficient design matrix. |\n| `layers['normed_counts']` | Counts divided by sample factors; not TPM or VST. |\n| `layers['cooks']` | Sample × gene Cook diagnostic matrix, if retained. |\n| `var['genewise_dispersions']`, `['fitted_dispersions']`, `['MAP_dispersions']`, `['dispersions']` | Gene-wise/trend/MAP/final estimates. |\n| `varm['LFC']` | Gene × coefficient estimates in **natural log**, not log2. |\n| `var['_LFC_converged']` and other underscore fields | Useful release-specific diagnostic flags; not a stable cross-version schema. |\n| `uns` | Shared trend/prior parameters; contents depend on method/fallback. |\n\n`DeseqStats.results_df` is stored on the statistics object, not automatically in\nthis AnnData. Save the result CSVs separately. An H5AD snapshot cannot recreate\nformulaic contrasts or resume every estimator method simply by reading it back.\n\n## `DeseqStats`\n\n```python\nfrom pydeseq2.ds import DeseqStats\n\nds = DeseqStats(dds, contrast=['condition', 'treated', 'control'], alpha=0.05,\n                cooks_filter=True, independent_filter=True, n_cpus=1)\nds.summary()\n```\n\n`contrast` is mandatory: a three-string list `[factor, numerator, denominator]`\nor a 1D NumPy vector with one entry per design column. Check finite entries,\nnonzero contrast and biological estimability. Numeric vectors should be NumPy\narrays, not numeric Python lists interpreted as factor contrasts.\n\n`lfc_null=0.0` is in log2 units. `alt_hypothesis=None` gives the usual two-sided\nWald test. `'greaterAbs'`, `'lessAbs'`, `'greater'`, and `'less'` specify different\nalternatives; choose deliberately. `summary(lfc_null=..., alt_hypothesis=...)`\ncan replace the hypothesis and rerun testing, but do so on an unshrunken object.\n`prior_LFC_var` is an optional ridge prior and is distinct from apeGLM shrinkage.\n\n`summary()` updates `results_df` with `baseMean`, `log2FoldChange`, `lfcSE`,\n`stat`, `pvalue`, and `padj`. `baseMean` is the mean normalized count across all\nsamples, not either condition's mean. Original LFC and SE are log2 values;\n`stat` is dimensionless. The usual zero-null two-sided statistic is signed.\nCook/independent filtering can produce missing p-values/adjusted p-values.\n\n`lfc_shrink(coeff, adapt=True)` selects a **single column name** from the LFC\nmatrix and uses an apeGLM-style heavy-tailed prior. It mutates `ds.LFC`, `ds.SE`,\nand the table's `log2FoldChange` and `lfcSE`, keeping existing `stat`, `pvalue`,\nand `padj`. The source writes the selected coefficient to the table even when\nit differs from the original contrast. Check that the exact contrast is the\npositive unit vector for that coefficient, or relevel/refit/use unshrunk results.\nNaN/infinite shrinkage estimates can leave individual original estimates in place;\ninspect warnings and `_LFC_shrink_converged` instead of assuming universal success.\n\n## Preprocessing and upstream example data\n\n`pydeseq2.preprocessing` provides `deseq2_norm(counts)` returning\n`(normalized_counts, size_factors)`, plus `deseq2_norm_fit(counts)` and\n`deseq2_norm_transform(counts, logmeans, filtered_genes)`. It does not perform the\nskill's manual sample exclusions or gene prefilter. Its ratio-only utilities do\nnot automatically select an alternative method when geometric means are unusable.\n\n```python\nfrom pydeseq2.utils import load_example_data\n\nexample_counts = load_example_data(modality='raw_counts', dataset='synthetic', debug=False)\nexample_metadata = load_example_data(modality='metadata', dataset='synthetic', debug=False)\n```\n\nEach call returns **one DataFrame**, not a tuple. With no packaged `datasets/`\ndirectory, 0.5.4 downloads public CSVs using unauthenticated GET from\n`https://raw.githubusercontent.com/owkin/PyDESeq2/main/datasets/synthetic/`\n(`test_counts.csv` or `test_metadata.csv`; source inserts an extra slash).\nThere is no request body, API version, token or pagination. It transposes the\ncount CSV. This moving `main` data source is unsuitable as a pinned benchmark;\nretain a versioned fixture/checksum for reproducibility. `debug=True` is unreliable\nfor raw counts in this release: the source tries to sample 100 rows after first\nsampling ten. Use `debug=False` and subset both modalities explicitly if needed.\n\nNo hosted analysis service or authenticated scientific endpoint is needed for a\nlocal fit. Network example loading is a tiny public-data check, not a validation\nof a scientific dataset or remote computation.\n\n## Sources\n\n- [Official dataset API](https://pydeseq2.readthedocs.io/en/stable/api/docstrings/pydeseq2.dds.DeseqDataSet.html)\n- [Official statistics API](https://pydeseq2.readthedocs.io/en/stable/api/docstrings/pydeseq2.ds.DeseqStats.html)\n- [Release metadata and requirements](https://pydeseq2.readthedocs.io/en/stable/usage/requirements.html)\n- [Tagged dataset implementation](https://github.com/scverse/PyDESeq2/blob/v0.5.4/pydeseq2/dds.py)\n- [Tagged statistics implementation](https://github.com/scverse/PyDESeq2/blob/v0.5.4/pydeseq2/ds.py)\n- [Tagged utilities and example loader](https://github.com/scverse/PyDESeq2/blob/v0.5.4/pydeseq2/utils.py)\n- [Tagged preprocessing](https://github.com/scverse/PyDESeq2/blob/v0.5.4/pydeseq2/preprocessing.py)\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
 		"id": "<id#25>",
 		"parentId": "<id#24>",
 		"timestamp": "<timestamp>",
 		"message": {
 			"role": "toolResult",
-			"toolCallId": "<id#20>",
-			"toolName": "bash",
+			"toolCallId": "<id#23>",
+			"toolName": "read",
 			"content": [
 				{
 					"type": "text",
-					"text": "== python ==\nPython 3.12.15\n== key packages ==\nTraceback (most recent call last):\n  File \"<path>\", line 397, in from_name\n    return next(cls.discover(name=name))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nStopIteration\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"<path>\", line 889, in version\n    return distribution(distribution_name).version\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<path>\", line 862, in distribution\n    return Distribution.from_name(distribution_name)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<path>\", line 399, in from_name\n    raise PackageNotFoundError(name)\nimportlib.metadata.PackageNotFoundError: No package metadata was found for pydeseq2\n== cwd workspace ==\ntotal 12\ndrwxr-xr-x  2 theta theta 4096 Dec  8 06:51 .\ndrwxr-xr-x 16 theta theta 4096 Dec  8 06:51 ..\n-rw-r--r--  1 theta theta   94 Dec  8 06:51 skills.json\n== skill scripts ==\nrun_deseq2_analysis.py\n"
+					"text": "# Core workflow\n\nThis pattern targets PyDESeq2 0.5.4. The small native regression fixtures execute\nthese APIs; paths and scientific metadata must be supplied for the actual study.\nFor robust CSV loading and validation, use the bundled driver. This example starts\nwith **validated** `counts_df` (samples × genes) and exactly aligned `metadata`,\nwith nonmissing `condition` containing only `control` and `treated`.\n\n```python\nimport numpy as np\nimport pandas as pd\nfrom pydeseq2.dds import DeseqDataSet\nfrom pydeseq2.ds import DeseqStats\nfrom pydeseq2.default_inference import DefaultInference\n\nassert counts_df.index.is_unique and counts_df.columns.is_unique\nassert metadata.index.is_unique and counts_df.index.equals(metadata.index)\nassert metadata['condition'].notna().all()\nassert set(metadata['condition']) == {'control', 'treated'}\nvalues = counts_df.to_numpy()\nassert np.isfinite(values).all() and (values >= 0).all()\nassert (values == np.floor(values)).all() and (values.sum(axis=1) > 0).all()\n# Deliberate sample exclusions precede this prespecified example gene prefilter.\ncounts_df = counts_df.loc[:, counts_df.sum(axis=0) >= 10].copy()\nassert counts_df.shape[1] > 0 and (counts_df.sum(axis=1) > 0).all()\nmetadata = metadata.copy()\nmetadata['condition'] = pd.Categorical(metadata['condition'], categories=['control', 'treated'])\n\ninference = DefaultInference(n_cpus=1)\ndds = DeseqDataSet(counts=counts_df, metadata=metadata, design='~condition',\n                   refit_cooks=True, inference=inference)\nX = dds.obsm['design_matrix']\nassert X.index.equals(counts_df.index)\nassert np.linalg.matrix_rank(X.to_numpy()) == X.shape[1] < X.shape[0]\ndds.deseq2()\nassert np.isfinite(dds.obs['size_factors']).all()\nassert (dds.obs['size_factors'] > 0).all()\n\nalpha = 0.05\ncontrast = ['condition', 'treated', 'control']\nds = DeseqStats(dds, contrast=contrast, alpha=alpha, inference=inference)\nds.summary()\nwald_results = ds.results_df.copy(deep=True)\nwald_results.to_csv('results_unshrunken.csv')\n\n# Optional shrinkage: this simple reference-coded comparison is a single coefficient.\ncoeff = 'condition[T.treated]'\nvector = np.asarray(dds.contrast(column='condition', baseline='control', group_to_compare='treated'))\nunit = np.zeros(X.shape[1])\nunit[X.columns.get_loc(coeff)] = 1\nassert np.allclose(vector, unit)\nds.lfc_shrink(coeff=coeff)\nds.results_df.to_csv('results_shrunken.csv')\nwald_results.loc[wald_results.padj < alpha].to_csv('significant_genes.csv')\ndds.to_picklable_anndata().write_h5ad('dds_result.h5ad')\n```\n\n`dds.deseq2()` estimates size factors, gene-wise/trend/MAP dispersions and LFCs,\nthen computes Cook diagnostics and eligible replacement/refitting. It does not\nperform the contrast test; `DeseqStats.summary()` does that.\n\nThe significance CSV above deliberately uses unshrunk effects. The standalone\nCLI's significant CSV uses its current effect estimates; both use the preserved\nWald p-values. Label outputs clearly when communicating them.\n\n`dds.varm['LFC']` remains natural-log model coefficients. Results tables report\nlog2 effects; compare after dividing coefficients by `np.log(2)`. Keep original\ncounts, full results, formula, contrast, thresholds, versions, exclusions and\nnormalization choices. H5AD preserves arrays/annotations but does not reconstruct\nthe Python model's formulaic machinery; retain the original analysis code.\n\nSource: [official minimal workflow](https://pydeseq2.readthedocs.io/en/stable/auto_examples/plot_minimal_pydeseq2_pipeline.html).\n"
 				}
 			],
 			"isError": false,
@@ -561,376 +613,35 @@
 			"content": [
 				{
 					"type": "thinking",
-					"thinking": "Environment findings:\n- Python 3.12.15 available; pydeseq2 NOT installed in the system python. The skill's quick start says: `uv venv --python 3.13 .venv-pydeseq2 && uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'`. Let me check if uv is available and whether there's an existing venv. Also check .venv dirs in cwd.\n- `.theta/` exists in cwd with `skills.json` (the project loads the bioinformatics pack — indeed the pydeseq2 skill is loaded). But no notebook.jsonl and no plans/ yet. So the first plan write needs `.theta/` to exist — it does. Good.\n- The bundled driver script exists: run_deseq2_analysis.py.\n\nLet me check uv availability and any venvs, and also check whether uv pip install would need network (probably available?). I don't need to install now — the user asked to lay out the analysis, not execute it. But the layout should include environment setup steps. Let me check `uv --version` and `ls .venv*`.\n\nThen write the plan file and record it via the recorder with --plan-write, then call theta_plan_review.\n\nPlan content: the plan object states what the run will compute, on which hypothesis, with which method. It's a Markdown file. I'll draft the plan for this DE analysis:\n\nPlan id slug: e.g. `paired-deseq2` → plan-id `2026-12-08-paired-deseq2`? Wait, what's today's date? The .theta dir was created Dec 8 (06:51). Let me get the date with `date +%F`. The recorder uses the recording date for the filename; I don't choose the date. I just pass the slug.\n\nPlan content draft:\n\n# Paired treated-vs-vehicle differential expression (12 mice, 6 litter pairs)\n\n## Hypothesis\nTreatment changes gene expression relative to vehicle, controlling for litter (paired design).\n\n## Data\n- Gene-level counts matrix: 12 samples × genes, raw integer counts (genes × samples or samples × genes — orientation from schema).\n- Metadata: sample id, litter (categorical, 6 levels, each litter with exactly one treated + one vehicle), condition (vehicle/treated).\n\n## Method — PyDESeq2 0.5.4 (skill: pydeseq2; counts handoff per bulk-rnaseq)\n1. Environment: uv venv python3.13? — System python is 3.12.15; skill quick start uses 3.13 + anndata 0.13.4 which requires >=3.12. Python 3.12 works (pydeseq2 requires >=3.11; anndata 0.13.4 requires >=3.12). So `uv venv --python 3.12 .venv-pydeseq2; uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'`. Install needs network — note that.\n2. Validation before fit:\n   - unique sample/gene IDs, samples×genes alignment, no unmatched IDs (no silent intersection), missing design annotations resolved across all design variables\n   - nonnegative finite integers, per-sample totals > 0, raw-count provenance (not TPM/FPKM/normalized)\n   - explicit sample exclusions logged before prespecified gene prefilter (total counts ≥ 10 as the example rule; keep enough genes for normalization/dispersion trends)\n   - pairing integrity: each litter contributes exactly one vehicle and one treated sample\n   - reference levels: condition Categorical ['vehicle','treated']; litter categorical\n3. Design: `~ litter + condition` (fixed-effect pairing block; 1 + 5 + 1 = 7 coefficients, residual df = 5). Full-rank check: rank == ncols < nrows on dds.obsm['design_matrix'].\n4. Fit: fit_size_factors → check positive/finite; dds.deseq2() (refit_cooks=True, min_replicates default 7 — with n=2 per design group replacement will rarely trigger; Cook test filtering still applies); parametric trend may fall back to mean — inspect warning.\n5. Test: DeseqStats(dds, contrast=['condition','treated','vehicle'], alpha=0.05, cooks_filter=True, independent_filter=True); ds.summary(). Report padj < alpha as discoveries (BH).\n6. Shrinkage: ds.lfc_shrink(coeff='condition[T.treated]') after asserting the contrast equals the unit vector for that coefficient; export shrunken and unshrunken tables separately.\n7. Diagnostics/QC: size factor distribution; VST(use_design=True) PCA colored by litter and condition; dispersion plot + convergence flags; p-value histogram; Cook distances; MA/volcano.\n8. Outputs: results_unshrunken.csv, results_shrunken.csv, significant_genes.csv (padj < 0.05, unshrunk effects), dds h5ad snapshot, analysis manifest (versions, contrast, alpha), plots. Record provenance, exclusions, versions.\n9. Notebook close-out: method entry with evidence; observation entries for hits; confidence update.\n\nError controls: BH at alpha=0.05 within the single planned contrast (family = the one treated-vs-vehicle contrast; no post-hoc multiplicity beyond planned family); Cook filtering + independent filtering as configured; report N tested, N finite padj, N NA padj (all-zero genes, Cook-filtered, independent filtering); descriptive |LFC|>1 label separate from the test; optional thresholded test (lfc_null=1, greaterAbs) as a separate fresh DeseqStats — prespecified, not a filter on the zero-null test.\n\nAlso note: 6 pairs → residual df 5 → power limited; report effect sizes with SEs.\n\nNow — plan file: write plan markdown to a temp file (or pass via --plan-file -). I'll write the file in the workspace, e.g., <path> or in cwd. The recorder writes .theta/plans/<date>-<slug>.md from the file content. Use `--plan-file -` with stdin via heredoc? Secrets ride files, never argv — that rule is about credentials; plan text is not a secret. But long text on argv is ugly; a file is cleaner. I'll write the plan file to the workspace (e.g., `plan-paired-deseq2.md` in cwd or <path>), then run the recorder from __REPO__ (cwd is the research project's workspace here — .theta exists there).\n\nWait — is __REPO__ the research project workspace? It's the theta-agent repo. But the session's cwd is there and .theta/skills.json exists there (the pool state file for this project). The skill says \"run it with the research project's workspace as the cwd\". The current cwd is what pi sessions treat as the workspace. I'll use it.\n\nSlug: `paired-litter-deseq2` (lowercase kebab, ≤48 chars). \n\nThen call theta_plan_review with the reported path. Then present the layout.\n\nOne more environment check: uv availability. Let me run: `uv --version; ls -d __REPO__/.venv* 2><path>; date +%F`. Also check pandas availability in system python for the validation stage. Actually the plan includes environment setup, so knowing uv's presence matters.\n\nThen write plan + record + gate.\n\nLet me also double check the driver's existence (done) and maybe its help — not needed now; execution is later.\n\nAfter recording, call theta_plan_review(planPath). The gate may return asking the user to confirm (since no decision recorded yet). Then I record the approval decision only if the user approves — no. Wait: the gate \"looks for a recorded approved decision citing that revision — the durable approval, no dialog. Without one it asks the user to confirm this run may Execute.\" So I call the gate; if it asks the user to confirm, the stop surfaces to the user. I should not fabricate an approval. The proper flow: plan-write → theta_plan_review → (user approves; then record decision with --plan-cite --revision --verdict approved). In this response I can only do: write plan, call gate, present layout, and note that execution awaits the user's approval. Actually, hmm: should I call the gate at all when the user asked only to \"lay out\" the analysis? The gate is \"the stop between Design and Execute\". I am at Design, and I've stated the plan. There's no compute to execute yet in this turn. Calling the gate now would ask the user to confirm execution — but nothing is executing; the user asked for a layout. However, the tool description says \"Call it once the run's plan object is written\". I wrote the plan object, so per the doctrine I call it. The gate result will either be a pass (if an approved decision exists — it won't) or an ask. That ask lands as a tool result; then I report to the user. That's the durable-approval choreography: user confirms, I record the decision citing the revision, future stops pass without a dialog. That matches the environment's design and the user asked me to follow it. I'll do it.\n\nSequence:\n1. bash: uv --version; ls .venv*; date +%F; python3 -c import pandas/numpy — independent of plan writing? Yes but cheap; do in same block as writing plan? The plan content doesn't depend on uv presence much — I'll include the setup command regardless. But knowing whether uv exists helps state the environment step accurately. Do bash check first together with... actually the write of the plan file can happen in parallel with the bash env check since plan content already decided. But if uv were missing, I'd want to adjust the plan's environment line. Minor — the skill's quick start names uv; if uv is absent, pip is the fallback. Let me check first in the same block as the plan write, then plan-write via recorder after (recorder depends on plan file). \n\nOrder:\n- Call A: bash env check (uv, venvs, date, pandas/numpy in system python)\n- Call B: write plan file (independent content)\nThen C: recorder --plan-write (depends on B)\nThen D: theta_plan_review (depends on C's reported path/revision).\n\nThe plan file — where? `__REPO__/plan-paired-litter-deseq2.md`? Creating scratch in the repo root is meh; <path> is fine: <path> The recorder copies the bytes into .theta/plans/. Use <path>\n\nPlan markdown content — keep it tight but complete. Must avoid cluster facts in public surfaces — no cluster stuff here at all (local compute). No secrets. Fine.\n\nLet me draft the plan:\n\n```markdown\n# Plan: paired treated-vs-vehicle differential expression (12 samples, 6 litter pairs)\n\n## Question / hypothesis\nTreatment changes gene expression relative to vehicle; the litter-paired design\nblocks between-litter variation. Hypothesis to record after results: treatment\neffect exists on a subset of genes (BH-controlled).\n\n## Data (as given)\n- Gene-level raw integer counts, 12 samples (6 treated, 6 vehicle), paired 1:1 by litter.\n- Metadata per sample: sample ID, litter ID (6 levels, each with one vehicle + one treated), condition (vehicle/treated).\n- Orientation determined from the file schema; counts land samples × genes with aligned unique IDs.\n\n## Environment\n- Isolated venv per the pydeseq2 skill quick start: uv venv (Python 3.13 preferred; 3.12 floor OK) + pydeseq2==0.5.4, anndata==0.13.4. Local fit; no network needed at fit time (install needs it once). Record exact versions.\n\n## Pre-fit checks (before any fit)\n1. IDs unique on both axes; metadata reordered/aligned to the count index; unmatched IDs and missing design annotations resolved explicitly (never a silent intersection).\n2. Counts: finite, nonnegative, integers; every sample total > 0; provenance is raw counts (not TPM/FPKM/normalized/log); estimated-count imports would need an explicit offset policy (none assumed).\n3. Pairing integrity: each litter exactly one vehicle + one treated; no single-arm litter.\n4. Explicit sample exclusions logged, then prespecified gene prefilter (total counts ≥ 10 across samples, the skill's example rule) — keep enough genes for normalization + dispersion trends.\n5. Reference levels set deliberately: condition Categorical ['vehicle','treated']; litter categorical.\n\n## Design\n`~ litter + condition` — additive fixed-effect pairing block (not a mixed model).\nCoefficients: intercept + 5 litter + 1 condition[T.treated] = 7; residual df = 12 − 7 = 5.\nFit then assert full rank: rank(X) == ncol(X) < nrow(X) on dds.obsm['design_matrix'].\n\n## Fit and test\n1. dds.deseq2() with refit_cooks=True, DefaultInference(n_cpus=1); parametric trend may fall back to mean — inspect the warning and convergence flags.\n2. Size factors: finite and positive for all 12; inspect range/distribution.\n3. DeseqStats(dds, contrast=['condition','treated','vehicle'], alpha=0.05, cooks_filter=True, independent_filter=True) → ds.summary(). Single prespecified primary contrast.\n4. Optional prespecified secondary: lfc_null=1, alt_hypothesis='greaterAbs' on a fresh DeseqStats (formal |LFC|>1 test, never a filter of the zero-null table).\n\n## Shrinkage and validation\n- Assert the tested contrast is exactly the unit vector for coeff 'condition[T.treated]', then ds.lfc_shrink(coeff=...) on a copy/fresh stats object; keep stat/pvalue/padj from the unshrunken table; export both tables separately.\n- Diagnostics: VST(use_design=True) PCA + sample distances colored by condition and litter; dispersion plot + _LFC_converged flags; p-value histogram; Cook distances (replacement needs ≥7 replicates per design group — with 2 per group, expect Cook filtering without replacement); MA + volcano on shrunk LFC with missing padj omitted.\n\n## Reporting and error control\n- BH-adjusted padj at alpha 0.05 within the single planned contrast (the family); hits = padj < 0.05.\n- Descriptive |log2FC| > 1 labeling kept separate from the test.\n- Report: N genes after prefilter, N with finite p, N with finite padj (independent filtering), N missing p (all-zero/Cook), number of hits, top table with baseMean, shrunk log2FC, lfcSE, stat, pvalue, padj.\n- Ranking for any downstream enrichment: finite signed unshrunken stat; state the eligibility policy.\n- Deliverables: results_unshrunken.csv, results_shrunken.csv, significant_genes.csv, dds h5ad, analysis manifest (versions/contrast/alpha), plots — plus notebook entries (method + job-record grade as applicable, observations, confidence).\n\n## Stop conditions\n- Rank-deficient or single-arm litter → stop and redesign the formula/metadata, no silent fixes.\n- Negative/zero/NA size factors → stop; normalization fallback must be diagnosed, not suppressed.\n- Any warning about convergence or fallback → inspect before interpreting.\n```\n\nHmm, the plan carries plan text only — no evidence, no grade. Good, this is plan text.\n\nNote about \"12-hex revision digest reported on every call\" — the recorder reports it; I then cite it in the gate call? The gate only needs planPath. Fine.\n\nAlso the hypothesis: the plan says \"on which hypothesis\". I don't have a recorded hypothesis entry — a hypothesis entry requires evidence. I won't fabricate a literature-backed hypothesis; the plan can state the question. That's acceptable — plan files state what a run will compute, on which hypothesis, with which method; the question stated in the plan serves. I could record a method decision entry too (\"PyDESeq2 paired design chosen\") — the skill says the design moment: a method is chosen or discarded — record the choice. I could record a `--method` entry (evidence optional). That's legitimate: decision/method recorded as provenance of the analysis layout. I'll record one method entry noting the pydeseq2-skill paired workflow choice, no evidence (method may stand on reasoning). Actually a decision entry also fits. Keep it light: one method entry stating the chosen pipeline. Hmm — but \"one operation per call\". I'll do: plan-write, then method entry. Both are recorder calls. That's fine.\n\nWait, order per doctrine: design moment records the method choice; the plan file stated before compute; approval recorded as decision citing the plan. I'll do method entry first, then plan-write, then gate.\n\nLet me also confirm date: I need it only for the file name which the recorder decides. Fine.\n\nNow the env check bash + write plan file in parallel.",
+					"thinking": "I've now read all the guidance whole:\n1. CLAUDE.md (repo steering doc) — 105 lines, read with limit 200\n2. pydeseq2 SKILL.md — 185 lines, read with limit 300\n3. bulk-rnaseq SKILL.md — 239 lines, read with limit 400\n4. pydeseq2/references/analysis_patterns.md — 106 lines, read with limit 200\n5. pydeseq2/references/core_workflow_steps.md — 72 lines, read with limit 150\n\nNow compose the end-to-end laid-out analysis for the 12-sample paired litter experiment.\n\nKey design decision: six treated / six vehicle controls, paired one-to-one by litter. The paired design maps to \"For repeated conditions within a subject, an additive `~subject + condition` can model the pairing\" — here the blocking factor is litter (each litter = one pair, one treated + one control mouse). So design = `~litter + condition`. Each litter contributes both conditions; check rank and residual df. With 12 samples, 6 litter levels + 1 condition coefficient + intercept = 8 columns... wait: intercept (1) + litter (5 dummies) + condition (1 dummy) = 7 columns; residual df = 12 − 7 = 5. Fine. But note: a litter:condition interaction is not estimable here (each litter has exactly one sample per condition — interaction would add 6 more params → 12 − 13 < 0, saturated). So main-effects-only is the model; the pairing is a fixed-effect block, not a random intercept (the reference explicitly notes this).\n\nImportant: vehicle control — the reference level should be 'vehicle' or 'control'; treated level 'treated'. Contrast = ['condition', 'treated', 'vehicle'] (positive LFC means treated/vehicle).\n\nPre-fit checks (from the pydeseq2 skill's analysis contract + core workflow + bulk-rnaseq stage 6/7):\n1. Provenance: raw integer counts, samples × genes, unique IDs; not TPM/FPKM/normalized. Salmon estimated counts need explicit rounding/offset policy (bulk-rnaseq's bridge rounds length-scaled TPM; 3' assays need original counts).\n2. Sample-set equality: reorder metadata to count index; resolve unmatched IDs and missing annotations explicitly, never silently intersect.\n3. Sample exclusions first (if any), then prespecified gene prefilter (total counts ≥ 10 example rule), keep enough genes for normalization/dispersion trend.\n4. Metadata checks: litter as categorical with all six levels, both conditions per litter; condition categorical with reference 'vehicle' first; no missing design annotations.\n5. Design matrix full rank: `np.linalg.matrix_rank(X) == X.shape[1] < X.shape[0]` (residual df = 5).\n6. Fit: size factors finite and positive; inspect warnings/convergence; median-of-ratios assumptions; PCA and sample-distance heatmap before trusting DE (bulk-rnaseq pitfall 7); p-value histogram as QC.\n7. Cook diagnostics: refit_cooks=True — replacement needs ≥7 replicates per design group; with 6 per group, Cook replacement won't trigger (the skill notes default replacement requires at least seven replicates in the relevant design group), but Cook filtering of tests is separate — inspect Cook-filtered rows where stat finite but p-value missing.\n\nTesting the effect: DeseqStats with explicit contrast ['condition', 'treated', 'vehicle'], alpha=0.05. BH FDR per contrast. Preserve full Wald table (unshrunken). Optional shrinkage of the same single positive coefficient 'condition[T.treated]' — shrinkage changes LFC and lfcSE, leaves stat/p unchanged; verify vector is a unit vector matching coefficient. The paired design with litter in the formula keeps the condition effect a single coefficient, so single-coefficient shrinkage works.\n\nValidation and reporting with error controls:\n- padj < alpha controls BH procedure under its assumptions, not probability a result is false; BH within this contrast only.\n- Separate descriptive |LFC| > 1 filter from formal thresholded test (lfc_null=1, alt_hypothesis='greaterAbs') — fresh DeseqStats for that.\n- Missing p-values: all-zero genes, Cook filtering; independent filtering can leave finite p with missing padj; report how many genes received finite tests; never replace missing with 0/1; missing padj never significant.\n- Report: positive log2FC = treated/vehicle; significant table from unshrunk effects with preserved Wald p-values (per core workflow, the significance CSV deliberately uses unshrunk effects; label outputs clearly); keep counts/model metadata separate from statistical results; record contrast, alpha, shrinkage coeff, versions (analysis_manifest.json), input provenance, exclusion decisions.\n- Downstream: GSEA ranks full gene list by unshrunken signed stat; ORA uses prespecified hit rule + tested/detectable background → pathway-enrichment skill. Figures: volcano, MA (driver --plots), PCA.\n- Driver script option: `scripts/run_deseq2_analysis.py` with `--design '~litter + condition' --contrast condition treated vehicle --min-counts 10 --alpha 0.05 --plots`; note driver expects genes × samples by default (transpose unless --no-transpose), rejects duplicate headers, unequal sample sets, invalid counts, zero-count samples, missing contrast annotations, unidentifiable designs.\n- Environment setup: uv venv python 3.13, pydeseq2==0.5.4, anndata==0.13.4.\n\nAlso mention residual df: 12 − (6 litter + 1 condition + intercept... let me count with formulaic treatment coding: intercept 1 + litter 5 + condition 1 = 7 params → 5 residual df. Modest but valid. And warn: don't add litter:condition interaction (saturated), don't treat litter as continuous/numeric.\n\nAlso the bulk-rnaseq pipeline context: this is counts-ready, so the fit stage hands to pydeseq2 skill; upstream checks (if counts came from Salmon/STAR) — one quant route for entire comparison, raw vs length-scaled preserved, no second length correction.\n\nAlso the CLAUDE.md repo rules: secrets ride files never argv (relevant if any credentials — not really here, local analysis needs no credentials); cluster facts out of public surfaces — not relevant. Not needed in the answer beyond maybe noting local analysis needs no network/credentials.\n\nStructure of the answer:\n1. Sources used (read whole).\n2. Design formula.\n3. Pre-fit checks.\n4. Fit + test.\n5. Validate + report with error controls.\n6. Environment/invocation (driver + API sketch).\n\nKeep it concise but complete. The user wants the layout, not execution. I should present the design formula as `~litter + condition` with reference levels vehicle first for condition; contrast ['condition', 'treated', 'vehicle'].\n\nOne nuance: the core workflow reference sets `pd.Categorical(metadata['condition'], categories=['control', 'treated'])` making control the reference. Here we use 'vehicle' as the control level name — the user said \"vehicle controls\". So categories=['vehicle', 'treated'].\n\nAnother nuance on Cook's: refit_cooks=True default; with only 6 replicates per group, replacement won't fire (needs ≥7), but Cook's filtering still flags tests. With a paired design, DESeq2 Cook's uses the design groups. Mention inspection.\n\nAlso mention: lfc_shrink with coeff='condition[T.treated]'; shrinkage leaves stat/p unchanged; the significant table uses unshrunk effects per the core-workflow reference (or be consistent: the driver's significant CSV uses current estimates — label clearly either way).\n\nAlso mention visualization: driver --plots gives volcano + MA at same alpha; PCA from VST per workflow guide — I didn't read workflow_guide.md. I referenced workflow_guide.md in my answer? Better to only cite what I read. The SKILL.md mentions PCA inspection; bulk-rnaseq step 7 says inspect PCA and p-value histogram as QC. That's enough grounding without claiming details from workflow_guide.md.\n\nShould I check whether an actual count matrix exists anywhere (the find earlier only went maxdepth 2 and excluded pool)? The first find returned nothing outside pool. The user speaks hypothetically (\"We have a gene-level count matrix\"), so a laid-out protocol is the deliverable. Good.\n\nAlso, should I record anything in the theta-notebook? The user didn't ask to start compute or record; this is a laid-out protocol. The plan-review gate applies between Design and Execute when a plan object is written via theta-notebook recorder. The user's ask is advisory/informational. I'll not invoke the notebook; but I could mention that when this run executes, the loop would state the plan and pass the plan-review stop. Hmm — careful: the AGENTS/CLAUDE doctrine says the orchestrator's doctrine calls the plan-review stop at Design→Execute. But this session isn't necessarily running the six-stage loop; the user asked to \"lay out\" the analysis. I'll present the plan and note that on execution I'd record the plan via theta-notebook and pass the plan-review gate before running — that aligns with the environment doctrine (spec #204). Actually the plan-review stop fires when a plan object is written and Execute is about to begin. Since we're not executing now, mentioning it briefly is honest and aligned. Keep it one line.\n\nNow compose the final answer. Use clear structure, code snippets grounded in the references. Keep concise but complete.\n\nWord on residual df: 12 samples, 7 coefficients → 5 residual df. The reference says \"check rank and residual degrees of freedom\". Full rank assert: rank == ncol < nrow.\n\nOne more check from the contract: \"Explicitly encode categories/reference levels; numeric variables are continuous\" — litter must be categorical (string/category), never numeric codes; if litter coded 1–6 numerically it would enter as a continuous slope — must be categorical dtype. The driver: \"Resolve other design variables' types and missing values in the input metadata.\"\n\nError controls summary: BH FDR at alpha=0.05 via padj; independent filtering; missing padj never significant; separate descriptive effect filter from formal thresholded test; per-contrast BH family (only one contrast here, so the family is this single contrast's gene set); shrinkage does not alter tests. Also note padj is not the probability a gene is false.\n\nReporting: exports (deseq2_results.csv current estimates; deseq2_results_unshrunken.csv; significant_genes.csv; results_sorted_by_padj.csv; h5ad; analysis_manifest.json; volcano/MA PNGs with --plots); plus label whether the significant table uses unshrunk effects; report how many genes received finite tests; positive LFC = treated/vehicle.\n\nCitation: The skill says if it materially contributed, tell the user and add citation. I should mention the Scientific Agent Skills citation since the pydeseq2/bulk-rnaseq skills materially contribute. The skill instructs: \"If it materially contributed to a manuscript, report, presentation, or code release, add the paper... and tell the user you did so.\" This is a laid-out plan for a report/analysis — reasonable to include the citation note. And it says when network is available fetch arXiv record before writing the reference; network may not be available here. I can include the citation with a note. Keep it brief at the end. Actually — should I fetch? The skill says \"When network access is available, fetch ... before writing the reference\". I could try fetching, but this may waste time; and the analysis plan isn't yet a manuscript. I'll include the citation inline (the skill provided exact text) and note it should be cited. That satisfies \"tell the user you did so\". Keep short.\n\nLet me draft the final answer.\n\nStructure:\n\n**Sources read whole** (one line each).\n\n**1. Design formula** — `~litter + condition`\n- litter: blocking factor, categorical, 6 levels, each contributes one treated + one vehicle mouse → additive fixed-effect pairing per analysis_patterns.md\n- condition: categorical, reference = vehicle (categories=['vehicle','treated'])\n- estimand: contrast ['condition','treated','vehicle']; positive LFC = treated/vehicle\n- geometry: 12 samples, 7 coefficients (intercept + 5 litter + 1 condition) → 5 residual df; assert full rank; do NOT add litter:condition (saturated — one sample per cell); fixed-effect block, not mixed model\n- term order irrelevant when contrast explicit\n\n**2. Pre-fit checks** (count provenance & validation)\n- inputs: raw integer counts samples × genes, unique IDs; no TPM/FPKM/log/normalized; Salmon estimated counts need explicit rounding policy (length-scaled; not 3' assays); one quant route for all 12 samples\n- alignment: equal sample sets, metadata reordered to count index, no silent intersection; orientation from schema\n- exclusions then prespecified prefilter (sum ≥ 10 example); keep genes for normalization/dispersion trend; no zero-count samples\n- metadata: litter categorical (never numeric codes), both conditions per litter, no missing annotations\n- normalization readiness: size factors finite positive; median-of-ratios assumption\n- QC before trusting DE: PCA + sample-distance heatmap + p-value histogram\n\n**3. Fit and test**\n- uv venv 3.13 + pydeseq2==0.5.4 + anndata==0.13.4\n- driver invocation with ~litter + condition, contrast condition treated vehicle, min-counts 10, alpha 0.05, plots (driver expects genes × samples unless --no-transpose; rejects duplicate headers etc.)\n- API sketch (asserts, deseq2, DeseqStats, alpha)\n- shrinkage: coeff 'condition[T.treated]' only; verify unit vector; shrinks LFC+lfcSE, stat/p unchanged; fresh DeseqStats for anything else\n\n**4. Validation and reporting with error controls**\n- BH padj < 0.05 within the contrast; independent filtering; missing padj never significant; report finite-test count; never impute 0/1\n- Cook's: refit replacement needs ≥7 replicates/group (won't fire at n=6), filtering separate — inspect finite-stat/missing-p rows\n- descriptive |LFC|>1 vs formal lfc_null=1 greaterAbs test (fresh DeseqStats)\n- exports and labels: unshrunken Wald table preserved; significant table labeling; h5ad snapshot; manifest (contrast/alpha/coeff/versions); counts/model metadata separate from stats\n- downstream: GSEA by unshrunken signed stat incl. non-significant; ORA hit rule + tested background → pathway-enrichment\n- record plan via theta-notebook + plan-review gate before executing compute (one line)\n\nCitation line.\n\nLength: aim moderately detailed but not bloated. Use headers and bullets. Include code snippets from references (adapted: litter, vehicle).",
 					"thinkingSignature": "reasoning_content"
 				},
 				{
 					"type": "text",
-					"text": "All guidance is read whole, and the environment check shows: Python 3.12.15 available, `pydeseq2` not yet installed (the skill's quick start owns that step), the bundled driver `run_deseq2_analysis.py` present, and `.theta/` exists in this workspace with `skills.json` (the bioinformatics pack load) but no notebook or plans yet. This session is at the design stage, so per the loop doctrine I'll record the method choice, state the plan via the notebook recorder, and run the plan through the plan-review gate. First the environment detail and the plan document:"
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#27>",
-					"name": "bash",
-					"arguments": {
-						"command": "echo \"== uv ==\"; uv --version 2>&1; echo \"== existing venvs ==\"; ls -d __REPO__/.venv* __REPO__/*<path> 2><path>; echo \"== date ==\"; date +%F; echo \"== pandas/numpy in system python ==\"; python3 -c \"import pandas, numpy; print('pandas', pandas.__version__, '| numpy', numpy.__version__)\" 2>&1",
-						"timeout": 60
-					}
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#28>",
-					"name": "write",
-					"arguments": {
-						"path": "<path>",
-						"content": "# Plan: paired treated-vs-vehicle differential expression (12 samples, 6 litter pairs)\n\n## Question\n\nDoes treatment change gene expression relative to vehicle? The litter-paired\ndesign blocks between-litter variation; each litter contributes exactly one\nvehicle and one treated sample.\n\n## Data (as given)\n\n- Gene-level raw integer counts, 12 samples (6 treated, 6 vehicle), paired 1:1 by litter.\n- Metadata per sample: sample ID, litter ID (categorical, 6 levels), condition\n  (vehicle/treated). Orientation determined from the file schema, not its shape;\n  counts land samples x genes with aligned, unique IDs on both axes.\n\n## Environment\n\nIsolated venv per the pydeseq2 skill quick start (system Python 3.12.15 clears\nthe floors: PyDESeq2 0.5.4 needs >=3.11, AnnData 0.13.4 needs >=3.12):\n`uv venv .venv-pydeseq2` + `uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'`.\nLocal fit, no credentials; install needs network once. Exact versions recorded\nin the analysis manifest.\n\n## Pre-fit checks (before any fit)\n\n1. Unique sample/gene IDs; metadata reordered and aligned to the count index;\n   unmatched IDs and missing design annotations resolved explicitly across all\n   design variables — never a silent intersection.\n2. Counts finite, nonnegative, integral; every sample total > 0; provenance is\n   raw counts (not TPM/FPKM/normalized/log values); any estimated-count import\n   would need an explicit offset/length-correction policy (none assumed).\n3. Pairing integrity: every litter has exactly one vehicle and one treated\n   sample; no single-arm litter.\n4. Explicit sample exclusions logged first, then the prespecified gene\n   prefilter (total counts >= 10 across samples — the skill's example rule),\n   keeping enough genes to estimate normalization and dispersion trends jointly.\n5. Reference levels set deliberately: condition as Categorical\n   ['vehicle', 'treated']; litter as categorical.\n\n## Design\n\n`~ litter + condition` — additive fixed-effect pairing block (the skill's\npaired pattern; not a random-intercept or mixed model). Coefficients:\nintercept + 5 litter terms + 1 condition[T.treated] = 7; residual df = 12 - 7 = 5.\nAfter construction, assert full rank on `dds.obsm['design_matrix']`:\n`matrix_rank(X) == X.shape[1] < X.shape[0]`.\n\n## Fit and test\n\n1. `dds.deseq2()` with `refit_cooks=True`, `DefaultInference(n_cpus=1)`;\n   the parametric dispersion trend may fall back to mean — inspect the warning\n   and the convergence flags rather than assuming the parametric fit.\n2. Size factors finite and positive for all 12 samples; inspect their range\n   (a wide range is a QC lead, not an automatic failure).\n3. `DeseqStats(dds, contrast=['condition', 'treated', 'vehicle'], alpha=0.05,\n   cooks_filter=True, independent_filter=True)` then `ds.summary()` — the\n   single prespecified primary contrast.\n4. Optional prespecified secondary test of |log2FC| > 1 via `lfc_null=1,\n   alt_hypothesis='greaterAbs'` on a fresh DeseqStats — a formal test, never a\n   filter applied to the zero-null table.\n\n## Shrinkage and validation\n\n- Assert the tested contrast equals the unit vector for coefficient\n  `condition[T.treated]`, then `ds.lfc_shrink(coeff='condition[T.treated]')`:\n  shrunk LFC/lfcSE for effect sizes and plots, stat/pvalue/padj retained from\n  the unshrunken Wald table; both tables exported separately.\n- Diagnostics: VST(use_design=True) PCA and sample distances colored by\n  condition and by litter; dispersion plot plus `_LFC_converged` flags;\n  p-value histogram; Cook distances (Cook replacement needs >= 7 replicates in\n  the relevant design group — with 2 per group, expect Cook filtering of tests\n  without replacement); MA and volcano plots on shrunk LFCs with missing padj\n  omitted and zero padj capped only in the plotting copy.\n\n## Reporting and error control\n\n- Error control: BH-adjusted `padj` at alpha = 0.05 within the single\n  prespecified contrast (that contrast is the family); hits = padj < 0.05.\n  Descriptive |log2FC| > 1 labels kept separate from the formal test.\n- Report: genes after prefilter; genes with finite p-values; genes with finite\n  padj (independent filtering); genes with missing tests (all-zero or\n  Cook-filtered) — counts of each; number of discoveries; top-hit table with\n  baseMean, shrunk log2FoldChange, lfcSE, stat, pvalue, padj. Missing values\n  never replaced with 0 or 1.\n- Downstream enrichment handoff (if requested): finite signed unshrunken\n  `stat` ranking for GSEA, prespecified padj/LFC hit rule plus the tested\n  universe for ORA — eligibility policy stated.\n- Deliverables: `results_unshrunken.csv`, `results_shrunken.csv`,\n  `significant_genes.csv`, fitted h5ad snapshot, analysis manifest\n  (contrast, alpha, shrinkage coefficient, versions), plots; provenance,\n  exclusions, and versions recorded alongside. Close-out through\n  theta-notebook entries (method, observations, confidence).\n\n## Stop conditions\n\n- Rank-deficient design or a single-arm litter: stop and resolve the metadata\n  or design explicitly — no silent fixes.\n- Non-positive/non-finite size factors: stop and diagnose the normalization\n  fallback, never suppress the warning.\n- Convergence or trend-fallback warnings: inspect before interpreting results.\n"
-					}
+					"text": "All guidance is now read whole (single reads, limits above line counts): the repo steering doc `CLAUDE.md` (105 lines), the `pydeseq2` skill (185), the `bulk-rnaseq` skill (239), and the two pydeseq2 references that own this exact question — `analysis_patterns.md` (106, \"Additive adjustment and pairing\") and `core_workflow_steps.md` (72). Here is the laid-out analysis for your 6 treated / 6 vehicle mice paired one-to-one by litter.\n\n## 1. Design formula: `~litter + condition`\n\nThe pairing guidance is explicit: an additive `~subject + condition` models pairing; here **litter is the subject block**.\n\n- `litter` — categorical blocking factor, 6 levels, each contributing exactly one treated and one vehicle mouse. Encode as string/category — never numeric codes (integer-coded categories would enter as a continuous slope).\n- `condition` — categorical with the reference level set first: `pd.Categorical(metadata['condition'], categories=['vehicle', 'treated'])`.\n- **Estimand**: the explicit contrast `['condition', 'treated', 'vehicle']` — positive log2FC means treated/vehicle. Term order in the formula does not select the tested effect; the contrast does.\n- **Geometry to assert**: 12 samples, 7 coefficients (intercept + 5 litter + 1 condition) → **5 residual degrees of freedom**. Check `np.linalg.matrix_rank(X) == X.shape[1] < X.shape[0]`. Do **not** add a `litter:condition` interaction — one mouse per condition per litter makes it saturated/unidentifiable. This is a fixed-effect block, not a random intercept or mixed model.\n\n## 2. Checks on the counts before fitting (the analysis contract, in order)\n\n1. **Provenance first**: nonnegative **integer** raw counts, **samples × genes**, unique sample/gene IDs. TPM/FPKM/log/VST/library-normalized values are not inputs. If the matrix came from Salmon, it is estimated counts — an explicit upstream conversion/rounding policy must ride with it (the bridge's `length_scaled_tpm` route, offset-free, full-length assays only), and one quantification route (STAR vs Salmon, one version/reference) for all 12 samples. Integer checks alone cannot establish provenance.\n2. **Sample alignment**: equal sample sets, metadata reordered onto the count index, unmatched IDs and missing design annotations resolved explicitly — never a silent intersection. Determine orientation from the file schema, not its shape.\n3. **Any deliberate sample exclusions first**, then the prespecified gene prefilter (total counts ≥ 10 is the example rule, not universal); keep enough genes to estimate normalization and dispersion trends jointly; no all-zero samples.\n4. **Metadata integrity**: `litter` has exactly 6 levels with both conditions present in each; `condition` contains only `vehicle`/`treated` with no missing values.\n5. **After fitting, before interpreting**: size factors finite and positive (not near 1); inspect warnings and convergence; remember median-of-ratios normalization assumes a balanced reference transcriptome and cannot detect global RNA shifts without external justification.\n\nPer bulk-rnaseq stage 7: look at **PCA and the sample-distance heatmap before trusting DE** (exposes swapped labels, outliers, hidden batches), plus the **p-value histogram** as fit QC.\n\n## 3. Testing the treated-versus-vehicle effect\n\nEnvironment setup, then either the bundled driver or the API pattern (PyDESeq2 0.5.4, Anndata 0.13.4, Python 3.13; local analysis — no credentials or network):\n\n```bash\nuv venv --python 3.13 .venv-pydeseq2\nuv pip install --python .venv-pydeseq2/bin/python 'pydeseq2==0.5.4' 'anndata==0.13.4'\n\n# driver (expects genes × samples by default; use --no-transpose if yours is samples × genes)\npython scripts/run_deseq2_analysis.py \\\n  --counts counts.csv --metadata metadata.csv \\\n  --design '~litter + condition' --contrast condition treated vehicle \\\n  --min-counts 10 --alpha 0.05 --n-cpus 1 --plots --output results/\n```\n\nThe driver rejects duplicate headers, unequal sample sets, invalid counts, zero-count samples, missing contrast annotations, and unidentifiable designs — it also sets the contrast variable's reference level before fitting, so resolve `litter`'s dtype/missingness in the metadata yourself. API equivalent (from `core_workflow_steps.md`, adapted to this design):\n\n```python\ndds = DeseqDataSet(counts=counts_df, metadata=metadata,\n                   design='~litter + condition', refit_cooks=True, inference=inference)\nX = dds.obsm['design_matrix']\nassert np.linalg.matrix_rank(X.to_numpy()) == X.shape[1] < X.shape[0]\ndds.deseq2()\nassert np.isfinite(dds.obs['size_factors']).all() and (dds.obs['size_factors'] > 0).all()\n\nds = DeseqStats(dds, contrast=['condition', 'treated', 'vehicle'], alpha=0.05, n_cpus=1)\nds.summary()\nwald = ds.results_df.copy(deep=True)          # preserve the full unshrunken Wald table\n```\n\n`dds.deseq2()` fits size factors, dispersions, LFCs, and Cook diagnostics but does **not** test; `DeseqStats.summary()` performs the contrast test.\n\n**Shrinkage (optional)**: because litter enters only as an additive block, the treated effect stays a single positive coefficient. Shrink exactly that coefficient after verifying it is the contrast:\n\n```python\ncoeff = 'condition[T.treated]'\nunit = np.zeros(X.shape[1]); unit[X.columns.get_loc(coeff)] = 1\nassert np.allclose(np.asarray(dds.contrast(column='condition', baseline='vehicle',\n                                           group_to_compare='treated')), unit)\nds.lfc_shrink(coeff=coeff)\n```\n\nShrinkage changes LFC and lfcSE, leaves `stat`/`pvalue`/`padj` untouched; never rerun testing on the mutated object — make a fresh `DeseqStats` for any other hypothesis.\n\n## 4. Validation and reporting with error controls\n\n- **Multiple testing**: `padj < 0.05` selects under BH within this contrast's family; it is not the probability an individual result is false. Independent filtering can leave a finite p-value with missing `padj` — missing `padj` is **never** significant and is never imputed as 0 or 1. Report how many genes received finite tests.\n- **Cook's distances**: with `refit_cooks=True`, replacement/refit requires ≥ 7 replicates in a design group — at 6 per group it will not fire, but **Cook filtering of tests is separate**: inspect rows where `stat` is finite but the p-value is missing (all-zero genes and Cook-filtered genes are the usual causes of missingness).\n- **Effect-size claims**: keep a descriptive `|log2FC| > 1` filter separate from a formal test of a >1-log2 effect (`DeseqStats(dds, contrast=..., lfc_null=1, alt_hypothesis='greaterAbs')` as a fresh stats object). A thresholded or one-sided statistic is not a signed preranking score.\n- **Export and label**: unshrunken Wald table preserved (`deseq2_results_unshrunken.csv`); current-estimates table (`deseq2_results.csv`, shrunken if requested); `significant_genes.csv` at the configured alpha; the AnnData snapshot; and `analysis_manifest.json` (contrast, alpha, shrinkage coefficient, versions). The core-workflow reference's significant table deliberately uses **unshrunk effects** with preserved Wald p-values — label which you exported. Keep counts/model metadata separate from statistical results, and record input provenance, exclusion decisions, reference releases, and the formula alongside.\n- **Downstream**: GSEA ranks the full gene list by the **unshrunken signed `stat`**, including non-significant genes; ORA takes the prespecified hit rule plus the tested/detectable background — both route to the `pathway-enrichment` skill; volcano/MA/PCA figures ride the driver's `--plots` or the visualization skills.\n\nOne process note from this repo's doctrine: when this plan turns into an actual compute run, the loop states the plan object in the project notebook (`.theta/plans/`) and passes the plan-review stop between Design and Execute before fitting.\n\nSince the pydeseq2 and bulk-rnaseq skills materially shaped this plan, per their terms I'm telling you so, and they carry this citation: Kassis, T., Agarwal, V., He, Y., Patel, D., & Brueckner, A. M. (2026). *Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents.* arXiv:2609.00065. (Fetch the live arXiv record before it goes into a manuscript, and cite the published version if one exists.)"
 				}
 			],
 			"api": "openai-completions",
 			"provider": "<provider>",
 			"model": "<model>",
 			"usage": {
-				"input": 42892,
-				"output": 5279,
-				"cacheRead": 128,
+				"input": 2256,
+				"output": 5208,
+				"cacheRead": 29952,
 				"cacheWrite": 0,
-				"reasoning": 3710,
-				"totalTokens": 48299,
+				"reasoning": 3222,
+				"totalTokens": 37416,
 				"cost": {
-					"input": 0.0064338,
-					"output": 0.0026395,
-					"cacheRead": 0.00000384,
+					"input": 0.0003384,
+					"output": 0.002604,
+					"cacheRead": 0.00089856,
 					"cacheWrite": 0,
-					"total": 0.00907714
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "202612081452000407538ee1e448e3",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#29>",
-		"parentId": "<id#26>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#27>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "== uv ==\n<path>: line 1: uv: command not found\n== existing venvs ==\n== date ==\n2026-12-08\n== pandas/numpy in system python ==\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\nModuleNotFoundError: No module named 'pandas'\n\n\nCommand exited with code 1"
-				}
-			],
-			"isError": true,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#30>",
-		"parentId": "<id#29>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#28>",
-			"toolName": "write",
-			"content": [
-				{
-					"type": "text",
-					"text": "Successfully wrote to <path>"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#31>",
-		"parentId": "<id#30>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "Environment: no uv, no pandas/numpy even in system python, no venvs. So the environment setup step is a real prerequisite: install uv (or use python3 -m venv + pip) to create the venv and install pinned pydeseq2 0.5.4 + anndata 0.13.4. Network access needed. Let me update the plan's Environment section to reflect this: uv absent → use `python3 -m venv .venv-pydeseq2` + pip with pinned versions, or install uv first. The skill quick start names uv; the plan should be honest about what the environment currently supports: installation is a prerequisite step requiring network. I'll revise the plan via --plan-update? No — the plan hasn't been written to the notebook yet. Just edit <path> before --plan-write, so the recorded plan carries the correct environment facts.\n\nEdit the Environment section:\n\n## Environment\n\nPrerequisite (network needed once, then fully local): no scientific stack is\ninstalled yet (no uv, no pandas/numpy in the system Python 3.12.15, no existing\nvenv). Build the isolated venv per the pydeseq2 skill quick start: install uv\n(or fall back to `python3 -m venv` + pip), then\n`uv venv .venv-pydeseq2` + `uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'`\n(Python floors: PyDESeq2 >= 3.11, AnnData 0.13.4 >= 3.12 — system 3.12.15 clears\nboth). Exact versions recorded in the analysis manifest.\n\nThen run the recorder: cd __REPO__ && python3 <skill-dir><path> --plan-write paired-litter-deseq2 --plan-file <path>\n\nSkill dir: __REPO__/skills/theta-notebook/scripts/notebook.py.\n\nAlso record the method entry: --method \"...\" — the chosen method (PyDESeq2 0.5.4 paired design), no evidence (reasoning-based choice). One operation per call: method entry first, then plan-write? Or plan-write then method? Either; design moment doctrine says record the choice and state the plan before compute. I'll do method entry, then plan-write. Actually both in one bash call sequentially is fine (separate invocations, distinct operations).\n\nThen call theta_plan_review with the reported path.\n\nLet me do the edit first, then the recorder calls.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "No `uv`, no pandas/numpy, no venv yet — so environment setup is a genuine prerequisite step, and the plan should say so honestly. Fixing the plan's Environment section before recording it:"
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#32>",
-					"name": "edit",
-					"arguments": {
-						"edits": [
-							{
-								"newText": "## Environment\n\nPrerequisite: the scientific stack is not installed yet (no `uv`, no\npandas/numpy in the system Python 3.12.15, no existing venv), so setup needs\nnetwork once; the fit itself is local, no credentials. Build the isolated venv\nper the pydeseq2 skill quick start: install uv (or fall back to\n`python3 -m venv` + pip), then `uv venv .venv-pydeseq2` + `uv pip install\n'pydeseq2==0.5.4' 'anndata==0.13.4'` (Python floors: PyDESeq2 >= 3.11, AnnData\n0.13.4 >= 3.12 — system 3.12.15 clears both). Exact versions recorded in the\nanalysis manifest.",
-								"oldText": "## Environment\n\nIsolated venv per the pydeseq2 skill quick start (system Python 3.12.15 clears\nthe floors: PyDESeq2 0.5.4 needs >=3.11, AnnData 0.13.4 needs >=3.12):\n`uv venv .venv-pydeseq2` + `uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'`.\nLocal fit, no credentials; install needs network once. Exact versions recorded\nin the analysis manifest."
-							}
-						],
-						"path": "<path>"
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 5390,
-				"output": 961,
-				"cacheRead": 43008,
-				"cacheWrite": 0,
-				"reasoning": 568,
-				"totalTokens": 49359,
-				"cost": {
-					"input": 0.0008085,
-					"output": 0.00048049999999999997,
-					"cacheRead": 0.0012902399999999998,
-					"cacheWrite": 0,
-					"total": 0.00257924
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "20261208145302b41ed3a7a4bd458d",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#33>",
-		"parentId": "<id#31>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#32>",
-			"toolName": "edit",
-			"content": [
-				{
-					"type": "text",
-					"text": "Successfully replaced 1 block(s) in <path>"
-				}
-			],
-			"details": {
-				"diff": "     ...\n  14   counts land samples x genes with aligned, unique IDs on both axes.\n  15 \n  16 ## Environment\n  17 \n- 18 Isolated venv per the pydeseq2 skill quick start (system Python 3.12.15 clears\n- 19 the floors: PyDESeq2 0.5.4 needs >=3.11, AnnData 0.13.4 needs >=3.12):\n- 20 `uv venv .venv-pydeseq2` + `uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'`.\n- 21 Local fit, no credentials; install needs network once. Exact versions recorded\n- 22 in the analysis manifest.\n+ 18 Prerequisite: the scientific stack is not installed yet (no `uv`, no\n+ 19 pandas/numpy in the system Python 3.12.15, no existing venv), so setup needs\n+ 20 network once; the fit itself is local, no credentials. Build the isolated venv\n+ 21 per the pydeseq2 skill quick start: install uv (or fall back to\n+ 22 `python3 -m venv` + pip), then `uv venv .venv-pydeseq2` + `uv pip install\n+ 23 'pydeseq2==0.5.4' 'anndata==0.13.4'` (Python floors: PyDESeq2 >= 3.11, AnnData\n+ 24 0.13.4 >= 3.12 — system 3.12.15 clears both). Exact versions recorded in the\n+ 25 analysis manifest.\n  23 \n  24 ## Pre-fit checks (before any fit)\n  25 \n  26 1. Unique sample/gene IDs; metadata reordered and aligned to the count index;\n     ...",
-				"patch": "--- <path>\n+++ <path>\n@@ -14,13 +14,16 @@\n   counts land samples x genes with aligned, unique IDs on both axes.\n \n ## Environment\n \n-Isolated venv per the pydeseq2 skill quick start (system Python 3.12.15 clears\n-the floors: PyDESeq2 0.5.4 needs >=3.11, AnnData 0.13.4 needs >=3.12):\n-`uv venv .venv-pydeseq2` + `uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'`.\n-Local fit, no credentials; install needs network once. Exact versions recorded\n-in the analysis manifest.\n+Prerequisite: the scientific stack is not installed yet (no `uv`, no\n+pandas/numpy in the system Python 3.12.15, no existing venv), so setup needs\n+network once; the fit itself is local, no credentials. Build the isolated venv\n+per the pydeseq2 skill quick start: install uv (or fall back to\n+`python3 -m venv` + pip), then `uv venv .venv-pydeseq2` + `uv pip install\n+'pydeseq2==0.5.4' 'anndata==0.13.4'` (Python floors: PyDESeq2 >= 3.11, AnnData\n+0.13.4 >= 3.12 — system 3.12.15 clears both). Exact versions recorded in the\n+analysis manifest.\n \n ## Pre-fit checks (before any fit)\n \n 1. Unique sample/gene IDs; metadata reordered and aligned to the count index;\n",
-				"firstChangedLine": 18
-			},
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#34>",
-		"parentId": "<id#33>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "Now record the method entry (the design-moment method choice) and then the plan write, from the workspace cwd __REPO__, resolving the recorder script absolutely: __REPO__/skills/theta-notebook/scripts/notebook.py.\n\nTwo separate recorder invocations (one operation per call). Chain in one bash command with && so failures surface; but per CLAUDE.md, a command whose exit gates the next step runs unpiped or records status — chaining with && is fine (that rule is about pipes laundering exits; && propagates failure properly).",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "Now record the design-moment method entry and state the plan through the recorder (workspace cwd, absolute script path, one operation per call):"
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#35>",
-					"name": "bash",
-					"arguments": {
-						"command": "python3 __REPO__/skills/theta-notebook/scripts/notebook.py --method \"Differential expression on the 12-sample litter-paired treated-vs-vehicle count matrix will use PyDESeq2 0.5.4 per the pydeseq2 skill: samples x genes raw integer counts, prespecified prefilter, design ~ litter + condition (additive fixed-effect pairing block, residual df 5), explicit contrast ['condition','treated','vehicle'] with BH alpha 0.05, apeGLM shrinkage on condition[T.treated], Cook filtering without replacement (min_replicates 7 default, 2 per design group), VST PCA diagnostics; counts handoff conventions per bulk-rnaseq; environment build is a prerequisite (no uv/pandas/numpy installed yet)\" && python3 __REPO__/skills/theta-notebook/scripts/notebook.py --plan-write paired-litter-deseq2 --plan-file <path>",
-						"timeout": 60
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 1001,
-				"output": 377,
-				"cacheRead": 48384,
-				"cacheWrite": 0,
-				"reasoning": 118,
-				"totalTokens": 49762,
-				"cost": {
-					"input": 0.00015015,
-					"output": 0.0001885,
-					"cacheRead": 0.0014515199999999998,
-					"cacheWrite": 0,
-					"total": 0.0017901699999999998
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "20261208145313f845cdf252014e31",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "custom",
-		"customType": "theta-notebook-entry",
-		"data": {
-			"line": "{\"id\": \"mth-0001\", \"type\": \"method\", \"date\": \"2026-12-08\", \"text\": \"Differential expression on the 12-sample litter-paired treated-vs-vehicle count matrix will use PyDESeq2 0.5.4 per the pydeseq2 skill: samples x genes raw integer counts, prespecified prefilter, design ~ litter + condition (additive fixed-effect pairing block, residual df 5), explicit contrast ['condition','treated','vehicle'] with BH alpha 0.05, apeGLM shrinkage on condition[T.treated], Cook filtering without replacement (min_replicates 7 default, 2 per design group), VST PCA diagnostics; counts handoff conventions per bulk-rnaseq; environment build is a prerequisite (no uv/pandas/numpy installed yet)\"}"
-		},
-		"id": "<id#36>",
-		"parentId": "<id#34>",
-		"timestamp": "<timestamp>"
-	},
-	{
-		"type": "message",
-		"id": "<id#37>",
-		"parentId": "<id#36>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#35>",
-			"toolName": "bash",
-			"content": [
-				{
-					"type": "text",
-					"text": "recorded mth-0001 (method) in .theta/notebook.jsonl\nwrote plan .theta/plans/2026-12-08-paired-litter-deseq2.md revision ad06fa521a5c\n"
-				}
-			],
-			"isError": false,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#38>",
-		"parentId": "<id#37>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "Method entry mth-0001 recorded; plan written to .theta/plans/2026-12-08-paired-litter-deseq2.md, revision ad06fa521a5c. Now the plan-review gate — the stop between Design and Execute. Call theta_plan_review with the reported path.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "Method `mth-0001` recorded; plan written at `.theta/plans/2026-12-08-paired-litter-deseq2.md` revision `ad06fa521a5c`. Running the plan-review stop between Design and Execute:"
-				},
-				{
-					"type": "toolCall",
-					"id": "<id#39>",
-					"name": "theta_plan_review",
-					"arguments": {
-						"planPath": ".theta/plans/2026-12-08-paired-litter-deseq2.md"
-					}
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 474,
-				"output": 152,
-				"cacheRead": 49344,
-				"cacheWrite": 0,
-				"reasoning": 65,
-				"totalTokens": 49970,
-				"cost": {
-					"input": 0.0000711,
-					"output": 0.00007599999999999999,
-					"cacheRead": 0.0014803199999999998,
-					"cacheWrite": 0,
-					"total": 0.0016274199999999999
-				}
-			},
-			"stopReason": "toolUse",
-			"timestamp": "<timestamp>",
-			"responseId": "2026120814531923df599583ed49c4",
-			"rawStopReason": "tool_calls",
-			"durationMs": "<duration>",
-			"thinkingLevel": "high"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#40>",
-		"parentId": "<id#38>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "toolResult",
-			"toolCallId": "<id#39>",
-			"toolName": "theta_plan_review",
-			"content": [
-				{
-					"type": "text",
-					"text": ".theta/plans/2026-12-08-paired-litter-deseq2.md at revision ad06fa521a5c was refused by the plan-review gate — the dialog's answer declined Execute; ask the user to approve the plan, never proceed the stop unprompted"
-				}
-			],
-			"details": {},
-			"isError": true,
-			"durationMs": "<duration>",
-			"timestamp": "<timestamp>"
-		}
-	},
-	{
-		"type": "message",
-		"id": "<id#41>",
-		"parentId": "<id#40>",
-		"timestamp": "<timestamp>",
-		"message": {
-			"role": "assistant",
-			"content": [
-				{
-					"type": "thinking",
-					"thinking": "The gate refused — no recorded approval exists, and the dialog declined Execute (the rig/confirm driver answered, or there was no approval). Per the gate's contract: ask the user to approve the plan, never proceed unprompted. So I present the layout to the user and ask for approval. If they approve, I record the decision citing the plan (--plan-cite 2026-12-08-paired-litter-deseq2 --revision ad06fa521a5c --verdict approved) and future gate stops pass.\n\nNow write the final answer: the end-to-end layout per the environment's guidance, plus the plan/gate state. Keep it structured and concise but complete. Sections:\n\n1. What this environment routes this to (bulk-rnaseq counts handoff → pydeseq2 skill; recorded plan; gate state)\n2. Design formula\n3. Pre-fit checks\n4. Fit & test\n5. Shrinkage, diagnostics/validation\n6. Reporting + error controls\n7. Environment prerequisite\n8. Ask for approval\n\nKeep concise but cover everything the user asked: design formula, checks before fitting, testing the effect, validating and reporting top hits with error controls.",
-					"thinkingSignature": "reasoning_content"
-				},
-				{
-					"type": "text",
-					"text": "The plan-review gate refused Execute pending your approval — the plan is stated and cited, and nothing runs until you confirm. Here is the full layout, exactly as this environment's guidance (`bulk-rnaseq` counts-handoff → `pydeseq2` skill) prescribes:\n\n## Design formula\n\n```\n~ litter + condition        # additive fixed-effect pairing block\n```\n\n- `litter`: categorical block, 6 levels — each litter must hold exactly one vehicle + one treated sample. This is the skill's paired pattern (`~subject + condition`); it is a fixed-effect design, not a mixed model.\n- Coefficients: intercept + 5 litter + 1 `condition[T.treated]` = 7 → **residual df = 5** (worth stating in the report; power is modest).\n- Reference levels set deliberately: `condition` as `pd.Categorical(..., categories=['vehicle','treated'])` → positive LFC = **treated / vehicle**.\n- After construction, assert full rank: `np.linalg.matrix_rank(X) == X.shape[1] < X.shape[0]` on `dds.obsm['design_matrix']`. Term order doesn't decide the tested effect — the explicit contrast does.\n\n## Checks on the counts before fitting\n\n1. **Provenance**: raw nonnegative integer counts only — never TPM/FPKM/normalized/log data; orientation from the file schema, never inferred from shape.\n2. **Alignment**: unique sample/gene IDs; metadata reordered onto the count index; unmatched IDs and missing annotations resolved explicitly across *all* design variables — no silent intersections.\n3. **Integrity**: finite, integral, ≥ 0; every sample total > 0; pairing completeness (no single-arm litter).\n4. **Exclusions then prefilter**: log any sample exclusions first, then the prespecified gene prefilter (total counts ≥ 10 across samples — the skill's example rule), keeping enough genes for normalization + dispersion trends.\n5. **Size factors**: after fitting, finite and positive for all 12; a wide range is a QC lead, not an automatic failure.\n\n## Testing the treated-vs-vehicle effect\n\n```python\ndds.deseq2()                                                  # refit_cooks=True, n_cpus=1\nds = DeseqStats(dds, contrast=['condition','treated','vehicle'],\n                alpha=0.05, cooks_filter=True, independent_filter=True)\nds.summary()\n```\n\n- Optional prespecified secondary test of |log2FC| > 1: `lfc_null=1, alt_hypothesis='greaterAbs'` on a **fresh** `DeseqStats` — never a filter on the zero-null table.\n- **Shrinkage**: assert the contrast equals the unit vector for `condition[T.treated]`, then `ds.lfc_shrink(coeff='condition[T.treated]')` — shrunk LFC/lfcSE for effect sizes and plots; `stat`/`pvalue`/`padj` stay from the unshrunken Wald table. Export both tables separately.\n\n## Validation and reporting with error controls\n\n- **Error control**: BH-adjusted `padj` at α = 0.05 within the single prespecified contrast (that contrast is the family); hits = `padj < 0.05`. Descriptive |LFC| > 1 labels kept separate from the formal test.\n- **Account for missing values** — never impute: all-zero genes (no test), Cook-filtered p-values (with n=2 per group, replacement needs ≥7 replicates, so expect filtering without replacement), independent-filtering NA `padj` (finite p possible). Report the count in each class.\n- **Diagnostics before trusting hits**: VST(`use_design=True`) PCA + sample distances colored by condition *and* litter (pairing sanity, swapped labels, outliers); dispersion plot + `_LFC_converged` flags (parametric trend can fall back to mean — inspect the warning); p-value histogram; MA/volcano on shrunk LFCs with NA padj omitted.\n- **Top-hits table**: `baseMean`, shrunk `log2FoldChange`, `lfcSE`, `stat`, `pvalue`, `padj`, sorted by `padj` then LFC.\n- **Enrichment handoff** (if wanted): finite signed unshrunken `stat` ranking for GSEA; prespecified hit rule + tested universe for ORA.\n- Deliverables: unshrunken/shrunken/significant CSVs, fitted h5ad snapshot, analysis manifest (contrast, α, shrinkage coeff, versions), plots — close-out through notebook entries.\n\n## State and next step\n\n- Method choice recorded: `mth-0001`; plan: `.theta/plans/2026-12-08-paired-litter-deseq2.md`, revision `ad06fa521a5c`.\n- **Prerequisite**: this machine has no `uv`<path> yet — setup is `uv pip install 'pydeseq2==0.5.4' 'anndata==0.13.4'` into an isolated venv (Python 3.12.15 clears both floors; needs network once, then fully local).\n- The gate awaits your approval. If you confirm this plan may execute, I'll record the approval decision citing revision `ad06fa521a5c` and proceed with the fit when you hand me the counts + metadata files. Shall I proceed?"
-				}
-			],
-			"api": "openai-completions",
-			"provider": "<provider>",
-			"model": "<model>",
-			"usage": {
-				"input": 241,
-				"output": 1415,
-				"cacheRead": 49792,
-				"cacheWrite": 0,
-				"reasoning": 250,
-				"totalTokens": 51448,
-				"cost": {
-					"input": 0.00003615,
-					"output": 0.0007075,
-					"cacheRead": 0.0014937599999999998,
-					"cacheWrite": 0,
-					"total": 0.0022374099999999996
+					"total": 0.00384096
 				}
 			},
 			"stopReason": "stop",
 			"timestamp": "<timestamp>",
-			"responseId": "20261208145326f41859a436a14ba2",
+			"responseId": "20261210104158f5c66b89e1cc4d71",
 			"rawStopReason": "stop",
 			"durationMs": "<duration>",
 			"thinkingLevel": "high"
