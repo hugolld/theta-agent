@@ -41,7 +41,29 @@ commands, the `/demo-lit-triage` prompt template, and the Theta theme.
 M8 packaged the shipped npm form: the Homebrew tap, the deb and AUR
 packaging, and Windows support — the CI leg, the Windows launcher, and
 the doctrine pass.
-The milestones below continue from there.
+
+### Product reorientation & freeze notice (C0)
+
+Effective 2026-12-27, product direction has shifted to a generic personal
+research companion desktop app in a new repository (`hugolld/theta`):
+
+- **`theta-agent` remains active as the MIT science engine.** Skills, fixed
+  scripts, the project notebook, safety gates, the eval suite, and model
+  routing continue to land here. The new generic personal research companion
+  desktop app in `hugolld/theta` loads `theta-agent` as a pi package with no
+  npm dependency.
+- **Terminal CLI / interactive TUI frozen as a user-facing product.** The
+  terminal session is no longer the user-facing product surface (M7a demo
+  doctrine stays a collaborator runbook). M8 install channels (Homebrew, deb,
+  AUR, and the Windows launcher) stay intact as shipped package plumbing, and
+  the `theta` launcher remains available as a developer and dogfood entry.
+- **M9 (RNA-seq science delivery) frozen.** Tracking issues `#252`, `#256`,
+  and `#257` are paused until the `hugolld/theta` personal research companion
+  is ready to retest the full RNA-seq loop.
+- **Generic-first core companion; HEBMU separated later.** The core
+  `hugolld/theta` companion is generic-first and not tailored to HEBMU.
+  HEBMU-specific defaults and onboarding will be packaged later as a separate
+  connector/package outside the core companion.
 
 ## What Theta will be
 
@@ -60,9 +82,11 @@ built as a [pi package](https://pi.dev) rather than a monolithic fork:
   light local sandbox for small tasks
 - **Models**: any of pi's available providers — bring your own key
 
-Theta works today as a pi package from a checkout. The staged plan (M7–M8)
-grows it into a standalone `theta` application with pi embedded as the core
-engine — on macOS, Linux, and Windows (the Windows launcher landed in M8).
+`theta-agent` works today as an MIT-licensed pi package from npm or a
+checkout, with the `theta` launcher serving as a developer and dogfood
+entry. The user-facing product is now the generic personal research
+companion desktop app in `hugolld/theta`, which loads `theta-agent` as a
+pi package with no npm dependency.
 
 ## Roadmap
 
@@ -72,9 +96,9 @@ engine — on macOS, Linux, and Windows (the Windows launcher landed in M8).
 - [x] M4 — compute: Slurm MCP gateway + typed AlphaFold3 tool
 - [x] M5 — safety gates + containerized execution
 - [x] M6 — eval suite (MCP client is built into pi)
-- [ ] M7 — standalone `theta` shell on pi's headless core (macOS/Linux)
-- [x] M8 — installers & release channel: Homebrew, deb/AUR, Windows
-- [ ] M9 — science delivery: first real research run (RNA-seq differential expression)
+- [ ] M7 — standalone `theta` shell on pi's headless core *(superseded by the `hugolld/theta` personal research companion desktop app; M7a demo slice shipped)*
+- [x] M8 — installers & release channel: Homebrew, deb/AUR, Windows *(package plumbing kept intact)*
+- [ ] M9 — science delivery: first real research run (RNA-seq differential expression) *(frozen — `#252`, `#256`, `#257` — pending the `hugolld/theta` companion)*
 
 ## Install
 
@@ -101,6 +125,10 @@ Other channels install the same shipped npm form:
   `makepkg -si`.
 
 ## Try it
+
+> **Note (C0):** The terminal CLI / interactive TUI is frozen as a
+> user-facing product. The `theta` launcher remains supported as a
+> developer and dogfood entry for `theta-agent`.
 
 theta rides on the [pi](https://pi.dev) coding agent, and pi is a peer
 dependency — install it first. The zero-registry path is a checkout:
